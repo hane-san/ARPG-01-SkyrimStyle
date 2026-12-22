@@ -1,4 +1,4 @@
-// Original regional music for the small island (Issue #21). Twenty-two short pieces, all written for this game:
+// Original regional music for the small island (Issue #21). Thirty-four pieces, all written for this game:
 // each has its own meter, tempo, mode, instruments and melody. Oscillators only: no samples, no buffers, no CDN.
 // Melody tokens are "degree:beats" (scale degrees from the tonic, 7 = octave in seven-note modes) or "-:beats" for rests.
 const MUSIC_SCALES={major:[0,2,4,5,7,9,11],minor:[0,2,3,5,7,8,10],dorian:[0,2,3,5,7,9,10],lydian:[0,2,4,6,7,9,11],mixolydian:[0,2,4,5,7,9,10],phrygianDominant:[0,1,4,5,7,8,10]};
@@ -109,8 +109,28 @@ export const TRACKS=Object.freeze({
  farRoad:{title:'遠い道',bpm:110,meter:4,root:62,scale:'major',lead:'flute',bass:'walk',pad:false,arp:'pluck',drums:'x...x.x.',chords:[0,4,5,3,0,4,3,4],
   melody:'0:1 2:1 4:1.5 5:.5 4:2 2:2 3:1 4:1 5:1 7:1 6:3 -:1 4:1 5:1 6:1 7:1 9:2 7:1 6:1 5:1.5 4:.5 3:1 2:1 1:2 0:2'}
 });
+// Second strains. The shore's falling 5–4–2 returns in different metres and modes.
+const replies={
+ farRing:[[5,2,1,0,3,1,4,0],
+ '7:1 5:2  4:1 2:2  3:1.5 4:.5 5:1  7:2 -:1  9:1 7:1 6:1  5:2 3:1  4:1 2:1 1:1  0:2 -:1'],
+ shore:[[5,2,3,0,1,5,3,4],
+ '7:2 6:1 4:1  2:2 -:1 1:1  0:1.5 2:.5 5:1 4:1  2:3 -:1  1:1 3:1 5:2  7:1 6:1 4:2  5:1 4:1 2:1 1:1  0:2 -:2'],
+ meadow:[[3,6,0,2,3,5,1,4],
+ '-:1 5:1 4:1 2:1  1:3 0:1  2:2 4:1 7:1  6:3 -:1  5:1 3:1 5:2  7:2 6:1 5:1  3:2 2:1 1:1  4:2 -:2'],
+ windgate:[[3,0,6,4,3,6,0,4],
+ '5:.5 7:.5 5:1 -:.5 4:.5 3:1  2:1 0:1 4:2  6:1 5:.5 4:.5 3:1 1:1  4:3 -:1  5:1 7:1 8:1 7:1  6:1.5 5:.5 4:1 2:1  0:2 2:1 4:1  1:1 4:2 -:1'],
+ watariTemple:[[5,3,0,4,5,2,6,4],
+ '7:2 5:1  3:2 4:1  2:1 1:1 0:1  4:2 -:1  5:1 7:2  6:1 4:1 2:1  1:2 3:1  4:1.5 -:1.5'],
+ watariStars:[[1,0,3,2,5,1,4,0],
+ '5:2 4:1 2:2  0:3 -:2  3:2 5:1 7:2  6:4 -:1  7:1 5:2 4:2  3:3 1:2  4:1 6:1 8:1 7:2  4:2 -:3'],
+ farLight:[[5,6,0,2,3,0,1,4],
+ '5:2 7:2  6:1 5:1 4:1 1:1  2:1 4:1 7:2  6:3 -:1  5:2 3:1 1:1  2:2 0:2  1:1 3:1 5:1 4:1  1:2 -:2']
+};
+for(const [id,[chords,melody]] of Object.entries(replies)){
+ const t=TRACKS[id];t.chords=t.chords.concat(chords);t.melody+=' '+melody;
+}
 // The quieter places keep a gentler accompaniment: arps on a music box and ticks only on the beats.
-const CALM=new Set(['shallows','snowridge','waterside','meadow','watariCanal','watariLibrary','watariTemple','watariStars','farGorge','farPyramid','farSphere','farSalt','farLight']);
+const CALM=new Set(['shore','shallows','snowridge','waterside','meadow','watariCanal','watariLibrary','watariTemple','watariStars','farGorge','farPyramid','farSphere','farSalt','farLight']);
 for(const [id,track] of Object.entries(TRACKS))Object.defineProperty(track,'id',{value:id});
 export function parseMelody(text){
  return text.trim().split(/\s+/).map(token=>{const [d,len]=token.split(':');return {degree:d==='-'?null:Number(d),beats:Number(len)};});
@@ -122,6 +142,8 @@ export function degreeToMidi(track,degree,octave=0){
 export const midiToHz=m=>440*2**((m-69)/12);
 // Every note of one loop, in beats from the loop start. Pure data, so the arrangement can be tested without audio.
 export function trackEvents(track){
+ const quiet=CALM.has(track.id)||track.bpm<72;
+ const drive=track.bass==='pulse'||!!track.drums;
  const events=[],meter=track.meter,bars=track.chords.length,length=bars*meter;let beat=0;
  for(const note of parseMelody(track.melody)){
   if(note.degree!==null){
@@ -143,15 +165,31 @@ export function trackEvents(track){
   else if(track.bass==='walk')for(let b=0;b<meter;b++)events.push({beat:start+b,voice:'bass',midi:degreeToMidi(track,chord+[0,2,4,5][b%4],-2),beats:.9});
   // The field arrangement (fuller since D017): every piece has a broken-chord accompaniment and light percussion.
   // Pieces that name their own arp or drums keep them; the others get one matched to their tempo and calm.
-  const calm=CALM.has(track.id||'')||track.bpm<72,perBeat=track.bpm>=150?1:2,arp=track.arp||(calm?'musicbox':track.lead==='pluck'?'glass':'pluck');
-  for(let b=0;b<meter*perBeat;b++)events.push({beat:start+b/perBeat,voice:arp,midi:tones[[0,1,2,1][b%4]]+24,beats:1/perBeat,gain:track.arp?1:.75});
+  const perBeat=track.bpm>=150?1:2,arp=track.arp||(quiet?'musicbox':track.lead==='pluck'?'glass':'pluck');
+  // Leave air around the melody. In the second phrase, turn the arpeggio over.
+  const pattern=bar%4<2?[0,1,2,1]:[2,1,0,1];
+  const steps=quiet?1:perBeat;
+  for(let b=0;b<meter*steps;b++){
+   const midi=tones[pattern[b%4]]+24;
+   events.push({beat:start+b/steps,voice:arp,midi,beats:1/steps,gain:(quiet?.32:drive?.57:.46)*(b%2?.68:1)});
+  }
   if(track.drums){const steps=track.drums.length;for(let s=0;s<steps;s++)if(track.drums[s]==='x')events.push({beat:start+s*meter/steps,voice:'drum',midi:0,beats:.25});}
-  else for(const b of meter===6?[0,3]:[0])events.push({beat:start+b,voice:'drum',midi:0,beats:.25,gain:calm?.6:.9});
+  else for(const b of meter===6?[0,3]:[0])events.push({beat:start+b,voice:'drum',midi:0,beats:.25,gain:quiet?.6:.9});
   // A woodblock tick between the kicks keeps time: on the beats for calm pieces, on every half beat for the rest.
-  const ticks=calm||perBeat===1?meter:meter*2;
-  for(let k=0;k<ticks;k++){const beat=k*meter/ticks;if(beat%(meter===6?3:meter)===0)continue;events.push({beat:start+beat,voice:'tick',midi:96,beats:.1,gain:(k%2?.7:1)*(calm?.6:1)});}
+  const ticks=quiet||perBeat===1?meter:meter*2;
+  for(let k=0;k<ticks;k++){const beat=k*meter/ticks;if(beat%(meter===6?3:meter)===0)continue;events.push({beat:start+beat,voice:'tick',midi:96,beats:.1,gain:(k%2?.7:1)*(quiet?.6:1)});}
   if(track.bell&&bar%2===0)events.push({beat:start,voice:'bell',midi:degreeToMidi(track,chord,-2),beats:meter*2});
  });
+ // Shape four-bar phrases. Let the lead and footsteps speak above the accompaniment.
+ for(const e of events){
+  const bar=Math.floor(e.beat/meter),pulse=e.beat%meter;
+  const phrase=[.86,.94,1,.76][bar%4];
+  const accent=pulse===0?1:pulse%1===0?.88:.66;
+  const balance=e.voice==='tick'?(quiet?.13:drive?.55:.32):
+   e.voice==='drum'?(quiet?.22:drive?.83:.5):
+   e.voice==='bass'?(quiet?.59:.79):e.voice==='bell'?.62:e.voice==='pad'?.78:1;
+  e.gain=(e.gain??1)*balance*phrase*(e.voice===track.lead?1:accent);
+ }
  events.sort((a,b)=>a.beat-b.beat);
  return {events,length,melodyBeats:beat};
 }
@@ -175,7 +213,7 @@ function playVoice(ctx,out,voice,midi,time,seconds,gain=1){
   tone('sawtooth',f*.998,.45,filter);tone('triangle',f*1.002,.65,filter);
   const rise=voice==='horn'?.09:.18;env.gain.setValueAtTime(0,time);env.gain.linearRampToValueAtTime(level,time+rise);env.gain.setValueAtTime(level,time+Math.max(rise,seconds-.12));env.gain.linearRampToValueAtTime(0,time+seconds+.3);end=time+seconds+.35;
  }else if(voice==='flute'||voice==='reed'){
-  const o=tone('triangle',f),lfo=ctx.createOscillator(),depth=ctx.createGain();lfo.frequency.value=5.2;depth.gain.value=f*.006;lfo.connect(depth);depth.connect(o.frequency);nodes.push(lfo,depth);oscillators.push(lfo);
+  const o=tone('triangle',f),lfo=ctx.createOscillator(),depth=ctx.createGain();lfo.frequency.value=5.2;depth.gain.value=f*.0035;lfo.connect(depth);depth.connect(o.frequency);nodes.push(lfo,depth);oscillators.push(lfo);
   tone('sine',f*2,voice==='reed'?.35:.12);if(voice==='reed')tone('sine',f*3,.15);
   env.gain.setValueAtTime(0,time);env.gain.linearRampToValueAtTime(level,time+.07);env.gain.setValueAtTime(level,time+Math.max(.08,seconds-.08));env.gain.linearRampToValueAtTime(0,time+seconds+.12);end=time+seconds+.15;
  }else if(voice==='tick'){
@@ -187,9 +225,9 @@ function playVoice(ctx,out,voice,midi,time,seconds,gain=1){
   env.gain.setValueAtTime(0,time);env.gain.linearRampToValueAtTime(level,time+.004);env.gain.exponentialRampToValueAtTime(.0001,time+.24);end=time+.26;
  }else{
   const decay={keys:Math.min(2.2,seconds*1.3+.3),musicbox:1.3,glass:2.6,pluck:.55,pluckLow:.4,bass:Math.max(.4,seconds)}[voice]||1;
-  if(voice==='keys'){tone('triangle',f);tone('sine',f*2,.18);}
+  if(voice==='keys'){tone('sine',f,.82);tone('triangle',f*1.001,.24);tone('sine',f*2,.12);}
   else if(voice==='musicbox'){tone('sine',f);tone('sine',f*3,.22);}
-  else if(voice==='glass'){tone('sine',f);tone('sine',f*2,.22);tone('sine',f*4.1,.07);}
+  else if(voice==='glass'){tone('sine',f);tone('sine',f*2,.22);tone('sine',f*4.01,.035);}
   else if(voice==='pluck'||voice==='pluckLow'){const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.setValueAtTime(2400,time);filter.frequency.exponentialRampToValueAtTime(380,time+decay);filter.connect(env);nodes.push(filter);tone('sawtooth',f,.5,filter);}
   else tone('triangle',f);
   env.gain.setValueAtTime(0,time);env.gain.linearRampToValueAtTime(level,time+.008);env.gain.exponentialRampToValueAtTime(.0001,time+decay);end=time+decay+.05;
@@ -206,7 +244,7 @@ export class RegionMusic {
   this.ctx=ctx;this.bus=ctx.createGain();this.bus.gain.value=level;this.bus.connect(destination);this.playing=null;this.fading=[];this.cache=new Map();
   // A soft echo gives the field music some space: a darkened feedback delay mixed in under the dry sound.
   const delay=ctx.createDelay(1),feedback=ctx.createGain(),tone=ctx.createBiquadFilter(),wet=ctx.createGain();
-  delay.delayTime.value=.34;feedback.gain.value=.3;tone.type='lowpass';tone.frequency.value=2200;wet.gain.value=.24;
+  delay.delayTime.value=.34;feedback.gain.value=.3;tone.type='lowpass';tone.frequency.value=1850;wet.gain.value=.19;
   this.bus.connect(delay);delay.connect(tone);tone.connect(feedback);feedback.connect(delay);tone.connect(wet);wet.connect(destination);
  }
  get trackId(){return this.playing?.id||null;}

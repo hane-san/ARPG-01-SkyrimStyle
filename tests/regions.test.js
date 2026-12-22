@@ -134,3 +134,18 @@ test('the wider island no longer falls back to the shore theme: every place has 
  // The first island keeps its shore theme between its own places.
  assert.equal(regionAt(8,30).track,'shore');assert.equal(FAR_ROAD.track,'farRoad');
 });
+
+test('second strains resolve on a bar line, with a quieter shore than the wind gate',()=>{
+ for(const id of ['shore','farRing','meadow','windgate','watariTemple','watariStars','farLight']){
+  const t=TRACKS[id],{length,events}=trackEvents(t);
+  assert.equal(length,16*t.meter,id);
+  const line=events.filter(e=>e.voice===t.lead&&e.gain>.5);
+  assert.notDeepEqual(line.filter(e=>e.beat<length/2).map(e=>e.midi),line.filter(e=>e.beat>=length/2).map(e=>e.midi),id);
+ }
+ const peak=(id,voice)=>Math.max(...trackEvents(TRACKS[id]).events.filter(e=>e.voice===voice).map(e=>e.gain));
+ for(const v of ['drum','tick'])assert.ok(peak('shore',v)<peak('windgate',v)*.5);
+ for(const t of Object.values(TRACKS)){
+  const {events,length}=trackEvents(t);
+  assert.ok(events.every((e,i)=>e.beats>0&&e.gain>0&&e.gain<=1&&e.beat<length&&(!i||e.beat>=events[i-1].beat)),t.id);
+ }
+});

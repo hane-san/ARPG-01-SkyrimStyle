@@ -29,11 +29,31 @@ window._gridQA={
    for(let a=0;a<7;a++)for(let b=0;b<7;b++){if(a<6&&walker.canStep(i0+a,j0+b,i0+a+1,j0+b))mazeOpen++;if(b<6&&walker.canStep(i0+a,j0+b,i0+a,j0+b+1))mazeOpen++;}}
   return {districts:areaRegions.size,clash,leaks,gatesUsed,gates:areaGates.size/2,maze,mazeCells,mazeOpen,first:areaRegions.get('0,0')?.id};
  },
+ dial(){
+  const both=([a,b],[c,d])=>walker.canStep(a,b,c,d)&&walker.canStep(c,d,a,b);
+  const paths=dialPaths.map(path=>path.map(dialCell));
+  const open=paths.every(path=>path.slice(1).every((v,k)=>both(path[k],v)));
+  const blocked=[...dialWalls].every(key=>{const [a,b]=key.split('>').map(k=>k.split(',').map(Number));return !walker.canStep(...a,...b);});
+  const cells=new Set(paths.flat().map(v=>v.join(',')));
+  const routeWithout=avoid=>{
+   const start=[-14,-21],q=[start],dist=new Map([[start.join(','),0]]);
+   for(let k=0;k<q.length;k++){
+    const a=q[k],d=dist.get(a.join(','));
+    if(a[0]===-14&&a[1]===-24)return d;
+    for(const [dx,dz] of HEADINGS){
+     const b=[a[0]+dx,a[1]+dz],key=b.join(',');
+     if(key!==avoid&&cells.has(key)&&!dist.has(key)&&both(a,b)){q.push(b);dist.set(key,d+1);}
+    }
+   }
+   return -1;
+  };
+  return [cells.size,open,blocked,both([-14,-20],[-14,-21]),routeWithout(''),routeWithout('-16,-23'),routeWithout('-13,-23'),routeWithout('-13,-22')];
+ },
  reach(){
   const seen=new Set(['0,0']),queue=[[0,0]];
   while(queue.length){const [i,j]=queue.pop();for(const [dx,dz] of [[0,-1],[1,0],[0,1],[-1,0]]){const k=(i+dx)+','+(j+dz);if(!seen.has(k)&&walker.canStep(i,j,i+dx,j+dz)){seen.add(k);queue.push([i+dx,j+dz]);}}}
   const cells=[...seen].map(k=>k.split(',').map(Number)).map(([i,j])=>cellCentre(i,j)),near=(x,z,r)=>cells.some(([a,b])=>Math.hypot(a-x,b-z)<r);
-  return {cells:cells.length,places:landmarks.filter(([,,x,z,r])=>!near(x,z,Math.max(r,CELL*.8))).map(l=>l[0]),islanders:npcs.filter(n=>!near(n.x,n.z,Math.max(4.8,CELL+.8))).map(n=>n.name),scenes:scenes.filter(s=>!near(s.x,s.z,s.radius)).map(s=>s.id),
+  return {dialReached:seen.has('-14,-25'),cells:cells.length,places:landmarks.filter(([,,x,z,r])=>!near(x,z,Math.max(r,CELL*.8))).map(l=>l[0]),islanders:npcs.filter(n=>!near(n.x,n.z,Math.max(4.8,CELL+.8))).map(n=>n.name),scenes:scenes.filter(s=>!near(s.x,s.z,s.radius)).map(s=>s.id),
    clearance:Math.min(...[...seen].filter(k=>!roadCells.has(k)).map(k=>{const [i,j]=k.split(',').map(Number),[x,z]=cellCentre(i,j);return collisionWorld.clearance(x,z);})),
    islandersOnGrid:npcs.every(n=>{const [i,j]=cellIndex(n.x,n.z),[x,z]=cellCentre(i,j);return Math.abs(x-n.x)<1e-9&&Math.abs(z-n.z)<1e-9&&!roadCells.has(i+','+j);})};
  }
@@ -99,6 +119,8 @@ with sync_playwright() as pw:
  # and every place name, islander greeting and quiet scene can be reached from the landing.
  bad_roads=page.evaluate('_gridQA.roads()');assert bad_roads==[],bad_roads
  reach=page.evaluate('_gridQA.reach()')
+ assert reach['dialReached'] and reach['cells']>=13857,reach
+ assert page.evaluate('_gridQA.dial()')==[25,True,True,True,5,5,9,11]
  assert reach['places']==[] and reach['islanders']==[] and reach['scenes']==[] and reach['islandersOnGrid'],reach
  # No reachable cell off the roads stands with its nose against a rock or a wall (D018).
  assert reach['clearance']>=1.2,reach['clearance']
@@ -155,6 +177,7 @@ with sync_playwright() as pw:
  page.keyboard.press('m');page.wait_for_timeout(100);assert not page.locator('#automap').is_visible()
  page.keyboard.press('m');page.wait_for_timeout(100);assert page.locator('#automap').is_visible()
  page.keyboard.press('h');page.wait_for_timeout(200);assert 'カニ歩き' in page.locator('.book-controls').inner_text()
+ assert '曲「' in page.locator('#book-description').inner_text()
  page.keyboard.press('Escape');page.wait_for_timeout(200)
  page.screenshot(path=str(root/'grid-desktop.png'))
  # D025: each 20 x 20 district has its own piece and sky; the first island is district 1 and keeps the shore. Borders
