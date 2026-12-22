@@ -191,3 +191,38 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
  .grid-mode.touch-ui #automap{width:100px;height:100px}
  .grid-mode.touch-ui #step-back{left:calc(max(3vw,var(--safe-left)) + 100px);width:44px}
 }
+
+/* Tide marks: the same porcelain ring on the cover, in the book and on the hill. */
+:root{--ink:#294755;--mist:#f0f3ec;--rule:#46687940;--sea:#355664}
+#arrival{color:var(--ink);background:linear-gradient(90deg,#edf2e8bd,transparent 78%),linear-gradient(0deg,#e3ebe9dc,transparent 34%)}
+.edition,.book-heading{display:flex;align-items:center;color:var(--sea)}
+.edition::before,.book-heading span::before{content:"";display:inline-block;vertical-align:middle;width:12px;height:12px;flex:none;border:1px solid currentColor;border-right-color:transparent;border-radius:50%;margin-right:11px;transform:rotate(-18deg);background:radial-gradient(circle,#b06141 0 1.5px,transparent 2px)}
+#arrival h1{font-weight:400;color:var(--ink);text-shadow:0 1px 18px #eff4ed88}
+#arrival h1 span{color:var(--sea);font-family:system-ui,sans-serif;font-weight:500}
+#begin,#resume-journey{background:var(--sea);color:#fffdf3;border:1px solid #ffffff85;border-radius:3px;box-shadow:0 3px 16px #142c3915}
+#begin:active,#resume-journey:active{background:#213f4d}
+#arrival .notes{border-color:var(--rule);color:#213f4d}
+#arrival .notes b{font-weight:600}
+#travel-book{background:linear-gradient(150deg,#f8f7ef,var(--mist) 55%,#e4eeed);color:var(--ink);border:1px solid #fff9;border-radius:6px}
+#travel-book::backdrop{background:#1a384961}
+#book-title{margin:0 0 10px}
+#book-description{font:500 12px/1.8 system-ui,sans-serif;letter-spacing:.035em;color:var(--sea);margin:0 0 14px;overflow-wrap:anywhere}
+.book-controls{border-color:var(--rule);padding:13px 0}
+.book-controls .moves>div{grid-template-columns:8.5em minmax(0,1fr);font-size:12.5px;border-bottom:1px solid #45657b1c}
+.book-controls .moves dt,.book-controls h3{color:var(--sea)}
+.book-controls .moves dd,.book-controls .district-note,.book-footnote{color:#354f59}
+.book-preferences button{border:1px solid #52718070;border-radius:3px;font-size:12px;color:var(--ink)}
+.book-preferences button[aria-pressed=true]{background:#d6e4e7;border-color:#4d707d}
+.book-footnote{margin:10px 0 14px}
+.grid-mode.touch-ui #automap{border:1px solid #f7fcf680;border-radius:11px;box-shadow:0 2px 10px #1633441a}
+.grid-mode.touch-ui .side-step,.grid-mode.touch-ui #open-book,.grid-mode.touch-ui.travelling #open-book:not(:hover):not(:focus-visible){background:#1d394bb5;border-color:#fffdf670;border-radius:12px;color:#fffef6;backdrop-filter:none;-webkit-backdrop-filter:none}
+.grid-mode.touch-ui .side-step{opacity:.57}
+.grid-mode.touch-ui .side-step.pressed,.grid-mode.touch-ui #open-book:active{opacity:1;color:#213f4d;background:#f6f4e7}
+#compass svg{filter:drop-shadow(0 1px 1px #163549bf)}
+#compass .south{fill:#304f62;opacity:.85}
+@media(max-width:360px){
+ .grid-mode.touch-ui #open-book span{display:none}
+ .book-controls .moves>div{grid-template-columns:7.6em minmax(0,1fr);gap:5px}
+ #travel-book{padding-inline:16px}
+}
+@media(max-height:760px){.book-controls .moves>div{padding:4px 0}.book-preferences{margin-top:12px}}

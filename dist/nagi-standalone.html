@@ -202,6 +202,41 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
  .grid-mode.touch-ui #step-back{left:calc(max(3vw,var(--safe-left)) + 100px);width:44px}
 }
 
+/* Tide marks: the same porcelain ring on the cover, in the book and on the hill. */
+:root{--ink:#294755;--mist:#f0f3ec;--rule:#46687940;--sea:#355664}
+#arrival{color:var(--ink);background:linear-gradient(90deg,#edf2e8bd,transparent 78%),linear-gradient(0deg,#e3ebe9dc,transparent 34%)}
+.edition,.book-heading{display:flex;align-items:center;color:var(--sea)}
+.edition::before,.book-heading span::before{content:"";display:inline-block;vertical-align:middle;width:12px;height:12px;flex:none;border:1px solid currentColor;border-right-color:transparent;border-radius:50%;margin-right:11px;transform:rotate(-18deg);background:radial-gradient(circle,#b06141 0 1.5px,transparent 2px)}
+#arrival h1{font-weight:400;color:var(--ink);text-shadow:0 1px 18px #eff4ed88}
+#arrival h1 span{color:var(--sea);font-family:system-ui,sans-serif;font-weight:500}
+#begin,#resume-journey{background:var(--sea);color:#fffdf3;border:1px solid #ffffff85;border-radius:3px;box-shadow:0 3px 16px #142c3915}
+#begin:active,#resume-journey:active{background:#213f4d}
+#arrival .notes{border-color:var(--rule);color:#213f4d}
+#arrival .notes b{font-weight:600}
+#travel-book{background:linear-gradient(150deg,#f8f7ef,var(--mist) 55%,#e4eeed);color:var(--ink);border:1px solid #fff9;border-radius:6px}
+#travel-book::backdrop{background:#1a384961}
+#book-title{margin:0 0 10px}
+#book-description{font:500 12px/1.8 system-ui,sans-serif;letter-spacing:.035em;color:var(--sea);margin:0 0 14px;overflow-wrap:anywhere}
+.book-controls{border-color:var(--rule);padding:13px 0}
+.book-controls .moves>div{grid-template-columns:8.5em minmax(0,1fr);font-size:12.5px;border-bottom:1px solid #45657b1c}
+.book-controls .moves dt,.book-controls h3{color:var(--sea)}
+.book-controls .moves dd,.book-controls .district-note,.book-footnote{color:#354f59}
+.book-preferences button{border:1px solid #52718070;border-radius:3px;font-size:12px;color:var(--ink)}
+.book-preferences button[aria-pressed=true]{background:#d6e4e7;border-color:#4d707d}
+.book-footnote{margin:10px 0 14px}
+.grid-mode.touch-ui #automap{border:1px solid #f7fcf680;border-radius:11px;box-shadow:0 2px 10px #1633441a}
+.grid-mode.touch-ui .side-step,.grid-mode.touch-ui #open-book,.grid-mode.touch-ui.travelling #open-book:not(:hover):not(:focus-visible){background:#1d394bb5;border-color:#fffdf670;border-radius:12px;color:#fffef6;backdrop-filter:none;-webkit-backdrop-filter:none}
+.grid-mode.touch-ui .side-step{opacity:.57}
+.grid-mode.touch-ui .side-step.pressed,.grid-mode.touch-ui #open-book:active{opacity:1;color:#213f4d;background:#f6f4e7}
+#compass svg{filter:drop-shadow(0 1px 1px #163549bf)}
+#compass .south{fill:#304f62;opacity:.85}
+@media(max-width:360px){
+ .grid-mode.touch-ui #open-book span{display:none}
+ .book-controls .moves>div{grid-template-columns:7.6em minmax(0,1fr);gap:5px}
+ #travel-book{padding-inline:16px}
+}
+@media(max-height:760px){.book-controls .moves>div{padding:4px 0}.book-preferences{margin-top:12px}}
+
 </style></head>
 <body>
 <canvas id="world" tabindex="0" aria-label="凪の島。WASDで移動、左右矢印で旋回。画面下半分で一本指を置き、上で前進、下で後退、左右で旋回します。離すと停止します。"></canvas>
@@ -1111,7 +1146,7 @@ class RegionTracker {
  }
 }
 
-// Original regional music for the small island (Issue #21). Twenty-two short pieces, all written for this game:
+// Original regional music for the small island (Issue #21). Thirty-four pieces, all written for this game:
 // each has its own meter, tempo, mode, instruments and melody. Oscillators only: no samples, no buffers, no CDN.
 // Melody tokens are "degree:beats" (scale degrees from the tonic, 7 = octave in seven-note modes) or "-:beats" for rests.
 const MUSIC_SCALES={major:[0,2,4,5,7,9,11],minor:[0,2,3,5,7,8,10],dorian:[0,2,3,5,7,9,10],lydian:[0,2,4,6,7,9,11],mixolydian:[0,2,4,5,7,9,10],phrygianDominant:[0,1,4,5,7,8,10]};
@@ -1222,8 +1257,28 @@ const TRACKS=Object.freeze({
  farRoad:{title:'遠い道',bpm:110,meter:4,root:62,scale:'major',lead:'flute',bass:'walk',pad:false,arp:'pluck',drums:'x...x.x.',chords:[0,4,5,3,0,4,3,4],
   melody:'0:1 2:1 4:1.5 5:.5 4:2 2:2 3:1 4:1 5:1 7:1 6:3 -:1 4:1 5:1 6:1 7:1 9:2 7:1 6:1 5:1.5 4:.5 3:1 2:1 1:2 0:2'}
 });
+// Second strains. The shore's falling 5–4–2 returns in different metres and modes.
+const replies={
+ farRing:[[5,2,1,0,3,1,4,0],
+ '7:1 5:2  4:1 2:2  3:1.5 4:.5 5:1  7:2 -:1  9:1 7:1 6:1  5:2 3:1  4:1 2:1 1:1  0:2 -:1'],
+ shore:[[5,2,3,0,1,5,3,4],
+ '7:2 6:1 4:1  2:2 -:1 1:1  0:1.5 2:.5 5:1 4:1  2:3 -:1  1:1 3:1 5:2  7:1 6:1 4:2  5:1 4:1 2:1 1:1  0:2 -:2'],
+ meadow:[[3,6,0,2,3,5,1,4],
+ '-:1 5:1 4:1 2:1  1:3 0:1  2:2 4:1 7:1  6:3 -:1  5:1 3:1 5:2  7:2 6:1 5:1  3:2 2:1 1:1  4:2 -:2'],
+ windgate:[[3,0,6,4,3,6,0,4],
+ '5:.5 7:.5 5:1 -:.5 4:.5 3:1  2:1 0:1 4:2  6:1 5:.5 4:.5 3:1 1:1  4:3 -:1  5:1 7:1 8:1 7:1  6:1.5 5:.5 4:1 2:1  0:2 2:1 4:1  1:1 4:2 -:1'],
+ watariTemple:[[5,3,0,4,5,2,6,4],
+ '7:2 5:1  3:2 4:1  2:1 1:1 0:1  4:2 -:1  5:1 7:2  6:1 4:1 2:1  1:2 3:1  4:1.5 -:1.5'],
+ watariStars:[[1,0,3,2,5,1,4,0],
+ '5:2 4:1 2:2  0:3 -:2  3:2 5:1 7:2  6:4 -:1  7:1 5:2 4:2  3:3 1:2  4:1 6:1 8:1 7:2  4:2 -:3'],
+ farLight:[[5,6,0,2,3,0,1,4],
+ '5:2 7:2  6:1 5:1 4:1 1:1  2:1 4:1 7:2  6:3 -:1  5:2 3:1 1:1  2:2 0:2  1:1 3:1 5:1 4:1  1:2 -:2']
+};
+for(const [id,[chords,melody]] of Object.entries(replies)){
+ const t=TRACKS[id];t.chords=t.chords.concat(chords);t.melody+=' '+melody;
+}
 // The quieter places keep a gentler accompaniment: arps on a music box and ticks only on the beats.
-const CALM=new Set(['shallows','snowridge','waterside','meadow','watariCanal','watariLibrary','watariTemple','watariStars','farGorge','farPyramid','farSphere','farSalt','farLight']);
+const CALM=new Set(['shore','shallows','snowridge','waterside','meadow','watariCanal','watariLibrary','watariTemple','watariStars','farGorge','farPyramid','farSphere','farSalt','farLight']);
 for(const [id,track] of Object.entries(TRACKS))Object.defineProperty(track,'id',{value:id});
 function parseMelody(text){
  return text.trim().split(/\s+/).map(token=>{const [d,len]=token.split(':');return {degree:d==='-'?null:Number(d),beats:Number(len)};});
@@ -1235,6 +1290,8 @@ function degreeToMidi(track,degree,octave=0){
 const midiToHz=m=>440*2**((m-69)/12);
 // Every note of one loop, in beats from the loop start. Pure data, so the arrangement can be tested without audio.
 function trackEvents(track){
+ const quiet=CALM.has(track.id)||track.bpm<72;
+ const drive=track.bass==='pulse'||!!track.drums;
  const events=[],meter=track.meter,bars=track.chords.length,length=bars*meter;let beat=0;
  for(const note of parseMelody(track.melody)){
   if(note.degree!==null){
@@ -1256,15 +1313,31 @@ function trackEvents(track){
   else if(track.bass==='walk')for(let b=0;b<meter;b++)events.push({beat:start+b,voice:'bass',midi:degreeToMidi(track,chord+[0,2,4,5][b%4],-2),beats:.9});
   // The field arrangement (fuller since D017): every piece has a broken-chord accompaniment and light percussion.
   // Pieces that name their own arp or drums keep them; the others get one matched to their tempo and calm.
-  const calm=CALM.has(track.id||'')||track.bpm<72,perBeat=track.bpm>=150?1:2,arp=track.arp||(calm?'musicbox':track.lead==='pluck'?'glass':'pluck');
-  for(let b=0;b<meter*perBeat;b++)events.push({beat:start+b/perBeat,voice:arp,midi:tones[[0,1,2,1][b%4]]+24,beats:1/perBeat,gain:track.arp?1:.75});
+  const perBeat=track.bpm>=150?1:2,arp=track.arp||(quiet?'musicbox':track.lead==='pluck'?'glass':'pluck');
+  // Leave air around the melody. In the second phrase, turn the arpeggio over.
+  const pattern=bar%4<2?[0,1,2,1]:[2,1,0,1];
+  const steps=quiet?1:perBeat;
+  for(let b=0;b<meter*steps;b++){
+   const midi=tones[pattern[b%4]]+24;
+   events.push({beat:start+b/steps,voice:arp,midi,beats:1/steps,gain:(quiet?.32:drive?.57:.46)*(b%2?.68:1)});
+  }
   if(track.drums){const steps=track.drums.length;for(let s=0;s<steps;s++)if(track.drums[s]==='x')events.push({beat:start+s*meter/steps,voice:'drum',midi:0,beats:.25});}
-  else for(const b of meter===6?[0,3]:[0])events.push({beat:start+b,voice:'drum',midi:0,beats:.25,gain:calm?.6:.9});
+  else for(const b of meter===6?[0,3]:[0])events.push({beat:start+b,voice:'drum',midi:0,beats:.25,gain:quiet?.6:.9});
   // A woodblock tick between the kicks keeps time: on the beats for calm pieces, on every half beat for the rest.
-  const ticks=calm||perBeat===1?meter:meter*2;
-  for(let k=0;k<ticks;k++){const beat=k*meter/ticks;if(beat%(meter===6?3:meter)===0)continue;events.push({beat:start+beat,voice:'tick',midi:96,beats:.1,gain:(k%2?.7:1)*(calm?.6:1)});}
+  const ticks=quiet||perBeat===1?meter:meter*2;
+  for(let k=0;k<ticks;k++){const beat=k*meter/ticks;if(beat%(meter===6?3:meter)===0)continue;events.push({beat:start+beat,voice:'tick',midi:96,beats:.1,gain:(k%2?.7:1)*(quiet?.6:1)});}
   if(track.bell&&bar%2===0)events.push({beat:start,voice:'bell',midi:degreeToMidi(track,chord,-2),beats:meter*2});
  });
+ // Shape four-bar phrases. Let the lead and footsteps speak above the accompaniment.
+ for(const e of events){
+  const bar=Math.floor(e.beat/meter),pulse=e.beat%meter;
+  const phrase=[.86,.94,1,.76][bar%4];
+  const accent=pulse===0?1:pulse%1===0?.88:.66;
+  const balance=e.voice==='tick'?(quiet?.13:drive?.55:.32):
+   e.voice==='drum'?(quiet?.22:drive?.83:.5):
+   e.voice==='bass'?(quiet?.59:.79):e.voice==='bell'?.62:e.voice==='pad'?.78:1;
+  e.gain=(e.gain??1)*balance*phrase*(e.voice===track.lead?1:accent);
+ }
  events.sort((a,b)=>a.beat-b.beat);
  return {events,length,melodyBeats:beat};
 }
@@ -1288,7 +1361,7 @@ function playVoice(ctx,out,voice,midi,time,seconds,gain=1){
   tone('sawtooth',f*.998,.45,filter);tone('triangle',f*1.002,.65,filter);
   const rise=voice==='horn'?.09:.18;env.gain.setValueAtTime(0,time);env.gain.linearRampToValueAtTime(level,time+rise);env.gain.setValueAtTime(level,time+Math.max(rise,seconds-.12));env.gain.linearRampToValueAtTime(0,time+seconds+.3);end=time+seconds+.35;
  }else if(voice==='flute'||voice==='reed'){
-  const o=tone('triangle',f),lfo=ctx.createOscillator(),depth=ctx.createGain();lfo.frequency.value=5.2;depth.gain.value=f*.006;lfo.connect(depth);depth.connect(o.frequency);nodes.push(lfo,depth);oscillators.push(lfo);
+  const o=tone('triangle',f),lfo=ctx.createOscillator(),depth=ctx.createGain();lfo.frequency.value=5.2;depth.gain.value=f*.0035;lfo.connect(depth);depth.connect(o.frequency);nodes.push(lfo,depth);oscillators.push(lfo);
   tone('sine',f*2,voice==='reed'?.35:.12);if(voice==='reed')tone('sine',f*3,.15);
   env.gain.setValueAtTime(0,time);env.gain.linearRampToValueAtTime(level,time+.07);env.gain.setValueAtTime(level,time+Math.max(.08,seconds-.08));env.gain.linearRampToValueAtTime(0,time+seconds+.12);end=time+seconds+.15;
  }else if(voice==='tick'){
@@ -1300,9 +1373,9 @@ function playVoice(ctx,out,voice,midi,time,seconds,gain=1){
   env.gain.setValueAtTime(0,time);env.gain.linearRampToValueAtTime(level,time+.004);env.gain.exponentialRampToValueAtTime(.0001,time+.24);end=time+.26;
  }else{
   const decay={keys:Math.min(2.2,seconds*1.3+.3),musicbox:1.3,glass:2.6,pluck:.55,pluckLow:.4,bass:Math.max(.4,seconds)}[voice]||1;
-  if(voice==='keys'){tone('triangle',f);tone('sine',f*2,.18);}
+  if(voice==='keys'){tone('sine',f,.82);tone('triangle',f*1.001,.24);tone('sine',f*2,.12);}
   else if(voice==='musicbox'){tone('sine',f);tone('sine',f*3,.22);}
-  else if(voice==='glass'){tone('sine',f);tone('sine',f*2,.22);tone('sine',f*4.1,.07);}
+  else if(voice==='glass'){tone('sine',f);tone('sine',f*2,.22);tone('sine',f*4.01,.035);}
   else if(voice==='pluck'||voice==='pluckLow'){const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.setValueAtTime(2400,time);filter.frequency.exponentialRampToValueAtTime(380,time+decay);filter.connect(env);nodes.push(filter);tone('sawtooth',f,.5,filter);}
   else tone('triangle',f);
   env.gain.setValueAtTime(0,time);env.gain.linearRampToValueAtTime(level,time+.008);env.gain.exponentialRampToValueAtTime(.0001,time+decay);end=time+decay+.05;
@@ -1319,7 +1392,7 @@ class RegionMusic {
   this.ctx=ctx;this.bus=ctx.createGain();this.bus.gain.value=level;this.bus.connect(destination);this.playing=null;this.fading=[];this.cache=new Map();
   // A soft echo gives the field music some space: a darkened feedback delay mixed in under the dry sound.
   const delay=ctx.createDelay(1),feedback=ctx.createGain(),tone=ctx.createBiquadFilter(),wet=ctx.createGain();
-  delay.delayTime.value=.34;feedback.gain.value=.3;tone.type='lowpass';tone.frequency.value=2200;wet.gain.value=.24;
+  delay.delayTime.value=.34;feedback.gain.value=.3;tone.type='lowpass';tone.frequency.value=1850;wet.gain.value=.19;
   this.bus.connect(delay);delay.connect(tone);tone.connect(feedback);feedback.connect(delay);tone.connect(wet);wet.connect(destination);
  }
  get trackId(){return this.playing?.id||null;}
@@ -1534,10 +1607,36 @@ const canvas=document.querySelector('#world'),gl=canvas.getContext('webgl',{anti
 if(!gl){document.querySelector('#error').hidden=false;document.querySelector('#begin').disabled=true;throw Error('WebGL unavailable');}
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const vs=`attribute vec3 aP,aN,aC;uniform mat4 uVP;uniform vec3 uOffset,uEye;uniform float uYaw,uRoll,uTime,uWater;varying vec3 vC,vN,vP;varying float vD;void main(){float c=cos(uYaw),s=sin(uYaw),cr=cos(uRoll),sr=sin(uRoll);mat3 r=mat3(c,0.,-s,0.,1.,0.,s,0.,c)*mat3(cr,sr,0.,-sr,cr,0.,0.,0.,1.);vec3 p=r*aP+uOffset;if(uWater>.5)p.y+=.055*sin(p.x*.35+uTime*.45)+.04*cos(p.z*.46-uTime*.38);vP=p;vN=r*aN;vC=aC;vD=length(p-uEye);gl_Position=uVP*vec4(p,1.);}`;
-const fs=`precision highp float;varying vec3 vC,vN,vP;varying float vD;uniform float uTime,uWater,uFogScale;uniform vec3 uFog;void main(){float light=.71+.29*abs(dot(normalize(vN),normalize(vec3(-.4,.85,.3))));vec3 col=vC*light;if(uWater>.5){float wave=sin(vP.x*.64+vP.z*.75+uTime*.5)*sin(vP.z*.43-uTime*.36);col+=smoothstep(.65,1.,wave)*.015;float gleam=pow(max(0.,sin(vP.x*.1+vP.z*.23)),28.)*.012;col+=gleam;}float fog=1.-exp(-vD*.00135*uFogScale);fog=clamp(fog,0.,.97);col=mix(col,uFog,fog);gl_FragColor=vec4(col,1.);}`;
+const fs=`precision highp float;
+varying vec3 vC,vN,vP;varying float vD;
+uniform float uTime,uWater,uFogScale;uniform vec3 uFog,uEye,uMoon,uZenith;
+void main(){
+ float facing=abs(dot(normalize(vN),normalize(vec3(-.4,.85,.3))));
+ vec3 col=vC*(.71+.29*facing);
+ if(uWater>.5){
+  vec3 ray=normalize(vP-uEye);
+  float wave=sin(vP.x*.64+vP.z*.75+uTime*.5)*sin(vP.z*.43-uTime*.36);
+  float ripple=sin(vP.z*2.4+vP.x*.84+wave*2.+uTime*.29);
+  float glancing=1.-smoothstep(.02,.45,abs(ray.y));
+  vec3 reflection=mix(uFog,uZenith,smoothstep(.02,.5,abs(ray.y)));
+  col=mix(col,reflection,.08+.31*glancing)+.012*wave;
+  // Break the path across the swell, always in the moon's world azimuth.
+  vec2 dir=ray.xz/max(.001,length(ray.xz));
+  float parallel=dot(dir,normalize(uMoon.xz));
+  float path=smoothstep(.991,1.,parallel+.0018*wave);
+  float silver=path*(.035+.18*smoothstep(.36,.92,ripple+.42*wave));
+  col+=vec3(1.,.98,.89)*silver*(1.-smoothstep(.28,.69,abs(ray.y)));
+ }else{
+  col+=mix((uZenith-vec3(.42,.42,.36))*.078,vec3(.016,.012,.005),facing);
+ }
+ float d=vD*uFogScale;
+ float fog=1.-exp(-d*.00135);
+ fog+=.085*smoothstep(26.,205.,d)*(1.-fog);
+ gl_FragColor=vec4(mix(col,uFog,min(fog,.97)),1.);
+}`;
 function shader(type,source){const sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh;}
 function program(v,f){const p=gl.createProgram();gl.attachShader(p,shader(gl.VERTEX_SHADER,v));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));return p;}
-const prog=program(vs,fs),loc={};for(const n of ['uVP','uOffset','uEye','uYaw','uRoll','uTime','uWater','uFog','uFogScale'])loc[n]=gl.getUniformLocation(prog,n);
+const prog=program(vs,fs),loc={};for(const n of ['uVP','uOffset','uEye','uYaw','uRoll','uTime','uWater','uFog','uFogScale','uMoon','uZenith'])loc[n]=gl.getUniformLocation(prog,n);
 const attrs=['aP','aN','aC'].map(n=>gl.getAttribLocation(prog,n));
 const skyProg=program(`attribute vec2 a;varying vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,.9999,1.);}`,`precision highp float;varying vec2 v;uniform float yaw,aspect,tanHalfFov,skyStars,skyClouds,skyShift,skyZoom;uniform vec2 skyAnchor;uniform vec3 moonDirection,skyLow,skyHigh;
 void main(){
@@ -1549,11 +1648,24 @@ void main(){
  col+=vec3(.72,.80,1.)*step(.998,star)*smoothstep(.02,.22,ray.y)*skyStars;
  float wisps=sin(ray.x*19.+ray.z*11.)+sin(ray.z*31.-ray.x*8.)*.45;
  col=mix(col,vec3(.9,.92,.90),skyClouds*smoothstep(.88,1.4,wisps)*smoothstep(.07,.25,ray.y)*.25);
+ // Two long veils, in world space. Keep the horizon continuous with the fog.
+ if(ray.y>0.){
+  float day=smoothstep(.26,.8,skyLow.g);
+  float height=ray.y+.007*wisps;
+  float edge=.137+.013*ray.z+.014*ray.x;
+  float veil=smoothstep(edge-.01,edge,height)*(1.-smoothstep(edge,edge+.05,height));
+  veil*=smoothstep(-.64,1.1,wisps);
+  float high=ray.y-.012*wisps+.032*ray.x;
+  veil+=.78*smoothstep(.31,.318,high)*(1.-smoothstep(.318,.35,high))*smoothstep(-.8,.65,-wisps);
+  float pearl=smoothstep(.0,.054,ray.y)*(1.-smoothstep(.054,.19,ray.y));
+  col+=day*(vec3(.057,.031,.017)*pearl+vec3(.077,.068,.066)*veil);
+  col+=day*vec3(.014,-.008,.024)*smoothstep(.12,.39,ray.y);
+ }
  float alignment=clamp(dot(ray,moonDirection),-1.,1.);
  float disc=smoothstep(.9999568,.9999639,alignment);
  float marks=.018*sin(dot(ray,vec3(160.,90.,40.)))*sin(dot(ray,vec3(30.,120.,170.)));
  col=mix(col,vec3(.93,.906,.815)-marks,disc);
- col+=vec3(.012,.01,.004)*exp(-max(0.,1.-alignment)*1800.);
+ col+=vec3(.012,.01,.004)*exp(-max(0.,1.-alignment)*1800.)+vec3(.026,.022,.013)*exp(-max(0.,1.-alignment)*130.);
  gl_FragColor=vec4(col,1.);
 }`);
 const skyLoc=Object.fromEntries(['yaw','aspect','tanHalfFov','skyShift','skyZoom','skyAnchor','moonDirection','skyLow','skyHigh','skyStars','skyClouds'].map(n=>[n,gl.getUniformLocation(skyProg,n)]));
@@ -2336,6 +2448,25 @@ if(walker){player.yaw=walker.yaw;player.y=walker.y;}
 // its bridge, so no border runs through it. A hedge maze with a folk-art centrepiece stands in one district.
 const watariCells=new Map(),watariCell=(i,j)=>{const k=i+','+j;let v=watariCells.get(k);if(v===undefined){const [x,z]=cellCentre(i,j);v=!!watariRegionAt(x,z);watariCells.set(k,v);}return v;};
 const crossesArea=(i,j,ni,nj)=>areaKey(i,j)!==areaKey(ni,nj)&&!watariCell(i,j)&&!watariCell(ni,nj);
+// The suspended dial. A small independent circuit on the slope east of the maze.
+// Local coordinates run east and south. Paths are bidirectional even on the first visit.
+const dialPaths=[
+ [[2,4],[2,3],[1,3],[0,3],[0,2],[1,2],[1,1],[0,1],[0,0],[1,0],[2,0],[2,1]],
+ [[2,4],[3,4],[3,3],[3,2],[3,1],[2,1]],
+ [[2,1],[2,2]], [[0,3],[0,4],[1,4]],
+ [[3,3],[4,3],[4,2],[4,1],[4,0],[3,0],[2,0]], [[4,3],[4,4]]
+];
+const dialWalls=new Set(),dialCell=([x,y])=>[x-16,y-25];
+function layOutDial(){
+ const open=new Set();
+ const join=(edges,a,b)=>{edges.add(edgeKey(...a,...b));edges.add(edgeKey(...b,...a));};
+ for(const path of dialPaths)for(let k=1;k<path.length;k++)join(open,dialCell(path[k-1]),dialCell(path[k]));
+ join(open,[-14,-21],[-14,-20]);
+ for(let i=-16;i<=-12;i++)for(let j=-25;j<=-21;j++)for(const [dx,dz] of HEADINGS){
+  const next=[i+dx,j+dz];
+  if(!open.has(edgeKey(i,j,...next)))join(dialWalls,[i,j],next);
+ }
+}
 let areaGates=new Set(),mazeWalls=new Set(),maze=null,areaOrder=[];
 const MAZE_W=7,MAZE_H=7;
 if(GRID_MODE){
@@ -2370,7 +2501,9 @@ if(GRID_MODE){
  const middle=(i,j,ni,nj)=>{const [ai,aj]=areaOf(i,j),[bi,bj]=areaOf(ni,nj),[s0,t0]=areaStart(Math.max(ai,bi),Math.max(aj,bj));return Math.abs((ai!==bi?j-t0:i-s0)-(AREA_SIZE-1)/2);};
  const plan=planGates([0,0],both,crossesArea,middle,roadGates);
  areaGates=plan.gates;
- walker.barrier=(i,j,ni,nj)=>mazeWalls.has(edgeKey(i,j,ni,nj))||(crossesArea(i,j,ni,nj)&&!areaGates.has(edgeKey(i,j,ni,nj)));
+ // Plan district gates first, so the original route network and district order stay intact.
+ layOutDial();
+ walker.barrier=(i,j,ni,nj)=>dialWalls.has(edgeKey(i,j,ni,nj))||mazeWalls.has(edgeKey(i,j,ni,nj))||(crossesArea(i,j,ni,nj)&&!areaGates.has(edgeKey(i,j,ni,nj)));
  for(const k of plan.seen){const [i,j]=k.split(',').map(Number);if(watariCell(i,j))continue;const a=areaKey(i,j);if(!areaOrder.includes(a))areaOrder.push(a);}
  // Hedges along every closed border (and the maze walls) where both sides are dry ground; folk-painted gate arches at gates.
  const HEDGE=[hex('6d8c6a'),hex('78966f'),hex('668463'),hex('80a07a')],GATE=[hex('c9806e'),hex('6f8fb3'),hex('d1aa5a'),hex('8f7bb0'),hex('5f9a8a')];
@@ -2379,7 +2512,7 @@ if(GRID_MODE){
  const seenEdge=new Set();
  for(const k of plan.seen){const [i,j]=k.split(',').map(Number);for(const [dx,dz] of HEADINGS){const ni=i+dx,nj=j+dz,e=edgeKey(Math.min(i,ni),Math.min(j,nj),Math.max(i,ni),Math.max(j,nj));if(seenEdge.has(e))continue;seenEdge.add(e);
   if(crossesArea(i,j,ni,nj)){if(areaGates.has(edgeKey(i,j,ni,nj))){const [ax,az]=cellCentre(i,j),[bx,bz]=cellCentre(ni,nj);bucketOf((ax+bx)/2,(az+bz)/2).push(['g',(ax+bx)/2,(az+bz)/2,ax!==bx,0,(areaOrder.indexOf(areaKey(ni,nj))+areaOrder.indexOf(areaKey(i,j))+GATE.length*4)%GATE.length]);}else hedgeAt(i,j,ni,nj,true);}
-  else if(mazeWalls.has(edgeKey(i,j,ni,nj)))hedgeAt(i,j,ni,nj,false);}}
+  else if(mazeWalls.has(edgeKey(i,j,ni,nj))||dialWalls.has(edgeKey(i,j,ni,nj)))hedgeAt(i,j,ni,nj,false);}}
  if(maze){const {i0,j0}=maze;for(let a=0;a<MAZE_W;a++)for(let b=0;b<MAZE_H;b++)for(const [dx,dz] of HEADINGS){const i=i0+a,j=j0+b,ni=i+dx,nj=j+dz,outside=ni<i0||nj<j0||ni>=i0+MAZE_W||nj>=j0+MAZE_H;if(outside&&mazeWalls.has(edgeKey(i,j,ni,nj))){const e=edgeKey(Math.min(i,ni),Math.min(j,nj),Math.max(i,ni),Math.max(j,nj));if(!seenEdge.has(e)){seenEdge.add(e);hedgeAt(i,j,ni,nj,false);}}}}
  for(const [key,items] of buckets){
   let cx=0,cz=0;
@@ -2400,6 +2533,37 @@ if(GRID_MODE){
    }
   }
   sceneryBatch(cx/items.length,cz/items.length,64);
+ }
+ // A porcelain dial with one missing arc. The offset amber bead changes sides on the way back.
+ {
+  const [x,z]=cellCentre(-14,-24),y=height(x,z)+4.55,ivory=hex('eee8d5'),ink=hex('73959d'),amber=hex('d59a73');
+  const point=t=>[x+1.7*Math.cos(t),y+1.7*Math.sin(t),z-.19*Math.cos(t)];
+  for(let k=0;k<29;k++)branch(point(k*Math.PI/16),point((k+1)*Math.PI/16),.089,k%8?ivory:ink);
+  sphere(x+1.53,y-.56,z-.17,.21,.21,.21,amber,9,5);
+  sphere(x,y,z,.28,.28,.28,ivory,9,5);
+  // Paired marks on the return lane, away from the centres of the walkable cells.
+  for(const j of [-21,-22,-23,-24]){
+   const [px,pz]=cellCentre(-13,j),sx=px+CELL*.37,sy=height(sx,pz);
+   box(sx,sy-.12,pz,.26,1.29,.26,ivory);
+   box(sx,sy+.86,pz,.29,.11,.29,ink);
+   sphere(sx,sy+1.45,pz,.13,.13,.13,amber,7,4);
+  }
+  // Little porcelain inlays lead round the longer bend. Nothing blocks a step.
+  for(const [a,b] of [...dialPaths[0], [2,5], [3,5], [4,5], [5,5]]){
+   const [px,pz]=cellCentre(...dialCell([a,b]));
+   for(let k=-1;k<=1;k++){
+    const sx=px+k*.33,sz=pz+.24*Math.abs(k);
+    cone(sx,height(sx,sz)-.08,sz,.15,.14,.13,k?ivory:ink,6);
+   }
+  }
+  // A low crescent of flowers catches the turn at the lookout.
+  for(let k=0;k<18;k++){
+   const angle=k*.18,px=x+2.98*Math.cos(angle),pz=z+CELL+2.82*Math.sin(angle),py=height(px,pz);
+   const top=py+.37+.16*Math.sin(k*4);
+   box(px,py-.06,pz,.04,top-py+.06,.04,ink);
+   sphere(px,top,pz,.12,.11,.12,k%3?ivory:pal.pink,5,3);
+  }
+  sceneryBatch(x,z,46);
  }
  // The maze's centrepiece: a carved, painted folk pillar where its four middle cells meet, ringed with flowers.
  if(maze){const {i0,j0}=maze,[ax,az]=cellCentre(i0+3,j0+3),x=ax+CELL/2,z=az+CELL/2,y=height(x,z);
@@ -2434,7 +2598,7 @@ function render(){
  viewCos=Math.cos(camera.yaw);viewSin=Math.sin(camera.yaw);viewTangent=Math.tan(CAMERA_FOV*Math.PI/360)*canvas.width/canvas.height;viewPadding=Math.hypot(1,viewTangent);
  drawnVertices=0;drawCalls=0;gl.disable(gl.DEPTH_TEST);gl.useProgram(skyProg);gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf);const a=gl.getAttribLocation(skyProg,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
  gl.uniform1f(skyLoc.yaw,camera.yaw);gl.uniform1f(skyLoc.aspect,canvas.width/canvas.height);gl.uniform1f(skyLoc.tanHalfFov,Math.tan(CAMERA_FOV*Math.PI/360));gl.uniform1f(skyLoc.skyShift,portraitShift());gl.uniform1f(skyLoc.skyZoom,zoomScale());gl.uniform2f(skyLoc.skyAnchor,viewAnchor[0],viewAnchor[1]);gl.uniform3fv(skyLoc.moonDirection,MOON_DIRECTION);gl.uniform3fv(skyLoc.skyLow,skyMood.low);gl.uniform3fv(skyLoc.skyHigh,skyMood.high);gl.uniform1f(skyLoc.skyStars,skyMood.stars);gl.uniform1f(skyLoc.skyClouds,skyMood.clouds);gl.drawArrays(gl.TRIANGLES,0,3);
- gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);gl.uniformMatrix4fv(loc.uVP,false,vp());gl.uniform3f(loc.uEye,camera.x,camera.y,camera.z);gl.uniform1f(loc.uTime,reduced?0:time);gl.uniform3fv(loc.uFog,skyMood.low);
+ gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);gl.uniformMatrix4fv(loc.uVP,false,vp());gl.uniform3f(loc.uEye,camera.x,camera.y,camera.z);gl.uniform1f(loc.uTime,reduced?0:time);gl.uniform3fv(loc.uFog,skyMood.low);gl.uniform3fv(loc.uMoon,MOON_DIRECTION);gl.uniform3fv(loc.uZenith,skyMood.high);
  // The far snow ridge keeps its shape through a thinner haze; everything else uses the ordinary fog.
  gl.uniform1f(loc.uFogScale,.32);draw(mountains);gl.uniform1f(loc.uFogScale,skyMood.fog);
  draw(distant);draw(sea,DRAW_ORIGIN,0,1);for(const chunk of terrainChunks)if(visible(chunk))draw(chunk);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-1);for(const chunk of roadChunks)if(visible(chunk))draw(chunk);gl.disable(gl.POLYGON_OFFSET_FILL);draw(foam);
@@ -2685,6 +2849,13 @@ function resumeAudio(){
 }
 function openBook(){
  if(!started||paused)return;
+ const here=regionTracker.current;
+ const note=document.querySelector('#book-description');
+ const district=GRID_MODE&&here===SHORE_REGION?'第1区　':'';
+ note.textContent=district+here.name+'　／　曲「'+TRACKS[here.track].title+'」';
+ if(GRID_MODE&&here===areaRegions.get('-1,-1')){
+  note.append(document.createElement('br'),'南東の白い石をたどって、環の下から海の方へ。');
+ }
  paused=true;resetInput();notices.clear();paintNotices();suspendAudio();document.body.classList.add('reading');travelBook.showModal();
  // The book always opens at its heading, whatever was scrolled to last time (D026).
  travelBook.scrollTop=0;
@@ -2799,14 +2970,14 @@ function drawAutomap(){
  const size=automap.clientWidth||148,ratio=Math.min(devicePixelRatio||1,2);
  if(automap.width!==Math.round(size*ratio)){automap.width=automap.height=Math.round(size*ratio);}
  const c=automapCtx;c.setTransform(ratio,0,0,ratio,0,0);c.clearRect(0,0,size,size);
- c.fillStyle='rgba(38,58,52,.74)';c.fillRect(0,0,size,size);
+ c.fillStyle='rgba(36,59,70,.82)';c.fillRect(0,0,size,size);
  const w=size-14,h=size-MAP_HEAD-7,box=Math.min(w,h),frame={c,size,ratio,ox:7+(w-box)/2,oy:MAP_HEAD+(h-box)/2,box};
  if(automapMode==='area'){drawDistrict(frame);return;}
  const radius=5,unit=box/(radius*2+1),i0=walker.i-radius,j0=walker.j-radius,n=radius*2+1;
  const snap=v=>Math.round(v*ratio)/ratio,X=i=>snap(frame.ox+(i-i0)*unit),Y=j=>snap(frame.oy+(j-j0)*unit);
  // The ground around you shows faintly; the cells you have walked are brighter.
  for(let j=j0;j<j0+n;j++)for(let i=i0;i<i0+n;i++){
-  if(!districtGround(i,j))continue;c.fillStyle=walker.visited.has(i+','+j)?'rgba(207,220,203,.9)':'rgba(201,216,198,.18)';c.fillRect(X(i),Y(j),X(i+1)-X(i),Y(j+1)-Y(j));
+  if(!districtGround(i,j))continue;c.fillStyle=walker.visited.has(i+','+j)?'rgba(161,199,201,.86)':'rgba(186,215,218,.18)';c.fillRect(X(i),Y(j),X(i+1)-X(i),Y(j+1)-Y(j));
  }
  drawRoads(c,i0,j0,n,X,Y,unit,unit*.42);
  // Walls, as in a dungeon map: a line on each side of a visited cell that cannot be stepped through.
@@ -2852,24 +3023,24 @@ function mapHeader(c,size,label){
 }
 function drawArrow(c,cx,cy,unit){
  c.save();c.translate(cx,cy);c.rotate(-player.yaw);c.beginPath();c.moveTo(0,-unit*.78);c.lineTo(unit*.58,unit*.52);c.lineTo(0,unit*.22);c.lineTo(-unit*.58,unit*.52);c.closePath();
- c.fillStyle='#f6b26b';c.fill();c.lineWidth=Math.max(1,unit*.16);c.lineJoin='round';c.strokeStyle='#263a34';c.stroke();c.restore();
+ c.fillStyle='#ffbb77';c.fill();c.lineWidth=Math.max(1,unit*.16);c.lineJoin='round';c.strokeStyle='#18313c';c.stroke();c.restore();
 }
 function drawDistrict({c,size,ratio,ox,oy,box}){
  const [ai,aj]=areaOf(walker.i,walker.j),[i0,j0]=areaStart(ai,aj),unit=box/AREA_SIZE,snap=v=>Math.round(v*ratio)/ratio,X=i=>snap(ox+(i-i0)*unit),Y=j=>snap(oy+(j-j0)*unit);
  for(let j=j0;j<j0+AREA_SIZE;j++)for(let i=i0;i<i0+AREA_SIZE;i++){
-  if(!districtGround(i,j))continue;c.fillStyle=walker.visited.has(i+','+j)?'rgba(211,224,207,.9)':'rgba(201,216,198,.22)';
+  if(!districtGround(i,j))continue;c.fillStyle=walker.visited.has(i+','+j)?'rgba(161,199,201,.86)':'rgba(186,215,218,.22)';
   c.fillRect(X(i),Y(j),X(i+1)-X(i),Y(j+1)-Y(j));
  }
  drawRoads(c,i0,j0,AREA_SIZE,X,Y,unit,Math.max(1.6,unit*.5));
- c.lineCap='round';c.strokeStyle='#a7c79a';c.lineWidth=Math.max(1.4,unit*.32);c.beginPath();
+ c.lineCap='round';c.strokeStyle='#abd0bf';c.lineWidth=Math.max(1.4,unit*.32);c.beginPath();
  const side=(i,j,ni,nj)=>{const x=ni>i?X(i+1):ni<i?X(i):null,y=nj>j?Y(j+1):nj<j?Y(j):null;if(x!==null){c.moveTo(x,Y(j));c.lineTo(x,Y(j+1));}else{c.moveTo(X(i),y);c.lineTo(X(i+1),y);}};
  // The district's own hedged border (gates left open), and maze walls inside it.
  const rim=[];for(let t=0;t<AREA_SIZE;t++)rim.push([i0+t,j0,i0+t,j0-1],[i0+t,j0+AREA_SIZE-1,i0+t,j0+AREA_SIZE],[i0,j0+t,i0-1,j0+t],[i0+AREA_SIZE-1,j0+t,i0+AREA_SIZE,j0+t]);
  for(const [i,j,ni,nj] of rim){if(!districtGround(i,j)||!districtGround(ni,nj)||watariCell(i,j)||watariCell(ni,nj)||areaGates.has(edgeKey(i,j,ni,nj)))continue;side(i,j,ni,nj);}
- for(const e of mazeWalls){const [a,b]=e.split('>'),[i,j]=a.split(',').map(Number),[ni,nj]=b.split(',').map(Number);if((i<ni||j<nj)&&areaKey(i,j)===areaKey(walker.i,walker.j)&&(walker.visited.has(i+','+j)||walker.visited.has(ni+','+nj)))side(i,j,ni,nj);}
+ for(const walls of [mazeWalls,dialWalls])for(const e of walls){const [a,b]=e.split('>'),[i,j]=a.split(',').map(Number),[ni,nj]=b.split(',').map(Number);if((i<ni||j<nj)&&areaKey(i,j)===areaKey(walker.i,walker.j)&&(walker.visited.has(i+','+j)||walker.visited.has(ni+','+nj)))side(i,j,ni,nj);}
  c.stroke();
  // Gates, as small bright marks on the border.
- c.fillStyle='#f6b26b';
+ c.fillStyle='#fff2ce';
  for(const [i,j,ni,nj] of rim){if(!areaGates.has(edgeKey(i,j,ni,nj)))continue;const x=(X(i)+X(ni))/2+unit/2,y=(Y(j)+Y(nj))/2+unit/2;c.beginPath();c.arc(x,y,Math.max(1.8,unit*.36),0,Math.PI*2);c.fill();}
  drawArrow(c,X(walker.i)+unit/2,Y(walker.j)+unit/2,Math.max(unit*1.3,4.6));
  const region=areaRegions.get(ai+','+aj),n=region?.area||areaOrder.indexOf(ai+','+aj)+1;
