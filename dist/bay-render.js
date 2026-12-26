@@ -229,7 +229,8 @@ export function createBayRenderer(gl,world,{reduced=false}={}){
  const strip=cloudStrip(),clouds=texture(strip.w,strip.h,strip.data,gl.REPEAT),map=texture(world.map.w,world.map.h,world.map.data);
  const chance=(()=>{const n=256,d=new Uint8Array(n*n*4);let q=90210;for(let k=0;k<d.length;k++){q=Math.imul(q^q>>>15,2246822519)+k|0;q^=q>>>13;d[k]=q>>>9;}const t=texture(n,n,d,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);return t;})();
  const atlas=world.signs&&world.signs.count?(()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,world.signs.canvas);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);return {t,buffer:upload(world.signs.data),count:world.signs.count};})():null;
- // The still water is the scene drawn once more, upside down, at half size.
+ // The still water is the scene drawn once more, upside down, at half size, and only as far as ripples and haze still show it.
+ const MIRROR_RANGE=430;
  const mirror={w:0,h:0,frame:gl.createFramebuffer(),texture:gl.createTexture(),depth:gl.createRenderbuffer(),on:true};
  function sizeMirror(w,h){w=max(2,w>>1);h=max(2,h>>1);if(mirror.w===w&&mirror.h===h)return;mirror.w=w;mirror.h=h;
   gl.bindTexture(gl.TEXTURE_2D,mirror.texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
@@ -246,7 +247,7 @@ export function createBayRenderer(gl,world,{reduced=false}={}){
  function drawWorld(view,mood,time,flip){
   gl.useProgram(main.p);attributes([main.a.aP,main.a.aN,main.a.aC,main.a.aM]);const u=main.u;gl.uniformMatrix4fv(u.uVP,false,flip<0?view.mirrorVP:view.vp);gl.uniform3f(u.uEye,view.x,view.y,view.z);setSky(main,mood,time);setMap(main);
   gl.uniform3fv(u.uLight,mood.light);gl.uniform3fv(u.uShade,mood.shade);gl.uniform3fv(u.uLightDir,world.lightDirection);gl.uniform1f(u.uPower,mood.power);gl.uniform1f(u.uLamps,mood.lamps);gl.uniform1f(u.uFog,mood.fog);gl.uniform1f(u.uMist,mood.mist);gl.uniform1f(u.uMirror,flip);gl.uniform1f(u.uWind,reduced?0:.09);
-  for(const c of chunks){if(flip<0&&!c.mirror)continue;if(!view.visible(c,c.range*(flip<0?.8:1)))continue;drawMesh(c);}
+  for(const c of chunks){if(flip<0&&!c.mirror)continue;if(!view.visible(c,flip<0?min(c.range*.8,c.layer==='far'?4000:MIRROR_RANGE):c.range))continue;drawMesh(c);}
   for(const m of movers){if(flip<0&&!m.mirror)continue;if(!view.visible(m,m.range||500))continue;m.place(reduced?0:time,(offset,matrix)=>drawMesh(m,offset,matrix));}
   if(flip>0)for(const p of people){if(!view.visible(p,170))continue;const a=p.angle,c=cos(a),s=sin(a);turnMatrix.set([c,0,-s,0,1,0,s,0,c]);drawMesh(p,p.offset,turnMatrix);}
  }

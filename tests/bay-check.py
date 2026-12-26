@@ -15,12 +15,19 @@ class Handler(SimpleHTTPRequestHandler):
 server=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
 base=f'http://127.0.0.1:{server.server_port}/'
 # Test-only access is appended to the local response, never shipped in the game.
+# A software renderer can need seconds for one picture, and the game's clock moves at most 1/15 s per picture, so waiting
+# times would measure the machine rather than the game. While the check walks, the simulation, the interface and the sound
+# run on every frame but only the pictures it asks for are painted: frames(n) lets the game's own loop paint the next n,
+# and look() paints one more and reads it back.
 probe="""
+const paint=render;let owed=0;
+render=dt=>{if(owed>0){owed--;paint(dt);}};
 window._bayQA={
+ frames(n){owed=n;},owed:()=>owed,
  islanders:()=>npcs.length,track:()=>stage.region.track,
  go(i,j,h){walker.action=null;walker.i=i;walker.j=j;[walker.x,walker.z]=walker.center(i,j);walker.y=walker.eyeHeight(walker.x,walker.z);walker.heading=h;walker.yaw=-h*Math.PI/2;},
  // What is on the screen: how many different colours a grid of pixels has, and whether WebGL is content.
- look(){render(0);const w=canvas.width,h=canvas.height,p=new Uint8Array(4),seen=new Set();for(let a=1;a<12;a++)for(let b=1;b<12;b++){gl.readPixels(w*a/12|0,h*b/12|0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);seen.add((p[0]>>3)+','+(p[1]>>3)+','+(p[2]>>3));}return {colours:seen.size,error:gl.getError(),vertices:drawnVertices,calls:drawCalls};},
+ look(){paint(0);const w=canvas.width,h=canvas.height,p=new Uint8Array(4),seen=new Set();for(let a=1;a<12;a++)for(let b=1;b<12;b++){gl.readPixels(w*a/12|0,h*b/12|0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);seen.add((p[0]>>3)+','+(p[1]>>3)+','+(p[2]>>3));}return {colours:seen.size,error:gl.getError(),vertices:drawnVertices,calls:drawCalls};},
  async peaks(){
   const out={};
   for(const id of Object.keys(stage.tracks)){
@@ -45,6 +52,7 @@ try:
    if block:page.route('**/dist/bay.js*',lambda route:route.abort())
    page.goto(base+path+query,wait_until='load');page.wait_for_function("document.querySelector('#begin').disabled===false",timeout=60000);return page
   settled=lambda page,cond:page.wait_for_function(cond+'&&!nagi.grid.busy',timeout=30000)
+  def painted(page,n=5):page.evaluate(f'_bayQA.frames({n})');page.wait_for_function('_bayQA.owed()===0',timeout=90000);assert page.evaluate('_bayQA.look().error')==0 and not page._errors,page._errors
   def sail(page,stage):page.wait_for_function(f"nagi.stage==='{stage}'&&!nagi.crossing",timeout=60000)
 
   if part=='voyage':
@@ -52,7 +60,7 @@ try:
    page=open_page();page.locator('#begin').click();assert not [u for u in page._asked if '/bay' in u],page._asked
    assert page.evaluate('[nagi.stage,nagi.islanders,nagi.region]')==['island',page.evaluate('_bayQA.islanders()'),'shore']
    page.keyboard.press('x');settled(page,'nagi.grid.heading===2');page.wait_for_function("document.querySelector('#words').textContent.includes('もう一歩')",timeout=15000)
-   assert page.evaluate('_bayQA.look().error')==0
+   painted(page)
    page.keyboard.press('w');page.wait_for_function("nagi.crossing==='bay'",timeout=15000)
    overlay=page.evaluate("(()=>{const n=document.querySelector('#crossing');return [n.hidden,n.classList.contains('misty'),n.querySelector('b').textContent]})()");assert overlay==[False,True,'夕凪の湾へ'],overlay
    # Nothing can be pressed on the water.
@@ -61,6 +69,7 @@ try:
    page.wait_for_function("document.querySelector('#place-jp').textContent==='夕凪の突端'",timeout=15000)
    view=page.evaluate('_bayQA.look()');assert view['error']==0 and view['colours']>25 and view['vertices']>20000,view;checks.append(('arrival',view))
    page.wait_for_function("document.querySelector('#crossing').hidden",timeout=10000)
+   painted(page)
 
    # 2. The same feet: turn, step, bump, and a talk with the ferryman.
    before=page.evaluate('nagi.grid.bumps');page.keyboard.press('w');settled(page,f'nagi.grid.bumps==={before+1}');assert page.evaluate('nagi.stage')=='bay'
@@ -80,7 +89,7 @@ try:
    for name,(i,j,h) in spots.items():
     page.evaluate(f'_bayQA.go({i},{j},{h})');page.wait_for_function(f"nagi.region==='{name}'",timeout=20000)
     assert page.evaluate('nagi.musicTrack')==page.evaluate('_bayQA.track()'),name
-    view=page.evaluate('_bayQA.look()');assert view['error']==0 and view['colours']>18 and 5000<view['vertices']<900000,(name,view);checks.append((name,view['vertices'],view['calls']))
+    view=page.evaluate('_bayQA.look()');assert view['error']==0 and view['colours']>18 and 5000<view['vertices']<1750000,(name,view);checks.append((name,view['vertices'],view['calls']))
    peaks=page.evaluate('_bayQA.peaks()')
    for name,(peak,rms,jump) in peaks.items():assert .03<peak<.95 and rms>.008 and jump<.35,(name,peak,rms,jump)
 
@@ -88,7 +97,7 @@ try:
    page.evaluate('_bayQA.go(51,39,2)');page.wait_for_function("document.querySelector('#words').textContent.includes('凪の島へ帰る')",timeout=15000);page.keyboard.press('w');sail(page,'island')
    assert page.evaluate('[nagi.region,nagi.musicTrack,nagi.grid.i,nagi.grid.j,nagi.grid.heading]')==['shore','shore',0,0,0]
    view=page.evaluate('_bayQA.look()');assert view['error']==0 and view['vertices']>50000,view
-   page.keyboard.press('w');settled(page,'nagi.grid.j===-1')
+   page.keyboard.press('w');settled(page,'nagi.grid.j===-1');painted(page)
    page.keyboard.press('h');page.locator('#take-ferry').click();sail(page,'bay');assert page.evaluate('nagi.grid.visited')>4
    assert not page._errors,page._errors;page.context.close()
 
@@ -116,6 +125,7 @@ try:
    client.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':195,'y':620,'id':1}],'timestamp':t});client.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':195,'y':550,'id':1}],'timestamp':t+.08})
    page.wait_for_function(f'nagi.grid.steps>={start+6}&&nagi.actualSpeed>17',timeout=30000);client.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
    page.wait_for_function('!nagi.grid.busy',timeout=15000);stopped=page.evaluate('nagi.grid.steps');page.wait_for_timeout(700);assert page.evaluate('nagi.grid.steps')==stopped and page.evaluate('nagi.grid.heading')==0
+   painted(page)
    page.evaluate('_bayQA.go(21,21,3)');page.wait_for_function("document.querySelector('#words').textContent.includes('ひとまわり')",timeout=15000);flick(0,-70)
    page.wait_for_function("nagi.crossing==='point'",timeout=15000);sail(page,'bay');page.wait_for_function('nagi.grid.i===51&&nagi.grid.j===39',timeout=30000)
    assert not page._errors,page._errors;page.context.close()

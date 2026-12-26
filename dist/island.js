@@ -1044,7 +1044,8 @@ function render(dt=0){
 }
 
 function showNotice(kind,key,title,words,duration){
- if(!notices.show(kind,key,time,duration))return false;
+ // Nothing is announced out in the mist: it would go unread, and would hold back the words that wait on the shore.
+ if(crossing||!notices.show(kind,key,time,duration))return false;
  noticeContent={kind,key,title,words};return true;
 }
 function paintNotices(){
@@ -1152,11 +1153,13 @@ function gridUpdate(dt){
    // A turn starts from where the glance already is, and the glance hands over to it, so the view never jumps.
    const result=walker.command(command,{quick:keys.has('ShiftLeft')||keys.has('ShiftRight'),slow,look:TURN_COMMANDS.has(command)?lookYaw:0,hold:command===held&&!slow&&!(fromGesture&&ONE_SHOT.has(command))});
    if(result==='turn')lookYaw=0;
+   const newFlick=fromGesture&&strides===0;
    if(result)strides=result==='step'&&fromGesture&&command==='forward'?strides+1:0;
    if(result&&!fresh&&gridGesture.held)gridGesture.take(command);
    if(result&&fromSide)sideActed=true;
    if(result==='step'){const [x,z]=walker.center(walker.i,walker.j);footstep(surfaceAt(x,z),CELL/STEP_SECONDS);}
-   if(result==='blocked'&&command==='forward'&&(fresh||ferryReady>.35)&&ferryAhead())cross(ferryAhead());
+   // Boarding is a choice: a new press or flick does it at once, while a walk held on into the boat only stops there.
+   if(result==='blocked'&&command==='forward'&&(fresh||newFlick||ferryReady>.35)&&ferryAhead())cross(ferryAhead());
    if(result==='blocked'){bumpedCommand=command;bumpedAt=where;}else if(result){bumpedCommand=null;}
   }
   if(!held&&!fresh)bumpedCommand=null;
