@@ -213,3 +213,4 @@ with sync_playwright() as p:
 
 # Keep the project-path rehearsal in the existing full browser entrypoint.
 subprocess.run([sys.executable,str(root/'tests/rename-check.py')],check=True)
+subprocess.run([sys.executable,str(root/'tests/bay-check.py')],check=True)

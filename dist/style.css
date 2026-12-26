@@ -226,3 +226,24 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
  #travel-book{padding-inline:16px}
 }
 @media(max-height:760px){.book-controls .moves>div{padding:4px 0}.book-preferences{margin-top:12px}}
+
+/* D029: the ferry. Mist closes over the view, a small boat rocks in it, and the other island comes up behind. */
+#crossing{position:fixed;inset:0;z-index:6;display:grid;place-content:center;justify-items:center;gap:12px;color:#f7f2e4;text-align:center;opacity:0;transition:opacity 1.1s ease;touch-action:none;background:radial-gradient(120% 70% at 50% 62%,#f0c9a8 0,#c99fa6 34%,#6f7f9c 68%,#33495f 100%)}
+#crossing[hidden]{display:none}
+#crossing.misty{opacity:1;transition-duration:.85s}
+#crossing svg{width:132px;height:77px;fill:#fdf8ea;overflow:visible}
+#crossing .line{fill:none;stroke:#fdf8ea;stroke-width:1.6;stroke-linecap:round}
+#crossing circle{fill:#ffdc94}
+#crossing .glass{fill:#d5e8e6a8;stroke:#fdf8ea;stroke-width:1.2}
+#crossing .skiff{transform-origin:60px 44px;animation:skiff 3.6s ease-in-out infinite alternate}
+#crossing .swell{opacity:.6;animation:swell 3.6s ease-in-out infinite alternate}
+#crossing b{font-weight:400;font-size:21px;letter-spacing:.26em;text-indent:.26em}
+#crossing small{font:500 9px/1.6 system-ui,sans-serif;letter-spacing:.24em;opacity:.82}
+@keyframes skiff{from{transform:translateY(-2px) rotate(-2.4deg)}to{transform:translateY(3px) rotate(2.4deg)}}
+@keyframes swell{from{transform:translateX(-7px)}to{transform:translateX(7px)}}
+@media(prefers-reduced-motion:reduce){#crossing,#crossing.misty{transition-duration:.01s}#crossing .skiff,#crossing .swell{animation:none}}
+#take-ferry{width:100%;min-height:46px;margin:12px 0 0;border:1px solid #4d707d;border-radius:3px;background:linear-gradient(90deg,#e8d3c4,#d3dde3);color:var(--ink);font-size:13px;letter-spacing:.12em}
+#take-ferry[hidden]{display:none}
+/* The bay's skies run from cream to night blue: its place names are light, with a soft dusk behind them. */
+.on-the-bay #place{color:#fff8ea;text-shadow:0 0 14px #2a2350b3,0 1px 5px #241d48b3,0 0 2px #241d4899}
+.on-the-bay #compass svg{filter:drop-shadow(0 0 3px #241d48cc)}

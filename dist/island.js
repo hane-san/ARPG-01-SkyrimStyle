@@ -844,12 +844,25 @@ for(let i=0;i<5;i++){
  tri([x+.2,y,z-.15],[x,y,z+.3],[x+1.8,y+.2,z],pal.cream);
 }
 const birdMesh=batch();
+// D029: a silver ferry waits at the end of the landing jetty (grid travel only). It is scenery on the water: it takes no
+// cell, prop or random number from the island. Its bow points west, so it is seen side-on from the landing.
+const FERRY_BERTH=Object.freeze({i:0,j:1,x:7.6,z:43.3,r:6});
+let ferry=null;
+if(GRID_MODE){
+ const hull=[hex('d8dfdc'),hex('c3cfce'),hex('b3c2c4')],brass=hex('d1aa6a'),L=6.2,ring=t=>{const w=1.22*Math.sin(Math.min(1,t*1.5+.03)*Math.PI/2)**.7*Math.min(1,(1.03-t)*4)**.5+.02,rise=.95+.5*(1-t)**2.4,keel=-.32+.62*(1-t)**3;return [[-w,rise],[-w*.88,.34],[0,keel],[w*.88,.34],[w,rise]].map(([z,y])=>[-L/2+L*t,y,z]);};
+ let last=ring(0);for(let k=1;k<=14;k++){const next=ring(k/14);for(let q=0;q<4;q++)quad(last[q],next[q],next[q+1],last[q+1],hull[(q+k)%3]);for(const q of [0,4])branch(last[q],next[q],.05,brass);if(k>2&&k<14)quad([last[0][0],.46,last[0][2]*.86],[last[4][0],.46,last[4][2]*.86],[next[4][0],.46,next[4][2]*.86],[next[0][0],.46,next[0][2]*.86],hex(k%2?'a88f74':'b69d80'));last=next;}
+ quad(last[0],last[1],last[3],last[4],hull[2]);
+ for(const x of [-.6,.9])box(x,.74,0,.42,.1,1.9,hex('c8b18f'));
+ branch([-2.35,.9,0],[-2.75,2.5,0],.05,brass);branch([-2.75,2.5,0],[-2.35,2.85,0],.05,brass);sphere(-2.3,2.58,0,.2,.26,.2,hex('ffe3ac'),9,6);
+ cone(2.1,.5,0,.62,.62,.34,hex('9fb4b6'),14);for(let k=0;k<7;k++){const a=k/7*Math.PI*2;branch([2.1+Math.cos(a)*.6,.84,Math.sin(a)*.6],[2.1,1.72,0],.035,brass);}sphere(2.1,.86,0,.55,.8,.55,hex('bcd6d6'),14,8);
+ ferry={...batch(),x:FERRY_BERTH.x,z:FERRY_BERTH.z,r:FERRY_BERTH.r,offset:[FERRY_BERTH.x,.02,FERRY_BERTH.z]};
+}
 for(const [x,z,y] of [[-66,14,30],[-345,-330,65],[1105,-680,85]])seabirds.push({x,z,y,r:65,offset:new Float32Array(3)});
 const RUN_SPEED=CRUISE_SPEED,GREETING_RADIUS=4.8;
 const collisionWorld=new CollisionWorld(obstacles,{height,walkable});
 const player=createMotionState(8,30,.25);player.y=height(8,30)+1.65;
 // Grid cells are 3 m, centred on the landing; the walker faces north up the island.
-const walker=GRID_MODE?new GridWalker(collisionWorld,{origin:GRID_ORIGIN,cell:CELL,heading:0,clearance:GRID_CLEARANCE,exempt:(i,j)=>roadCells.has(i+','+j)}):null;
+let walker=GRID_MODE?new GridWalker(collisionWorld,{origin:GRID_ORIGIN,cell:CELL,heading:0,clearance:GRID_CLEARANCE,exempt:(i,j)=>roadCells.has(i+','+j)}):null;
 if(walker){player.yaw=walker.yaw;player.y=walker.y;}
 // D025: districts of 20 x 20 cells, as a dungeon has floors. Each border is a hedge, open only at gates: wherever a road
 // crosses, and wherever else the ground beyond could not otherwise be reached. Watari keeps its own authored layout beyond
@@ -992,7 +1005,8 @@ let started=false,paused=false,muted=false,contextLost=false,time=0,last=perform
 const notices=new JourneyNotices(),seenScenes=new Set(),sceneDwell=new Map();
 const placeNode=document.querySelector('#place'),greetingNode=document.querySelector('#greeting'),travelBook=document.querySelector('#travel-book');
 let noticeContent=null,paintedNotice=null,previousMovement=false,stillFor=1;
-function resize(){const d=Math.min(devicePixelRatio||1,1.5),w=Math.round(innerWidth*d),h=Math.round(innerHeight*d);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}addEventListener('resize',resize);resize();
+let stageScale=1;
+function resize(){const d=Math.min(devicePixelRatio||1,1.5)*stageScale,w=Math.round(innerWidth*d),h=Math.round(innerHeight*d);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}addEventListener('resize',resize);resize();
 function vp(){const k=zoomScale(),f=k/Math.tan(CAMERA_FOV*Math.PI/360),aspect=canvas.width/canvas.height,n=CAMERA_NEAR,far=2600,proj=[f/aspect,0,0,0,0,f,0,0,-viewAnchor[0]*(1-k),-(k*portraitShift()+viewAnchor[1]*(1-k)),(far+n)/(n-far),-1,0,0,2*far*n/(n-far),0];const c=Math.cos(camera.yaw),s=Math.sin(camera.yaw),view=[c,0,s,0,0,1,0,0,-s,0,c,0,-c*camera.x+s*camera.z,-camera.y,-s*camera.x-c*camera.z,1],out=new Float32Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++){let v=0;for(let k=0;k<4;k++)v+=proj[k*4+i]*view[j*4+k];out[j*4+i]=v;}return out;}
 const DRAW_ORIGIN=[0,0,0],WORLD_SCENERY_BOUNDS={x:0,z:-25,r:100},CAMERA_AXES=['x','y','z','yaw'];
 let drawnVertices=0,drawCalls=0,viewCos=1,viewSin=0,viewTangent=1,viewPadding=1;
@@ -1002,8 +1016,14 @@ function visible(b,range=1450){
  const forward=-dx*viewSin-dz*viewCos,side=dx*viewCos-dz*viewSin;
  return forward>-b.r&&Math.abs(side)<=Math.max(0,forward)*viewTangent+b.r*viewPadding;
 }
-function render(){
+function render(dt=0){
  viewCos=Math.cos(camera.yaw);viewSin=Math.sin(camera.yaw);viewTangent=Math.tan(CAMERA_FOV*Math.PI/360)*canvas.width/canvas.height;viewPadding=Math.hypot(1,viewTangent);
+ // The second island draws itself with its own shaders, from the same eye, lens and zoom.
+ if(stage){
+  const drawn=stage.render({x:camera.x,y:camera.y,z:camera.z,yaw:camera.yaw,zoom:zoomScale(),anchor:viewAnchor,shift:portraitShift(),tangent:Math.tan(CAMERA_FOV*Math.PI/360)},time,canvas.width,canvas.height,dt);
+  drawnVertices=drawn.vertices;drawCalls=drawn.calls;if(stage.quality.scale!==stageScale){stageScale=stage.quality.scale;resize();}
+  return;
+ }
  drawnVertices=0;drawCalls=0;gl.disable(gl.DEPTH_TEST);gl.useProgram(skyProg);gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf);const a=gl.getAttribLocation(skyProg,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
  gl.uniform1f(skyLoc.yaw,camera.yaw);gl.uniform1f(skyLoc.aspect,canvas.width/canvas.height);gl.uniform1f(skyLoc.tanHalfFov,Math.tan(CAMERA_FOV*Math.PI/360));gl.uniform1f(skyLoc.skyShift,portraitShift());gl.uniform1f(skyLoc.skyZoom,zoomScale());gl.uniform2f(skyLoc.skyAnchor,viewAnchor[0],viewAnchor[1]);gl.uniform3fv(skyLoc.moonDirection,MOON_DIRECTION);gl.uniform3fv(skyLoc.skyLow,skyMood.low);gl.uniform3fv(skyLoc.skyHigh,skyMood.high);gl.uniform1f(skyLoc.skyStars,skyMood.stars);gl.uniform1f(skyLoc.skyClouds,skyMood.clouds);gl.drawArrays(gl.TRIANGLES,0,3);
  gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);gl.uniformMatrix4fv(loc.uVP,false,vp());gl.uniform3f(loc.uEye,camera.x,camera.y,camera.z);gl.uniform1f(loc.uTime,reduced?0:time);gl.uniform3fv(loc.uFog,skyMood.low);gl.uniform3fv(loc.uMoon,MOON_DIRECTION);gl.uniform3fv(loc.uZenith,skyMood.high);
@@ -1019,11 +1039,13 @@ function render(){
   flock.offset[0]=flock.x+Math.sin(phase)*40;flock.offset[1]=flock.y+(reduced?0:Math.sin(phase*2)*2);flock.offset[2]=flock.z+Math.cos(phase)*30;
   draw(birdMesh,flock.offset,-phase,0,reduced?0:Math.sin(phase)*.15);
  }
+ if(ferry&&visible(ferry,420)){ferry.offset[1]=reduced?.02:.02+.07*Math.sin(time*.9);draw(ferry,ferry.offset,reduced?0:.03*Math.sin(time*.31),0,reduced?0:.022*Math.sin(time*.7));}
  for(const npc of npcs){if(!visible(npc,420))continue;draw(npc.mesh,npc.offset,npc.angle);}
 }
 
 function showNotice(kind,key,title,words,duration){
- if(!notices.show(kind,key,time,duration))return false;
+ // Nothing is announced out in the mist: it would go unread, and would hold back the words that wait on the shore.
+ if(crossing||!notices.show(kind,key,time,duration))return false;
  noticeContent={kind,key,title,words};return true;
 }
 function paintNotices(){
@@ -1068,7 +1090,14 @@ if(GRID_MODE){
 const areaRegionAt=(x,z)=>{const [i,j]=cellIndex(x,z);return areaRegions.get(areaKey(i,j))||SHORE_REGION;};
 const regionTracker=new RegionTracker(GRID_MODE?.45:.7,GRID_MODE?(x,z,current)=>watariRegionAt(x,z,current)||areaRegionAt(x,z):undefined),skyMood={low:new Float32Array(SHORE_REGION.sky[0]),high:new Float32Array(SHORE_REGION.sky[1]),fog:1,stars:0,clouds:0},announcedRegions=new Set();
 let music=null;
+function announceRegion(region){if(!announcedRegions.has(region.id)&&showNotice('place','region:'+region.id,region.name,region.en,3.8))announcedRegions.add(region.id);}
 function updateRegion(dt){
+ if(stage){
+  const entered=stage.updateRegion(player.x,player.z,dt);
+  if(entered&&!crossing)music?.play(entered.track);
+  if(entered)announceRegion(entered);
+  music?.tick();return;
+ }
  const entered=regionTracker.update(player.x,player.z,dt),region=regionTracker.current;
  if(entered){music?.play(region.track);if(entered!==SHORE_REGION&&!entered.quiet&&!announcedRegions.has(entered.id)&&showNotice('place','region:'+entered.id,entered.name,entered.en,3.8))announcedRegions.add(entered.id);}
  const k=1-Math.exp(-dt*.7);
@@ -1099,7 +1128,7 @@ function gridUpdate(dt){
  if(!looking&&Math.abs(lookYaw)<1e-4)lookYaw=0;
  // The glance leans a little into the distance, and eases back out when the finger lifts.
  updateZoom(dt,looking);
- const held=heldCommand();
+ const held=heldCommand();if(!gridGesture.held)strides=0;
  // Letting go (or changing direction) mid-step slows to a stop on the cell being entered.
  if(held!==activeCommand)walker.easeOut();
  walker.update(dt);
@@ -1118,13 +1147,19 @@ function gridUpdate(dt){
    // Touch walks deliberately (D016): every touch step, and the side-step buttons, is one eased cell with a short rest,
    // so holding on walks cell by cell rather than gliding. Flicked turns and steps back act once per slide.
    const fromGesture=!fresh&&gridGesture.held&&command===gridGesture.available(),fromSide=!fresh&&!fromGesture&&sideHeld===command;
-   const slow=(fromGesture||fromSide)&&!TURN_COMMANDS.has(command);
+   // The bay is a place to run through (D029): there a held upward flick breaks into a glide after three walked cells.
+   const run=!!stage&&fromGesture&&command==='forward'&&strides>=3;
+   const slow=(fromGesture||fromSide)&&!TURN_COMMANDS.has(command)&&!run;
    // A turn starts from where the glance already is, and the glance hands over to it, so the view never jumps.
    const result=walker.command(command,{quick:keys.has('ShiftLeft')||keys.has('ShiftRight'),slow,look:TURN_COMMANDS.has(command)?lookYaw:0,hold:command===held&&!slow&&!(fromGesture&&ONE_SHOT.has(command))});
    if(result==='turn')lookYaw=0;
+   const newFlick=fromGesture&&strides===0;
+   if(result)strides=result==='step'&&fromGesture&&command==='forward'?strides+1:0;
    if(result&&!fresh&&gridGesture.held)gridGesture.take(command);
    if(result&&fromSide)sideActed=true;
    if(result==='step'){const [x,z]=walker.center(walker.i,walker.j);footstep(surfaceAt(x,z),CELL/STEP_SECONDS);}
+   // Boarding is a choice: a new press or flick does it at once, while a walk held on into the boat only stops there.
+   if(result==='blocked'&&command==='forward'&&(fresh||newFlick||ferryReady>.35)&&ferryAhead())cross(ferryAhead());
    if(result==='blocked'){bumpedCommand=command;bumpedAt=where;}else if(result){bumpedCommand=null;}
   }
   if(!held&&!fresh)bumpedCommand=null;
@@ -1132,6 +1167,64 @@ function gridUpdate(dt){
  player.x=walker.x;player.z=walker.z;player.y=walker.y;player.yaw=walker.yaw+lookYaw;
  {const turn=Math.round(player.yaw*180/Math.PI*2)/2;if(turn!==compassTurn){compassTurn=turn;compassNode.style.transform='rotate('+turn+'deg)';}}player.travelled=walker.travelled;player.actualSpeed=walker.speed;
  drawAutomap();
+}
+// D029: the second island. Facing a ferry shows where it goes; one more step forward boards it. The bay's scenery, music
+// and shaders are fetched and built only then, behind a bank of mist, so the first island starts exactly as before.
+const loadBay=()=>import('./bay.js'+new URL(import.meta.url).search);
+const homeWalker=walker,crossingNode=document.querySelector('#crossing'),FERRY_WORDS={
+ bay:['銀いろの渡し舟','近い未来の、水びたしの街まで。\nもう一歩、前へ。'],
+ island:['銀いろの渡し舟','凪の島へ帰る舟です。\nもう一歩、前へ。'],
+ point:['夕浜の渡し舟','はじめの桟橋まで、ひとまわり。\nもう一歩、前へ。']};
+const CROSSING_WORDS={bay:['夕凪の湾へ','THE BAY OF EVENING CALM'],island:['凪の島へ','NAGI'],point:['夕凪の突端へ','TOYOSU POINT']};
+let stage=null,bay=null,bayModule=null,crossing=null,ferryReady=0,ferryHinted=null,ashore=0,strides=0;
+const berthAt=(i,j)=>stage?stage.boatAt(i,j):i===FERRY_BERTH.i&&j===FERRY_BERTH.j?'bay':null;
+function ferryAhead(){const [dx,dz]=HEADINGS[walker.heading];return berthAt(walker.i+dx,walker.j+dz);}
+function watchFerry(dt){
+ // The pier ends in the view of the bridge; once its name has faded, a word about where the way goes on.
+ if(ashore>0){ashore-=dt;if(ashore<=0&&stage&&walker.steps===0&&walker.turns===0)showNotice('scene','ferry:ashore','桟橋の先で','橋は、あの夕日のほう。\n道は、ふり返ったところから。',5.5);}
+ const kind=walker.action?.kind,to=crossing||kind==='turn'||kind==='step'?null:ferryAhead();
+ if(!to){ferryReady=0;ferryHinted=null;return;}
+ ferryReady+=dt;if(!stage)fetchBay().catch(()=>{});
+ if(ferryHinted!==to&&ferryReady>.25&&showNotice('scene','ferry:'+to,...FERRY_WORDS[to],4.5))ferryHinted=to;
+}
+function fetchBay(){return bayModule||=loadBay().catch(error=>{bayModule=null;throw error;});}
+async function openBay(){
+ const module=await fetchBay();
+ // Two frames, so the mist and its words are on the screen before the long build.
+ await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+ if(!bay){bay=module.createBayStage({gl,reduced,GridWalker,visible});music?.add(bay.tracks);}
+ return bay;
+}
+function goAshore(next,to){
+ stage=next;stageScale=stage?stage.quality.scale:1;resize();
+ document.body.classList.toggle('on-the-bay',!!stage);
+ if(stage)walker=stage.arrive(to);
+ else{
+  walker=homeWalker;Object.assign(walker,{i:0,j:0,heading:0,action:null,carry:null,cooldown:0,rest:0,speed:0,yaw:0});[walker.x,walker.z]=walker.center(0,0);walker.y=walker.eyeHeight(walker.x,walker.z);
+  regionTracker.current=SHORE_REGION;regionTracker.candidate=null;skyMood.low.set(SHORE_REGION.sky[0]);skyMood.high.set(SHORE_REGION.sky[1]);skyMood.fog=1;skyMood.stars=skyMood.clouds=0;
+ }
+ activeCommand=bumpedCommand=bumpedAt=null;pendingCommands=[];lookYaw=0;zoomLevel=zoomSpeed=0;viewFov=CAMERA_FOV;ferryReady=0;ferryHinted=null;automapKey=null;
+ Object.assign(player,{x:walker.x,y:walker.y,z:walker.z,yaw:walker.yaw});resetCameraHistory();
+}
+async function cross(to){
+ if(crossing||!walker||contextLost)return;
+ crossing=to;resetInput();notices.clear();paintNotices();music?.rest();
+ const [title,en]=CROSSING_WORDS[to],pause=ms=>new Promise(done=>setTimeout(done,ms)),since=performance.now();
+ crossingNode.querySelector('b').textContent=title;crossingNode.querySelector('small').textContent=en;crossingNode.hidden=false;void crossingNode.offsetWidth;crossingNode.classList.add('misty');
+ let failed=false;
+ try{
+  await pause(reduced?200:950);
+  const next=to==='island'?null:await openBay();
+  if(!contextLost)goAshore(next,to==='bay'?'dock':to);
+ }catch(error){failed=true;console.warn('The ferry is not running.',error);}
+ // The words stay long enough to be read, however quick the crossing was.
+ await pause(Math.max(0,2100-(performance.now()-since)));
+ last=performance.now();crossingNode.classList.remove('misty');crossing=null;
+ if(contextLost)return;
+ const region=stage?stage.region:regionTracker.current;music?.play(region.track);
+ if(failed)showNotice('scene','ferry:rest','今日は、舟が出ないようです','島に残って、もう少し歩こう。',4.5);
+ else if(stage){announcedRegions.delete(region.id);announceRegion(region);if(to==='bay')ashore=5.2;}
+ setTimeout(()=>{if(!crossing)crossingNode.hidden=true;},reduced?0:1300);
 }
 function update(dt){
  if(GRID_MODE)gridUpdate(dt);
@@ -1141,7 +1234,8 @@ function update(dt){
   updateFootsteps(player.travelled,dt);
  }
  updateRegion(dt);
- for(const npc of npcs){
+ if(walker)watchFerry(dt);
+ for(const npc of stage?stage.npcs:npcs){
   const dist=Math.hypot(player.x-npc.x,player.z-npc.z);
   if(dist>14){npc.encounter=false;continue;}
   const target=Math.atan2(player.x-npc.x,player.z-npc.z),diff=Math.atan2(Math.sin(target-npc.angle),Math.cos(target-npc.angle));
@@ -1151,13 +1245,13 @@ function update(dt){
    lastGreetingDistance=dist;npc.last=time;npc.encounter=true;npc.index++;chime();
   }
  }
- for(const [name,en,x,z,r] of landmarks){
+ for(const [name,en,x,z,r] of stage?stage.places:landmarks){
   // On the grid a place is announced from any cell that touches it, even a small one.
   if(Math.hypot(player.x-x,player.z-z)>=(GRID_MODE?Math.max(r,CELL*.8):r))continue;
   shownPlaces.add(name);
   if(!announcedPlaces.has(name)&&showNotice('place',name,name,en,3.8))announcedPlaces.add(name);
  }
- for(const scene of scenes){
+ for(const scene of stage?stage.scenes:scenes){
   if(seenScenes.has(scene.id))continue;
   const dx=scene.x-player.x,dz=scene.z-player.z,dist=Math.hypot(dx,dz);
   const facing=(-Math.sin(player.yaw)*dx-Math.cos(player.yaw)*dz)/Math.max(dist,.01);
@@ -1181,7 +1275,7 @@ function frame(now){
   if(Math.abs(player.yaw-previous.yaw)>Math.PI)previous.yaw=player.yaw;
   const alpha=accumulator/step;for(const k of CAMERA_AXES)camera[k]=previous[k]+(player[k]-previous[k])*alpha;
  }else if(!started){time+=dt;resetCameraHistory();}
- render();requestAnimationFrame(frame);
+ render(dt);requestAnimationFrame(frame);
 }requestAnimationFrame(frame);
 
 // Grid mode: input is cleared, and a step already under way lands on its cell (at most 0.21 s); nothing repeats.
@@ -1194,7 +1288,7 @@ function settleInput(){
 }
 function releaseCapture(id){if(id!==null&&canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);}
 canvas.addEventListener('pointerdown',e=>{
- if(!started||paused||contextLost)return;
+ if(!started||paused||contextLost||crossing)return;
  if(GRID_MODE){
   if(!gridGesture.begin(e,canvas.getBoundingClientRect(),e.timeStamp/1000))return;
   e.preventDefault();canvas.setPointerCapture(e.pointerId);canvas.focus({preventScroll:true});resumeAudio();return;
@@ -1221,7 +1315,7 @@ const gameKeys=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ArrowUp','Arr
 addEventListener('keydown',e=>{
  if(!started&&e.code==='Enter'){begin();return;}
  if(started&&e.code==='KeyH'&&!e.repeat){e.preventDefault();if(paused)closeBook();else openBook();return;}
- if(paused||contextLost)return;
+ if(paused||contextLost||crossing)return;
  if(started&&gameKeys.has(e.code)&&document.activeElement===canvas){
   e.preventDefault();
   // A physically held key can keep repeating after a dialog or blur cleared it.
@@ -1255,12 +1349,19 @@ function resumeAudio(){
  if(audioCtx.state==='running'){if(master&&master.gain.value<MASTER_LEVEL-1e-3)rampMaster(MASTER_LEVEL,.3);return;}
  audioCtx.resume().then(()=>{music?.resync();rampMaster(MASTER_LEVEL,.35);}).catch(()=>{});
 }
+const DISTRICT_NOTE='島は20×20マスの区画に分かれ、境は垣根。門をくぐると音楽と空が変わります。右上の矢印は北。';
 function openBook(){
- if(!started||paused)return;
- const here=regionTracker.current;
+ if(!started||paused||crossing)return;
+ const here=stage?stage.region:regionTracker.current;
  const note=document.querySelector('#book-description');
  const district=GRID_MODE&&here===SHORE_REGION?'第1区　':'';
- note.textContent=district+here.name+'　／　曲「'+TRACKS[here.track].title+'」';
+ note.textContent=district+here.name+'　／　曲「'+(stage?stage.tracks:TRACKS)[here.track].title+'」';
+ document.querySelector('#take-ferry').textContent=stage?'渡し舟で、凪の島へ帰る':'渡し舟で、夕凪の湾へ';document.querySelector('#book-credit').hidden=!stage;document.querySelector('#book-rest').hidden=!!stage;
+ if(GRID_MODE){
+  document.querySelector('.district-note').textContent=stage?'橋から団地まで、13の区域。歩くにつれて空と音楽が変わります。右上の矢印は北。':DISTRICT_NOTE;
+  // Two rows read differently on the bay: a held flick runs there, and the map shows the whole of it.
+  const moves=document.querySelectorAll('.moves dd');moves[0].textContent=stage?'一歩前へ（押し続けて走る）':'一歩前へ（押したままで続く）';moves[6].textContent=(stage?'湾':'区画')+'全体 ⇄ 近く';
+ }
  if(GRID_MODE&&here===areaRegions.get('-1,-1')){
   note.append(document.createElement('br'),'南東の白い石をたどって、環の下から海の方へ。');
  }
@@ -1282,6 +1383,7 @@ travelBook.addEventListener('keydown',e=>{
  if(e.shiftKey&&document.activeElement===first){e.preventDefault();lastButton.focus();}
  else if(!e.shiftKey&&document.activeElement===lastButton){e.preventDefault();first.focus();}
 });
+if(GRID_MODE){const button=document.querySelector('#take-ferry');button.hidden=false;button.addEventListener('click',()=>{closeBook();cross(stage?'island':'bay');});}
 document.querySelector('#sound-toggle').addEventListener('click',e=>{
  muted=!muted;e.currentTarget.setAttribute('aria-pressed',String(muted));e.currentTarget.textContent=muted?'音を聴く':'音を休める';
  if(muted)suspendAudio();else resumeAudio();
@@ -1301,6 +1403,7 @@ let holdClicks=0,audioCtx,master,footBuffers={},footDistance=0,feetMoving=false,
 // Footsteps follow each drawn ribbon's own half-width (1.45 m or 4.2 m) plus the original 0.15 m margin.
 const onRoad=(x,z)=>roadSegments.some(r=>distanceToRoute(x,z,[r.ends])<r.w+.15);
 function surfaceAt(x,z){
+ if(stage)return stage.surfaceAt(x,z);
  if(onWatariBridge(x,z))return 'stone';
  if((Math.abs(x-sx)<2.35&&Math.abs(z-sz)<1.9)||steppingStones.some(([a,b])=>((x-a)/.38)**2+((z-b)/.29)**2<1))return 'stone';
  if(height(x,z)<1.05||onRoad(x,z))return 'sand';
@@ -1332,7 +1435,7 @@ function audio(){try{
  const gain=audioCtx.createGain();gain.gain.value=.32;noise.connect(filter);filter.connect(gain);gain.connect(master);noise.start();
  const lfo=audioCtx.createOscillator(),lg=audioCtx.createGain();lfo.frequency.value=.09;lg.gain.value=.12;lfo.connect(lg);lg.connect(gain.gain);lfo.start();
  for(const surface of ['sand','grass','stone'])footBuffers[surface]=[makeFootBuffer(surface,0),makeFootBuffer(surface,1)];
- music=new RegionMusic(audioCtx,master);music.play(regionTracker.current.track);
+ music=new RegionMusic(audioCtx,master);if(bay)music.add(bay.tracks);music.play((stage?stage.region:regionTracker.current).track);
  audioCtx.resume().catch(()=>{});
 }catch{}}
 function footstep(surface,speed){
@@ -1365,7 +1468,7 @@ const npcCells=npcs.map(n=>cellIndex(n.x,n.z));
 // the cells you have walked brighter, its hedged border with the gates, the maze walls and you. A tap (or N) switches to the
 // close view of the cells around you, as before.
 let automapMode='area';const areaGround=new Map();
-function districtGround(i,j){const k=i+','+j;let v=areaGround.get(k);if(v===undefined){const [x,z]=cellCentre(i,j);v=walkable(x,z)?1:0;areaGround.set(k,v);}return v;}
+function districtGround(i,j){if(stage)return stage.open(i,j);const k=i+','+j;let v=areaGround.get(k);if(v===undefined){const [x,z]=cellCentre(i,j);v=walkable(x,z)?1:0;areaGround.set(k,v);}return v;}
 // D027: the map is drawn as one calm surface. Cells meet on whole device pixels, so no seams or stray lines run between
 // them; roads are drawn as continuous paths; hedges are soft green rather than bright white; and the labels sit in their
 // own strip along the top, so no border or gate ever runs through the text.
@@ -1380,7 +1483,11 @@ function drawAutomap(){
  const c=automapCtx;c.setTransform(ratio,0,0,ratio,0,0);c.clearRect(0,0,size,size);
  c.fillStyle='rgba(36,59,70,.82)';c.fillRect(0,0,size,size);
  const w=size-14,h=size-MAP_HEAD-7,box=Math.min(w,h),frame={c,size,ratio,ox:7+(w-box)/2,oy:MAP_HEAD+(h-box)/2,box};
- if(automapMode==='area'){drawDistrict(frame);return;}
+ if(automapMode==='area'){
+  if(!stage){drawDistrict(frame);return;}
+  stage.drawChart(frame,drawArrow,drawBoat);mapHeader(c,size,stage.name);
+  automap.setAttribute('aria-label','地図（全体）：'+stage.name+'、'+HEADING_NAMES[walker.heading]+'を向いています。タップで近くの地図へ。');return;
+ }
  const radius=5,unit=box/(radius*2+1),i0=walker.i-radius,j0=walker.j-radius,n=radius*2+1;
  const snap=v=>Math.round(v*ratio)/ratio,X=i=>snap(frame.ox+(i-i0)*unit),Y=j=>snap(frame.oy+(j-j0)*unit);
  // The ground around you shows faintly; the cells you have walked are brighter.
@@ -1400,18 +1507,19 @@ function drawAutomap(){
  c.stroke();
  // Islanders appear once a visited cell touches theirs.
  c.fillStyle='#d98aa7';
- for(const [i,j] of npcCells){
+ for(const [i,j] of stage?stage.npcCells:npcCells){
   if(i<i0||j<j0||i>=i0+n||j>=j0+n)continue;
   let seen=false;for(let dj=-1;dj<=1&&!seen;dj++)for(let di=-1;di<=1;di++)if(walker.visited.has((i+di)+','+(j+dj))){seen=true;break;}
   if(seen){c.beginPath();c.arc(X(i)+unit/2,Y(j)+unit/2,unit*.28,0,Math.PI*2);c.fill();}
  }
+ for(let j=j0;j<j0+n;j++)for(let i=i0;i<i0+n;i++)if(berthAt(i,j))drawBoat(c,X(i)+unit/2,Y(j)+unit/2,unit*.42);
  drawArrow(c,X(walker.i)+unit/2,Y(walker.j)+unit/2,unit*.9);
  mapHeader(c,size,HEADING_NAMES[walker.heading]+'向き · 近く');
  automap.setAttribute('aria-label','地図（近く）：'+HEADING_NAMES[walker.heading]+'を向いています。歩いたマス '+walker.visited.size+'。タップで区画全体の地図へ。');
 }
 // Roads as paths: each road cell joins its road neighbours centre to centre, faint where unwalked and bright where walked.
 function drawRoads(c,i0,j0,n,X,Y,unit,width){
- const road=(i,j)=>roadCells.has(i+','+j),seen=(i,j)=>walker.visited.has(i+','+j),mid=(i,j)=>[X(i)+(X(i+1)-X(i))/2,Y(j)+(Y(j+1)-Y(j))/2];
+ const road=(i,j)=>stage?stage.road(i,j):roadCells.has(i+','+j),seen=(i,j)=>walker.visited.has(i+','+j),mid=(i,j)=>[X(i)+(X(i+1)-X(i))/2,Y(j)+(Y(j+1)-Y(j))/2];
  c.lineCap='round';c.lineJoin='round';c.lineWidth=width;
  for(const bright of [false,true]){
   c.strokeStyle=bright?'#ecdcb0':'rgba(232,214,168,.42)';c.fillStyle=c.strokeStyle;c.beginPath();
@@ -1422,6 +1530,11 @@ function drawRoads(c,i0,j0,n,X,Y,unit,width){
   }
   c.stroke();
  }
+}
+// A little boat with its lamp: where a ferry waits.
+function drawBoat(c,x,y,s){
+ c.fillStyle='#f4f1e2';c.beginPath();c.moveTo(x-s*1.25,y-s*.2);c.quadraticCurveTo(x,y+s*1.5,x+s*1.25,y-s*.2);c.closePath();c.fill();
+ c.fillStyle='#ffbb77';c.beginPath();c.arc(x,y-s*.75,s*.42,0,Math.PI*2);c.fill();
 }
 function mapHeader(c,size,label){
  c.font='600 10.5px system-ui,-apple-system,sans-serif';c.textBaseline='middle';c.fillStyle='rgba(243,240,226,.88)';
@@ -1450,6 +1563,7 @@ function drawDistrict({c,size,ratio,ox,oy,box}){
  // Gates, as small bright marks on the border.
  c.fillStyle='#fff2ce';
  for(const [i,j,ni,nj] of rim){if(!areaGates.has(edgeKey(i,j,ni,nj)))continue;const x=(X(i)+X(ni))/2+unit/2,y=(Y(j)+Y(nj))/2+unit/2;c.beginPath();c.arc(x,y,Math.max(1.8,unit*.36),0,Math.PI*2);c.fill();}
+ if(ai===0&&aj===0)drawBoat(c,X(FERRY_BERTH.i)+unit/2,Y(FERRY_BERTH.j)+1.5,3.1);
  drawArrow(c,X(walker.i)+unit/2,Y(walker.j)+unit/2,Math.max(unit*1.3,4.6));
  const region=areaRegions.get(ai+','+aj),n=region?.area||areaOrder.indexOf(ai+','+aj)+1;
  mapHeader(c,size,n>0?'第'+n+'区':'区画外');
@@ -1469,7 +1583,7 @@ if(GRID_MODE){
  const book=document.querySelector('.book-controls');
  if(book)book.innerHTML='<h3>マス目を歩く</h3><dl class="moves">'
   +[['上へはじく','一歩前へ（押したままで続く）'],['下へはじく・<b>v</b>','一歩後ろへ'],['左右へはじく','向きを変える'],['<b>‹ ›</b>','カニ歩き（押したままで続く）'],['押し込む','その場所を拡大'],['押したまま左右へ','見渡す（45度ほどまで）'],['地図をタップ','区画全体 ⇄ 近く'],['軽く触れる','一歩前へ']].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')
-  +'</dl><p class="district-note">島は20×20マスの区画に分かれ、境は垣根。門をくぐると音楽と空が変わります。右上の矢印は北。</p><p class="keyboard-notes">PC：W / S で前後 ／ A / D で横へ一マス ／ Q E ・ ← → で向き替え ／ X で振り返る<br>Shift で早足 ／ M で地図の表示 ／ N で地図の切り替え ／ H でしおり ／ Esc で入力解除</p>';
+  +'</dl><p class="district-note">'+DISTRICT_NOTE+'</p><p class="keyboard-notes">PC：W / S で前後 ／ A / D で横へ一マス ／ Q E ・ ← → で向き替え ／ X で振り返る<br>Shift で早足 ／ M で地図の表示 ／ N で地図の切り替え ／ H でしおり ／ Esc で入力解除</p>';
 }
 // Side-step buttons (D016): pressing one is a step sideways; holding it walks on, one eased cell at a time. A press too
 // quick to act before release is queued, so it is never lost. They never take focus, so the walk is not interrupted.
@@ -1481,7 +1595,7 @@ function releaseSide(e){
 }
 for(const button of sideButtons){
  button.addEventListener('pointerdown',e=>{
-  e.preventDefault();if(!GRID_MODE||!started||paused||contextLost||sidePointer!==null||e.button>0)return;
+  e.preventDefault();if(!GRID_MODE||!started||paused||contextLost||crossing||sidePointer!==null||e.button>0)return;
   sideHeld=button.dataset.command;sideActed=false;sidePointer=e.pointerId;button.classList.add('pressed');
   try{button.setPointerCapture(e.pointerId);}catch{}resumeAudio();
  });
@@ -1491,12 +1605,17 @@ for(const button of sideButtons){
 addEventListener('pointerdown',e=>{if(e.pointerType==='touch')document.body.classList.add('touch','touch-ui');},true);
 // Touch screens get the bottom bar layout (D023): < メニュー … map > with a step-back v in the middle.
 if(matchMedia('(pointer:coarse),(hover:none)').matches)document.body.classList.add('touch-ui');
-function begin(){if(started||contextLost)return;started=true;notices.clear();document.body.classList.add('playing');canvas.focus();audio();}
-const beginButton=document.querySelector('#begin');beginButton.addEventListener('click',begin);beginButton.disabled=false;beginButton.removeAttribute('aria-busy');
+let ready=false;
+function begin(){if(started||contextLost||!ready)return;started=true;notices.clear();document.body.classList.add('playing');canvas.focus();audio();if(stage){announceRegion(stage.region);ashore=5.2;}}
+const beginButton=document.querySelector('#begin');beginButton.addEventListener('click',begin);
+const allowBegin=()=>{ready=true;if(!contextLost){beginButton.disabled=false;beginButton.removeAttribute('aria-busy');}};
+// ?stage=bay starts on the second island: a direct way back to it, and for its own checks.
+if(GRID_MODE&&new URLSearchParams(location.search).get('stage')==='bay')openBay().then(()=>{if(!contextLost)goAshore(bay,'dock');},error=>console.warn('Starting on the first island.',error)).then(allowBegin);
+else allowBegin();
 // A lost GPU context leaves a blank island: release input, stop footsteps, greetings and sound, and ask for a reload.
 canvas.addEventListener('webglcontextlost',()=>{
  contextLost=true;resetInput();notices.clear();paintNotices();suspendAudio();document.body.classList.remove('travelling');beginButton.disabled=true;
  const error=document.querySelector('#error');error.textContent='島を読み込めませんでした。ページを開き直してください。';error.hidden=false;
 });
 // Minimal diagnostic state for development; no interface is added during play.
-window.nagi={get release(){return document.querySelector('meta[name="nagi-release"]')?.content||'local'},get position(){return{x:player.x,z:player.z,yaw:player.yaw}},get camera(){return{...camera}},get turningRate(){return player.yawRate},get continuousRun(){return player.runSeconds},get surge(){return player.surge},get collisionChecks(){return collisionWorld.checks},get actualSpeed(){return player.actualSpeed},get blockedFor(){return player.blockedFor},get monuments(){return monuments.length},get renderedVertices(){return drawnVertices},get drawCalls(){return drawCalls},get started(){return started},get speed(){return Math.hypot(player.vx,player.vz)},get dragging(){return gestures.held},get fov(){return viewFov},get greetingDistance(){return lastGreetingDistance},get footsteps(){return footstepCount},get audioState(){return audioCtx?.state||'unavailable'},get footSurface(){return lastFootSurface},get worldVertices(){return terrain.count+roadChunks.reduce((n,b)=>n+b.count,0)+world.count+sea.count+scenery.reduce((n,b)=>n+b.count,0)+movingSails.reduce((n,b)=>n+b.count,0)+birdMesh.count},get places(){return [...shownPlaces]},get islanders(){return npcs.length},get greeted(){return npcs.reduce((a,n)=>a+n.index,0)},get region(){return regionTracker.current.id},get musicTrack(){return music?.trackId||null},get skyHorizon(){return [...skyMood.low]},get grid(){return walker?{held:gridGesture.held,map:automapMode,area:areaKey(walker.i,walker.j),areaNumber:(areaRegions.get(areaKey(walker.i,walker.j))?.area)||0,gates:areaGates.size,maze:maze?[maze.i0,maze.j0]:null,compass:compassTurn,zoomAnchor:[...zoomAnchor],zoom:zoomScale(),look:lookYaw,holdClicks,cell:CELL,road:roadCells.has(walker.i+','+walker.j),i:walker.i,j:walker.j,heading:walker.heading,steps:walker.steps,turns:walker.turns,bumps:walker.bumps,visited:walker.visited.size,busy:walker.busy,automap:!automap.hidden}:null}};
+window.nagi={get release(){return document.querySelector('meta[name="nagi-release"]')?.content||'local'},get position(){return{x:player.x,z:player.z,yaw:player.yaw}},get camera(){return{...camera}},get turningRate(){return player.yawRate},get continuousRun(){return player.runSeconds},get surge(){return player.surge},get collisionChecks(){return collisionWorld.checks},get actualSpeed(){return player.actualSpeed},get blockedFor(){return player.blockedFor},get monuments(){return monuments.length},get renderedVertices(){return drawnVertices},get drawCalls(){return drawCalls},get started(){return started},get speed(){return Math.hypot(player.vx,player.vz)},get dragging(){return gestures.held},get fov(){return viewFov},get greetingDistance(){return lastGreetingDistance},get footsteps(){return footstepCount},get audioState(){return audioCtx?.state||'unavailable'},get footSurface(){return lastFootSurface},get worldVertices(){return terrain.count+roadChunks.reduce((n,b)=>n+b.count,0)+world.count+sea.count+scenery.reduce((n,b)=>n+b.count,0)+movingSails.reduce((n,b)=>n+b.count,0)+birdMesh.count},get places(){return [...shownPlaces]},get islanders(){return (stage?stage.npcs:npcs).length},get quality(){return stage?{...stage.quality,mirror:stage.renderer.mirror.on}:null},get greeted(){return npcs.reduce((a,n)=>a+n.index,0)},get stage(){return stage?.id||'island'},get crossing(){return crossing},get region(){return (stage?stage.region:regionTracker.current).id},get musicTrack(){return music?.trackId||null},get skyHorizon(){return [...skyMood.low]},get grid(){return walker?{held:gridGesture.held,map:automapMode,area:areaKey(walker.i,walker.j),areaNumber:(areaRegions.get(areaKey(walker.i,walker.j))?.area)||0,gates:areaGates.size,maze:maze?[maze.i0,maze.j0]:null,compass:compassTurn,zoomAnchor:[...zoomAnchor],zoom:zoomScale(),look:lookYaw,holdClicks,cell:CELL,road:roadCells.has(walker.i+','+walker.j),i:walker.i,j:walker.j,heading:walker.heading,steps:walker.steps,turns:walker.turns,bumps:walker.bumps,visited:walker.visited.size,busy:walker.busy,automap:!automap.hidden}:null}};

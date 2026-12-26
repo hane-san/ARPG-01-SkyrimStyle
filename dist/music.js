@@ -1,7 +1,7 @@
 // Original regional music for the small island (Issue #21). Thirty-four pieces, all written for this game:
 // each has its own meter, tempo, mode, instruments and melody. Oscillators only: no samples, no buffers, no CDN.
 // Melody tokens are "degree:beats" (scale degrees from the tonic, 7 = octave in seven-note modes) or "-:beats" for rests.
-const MUSIC_SCALES={major:[0,2,4,5,7,9,11],minor:[0,2,3,5,7,8,10],dorian:[0,2,3,5,7,9,10],lydian:[0,2,4,6,7,9,11],mixolydian:[0,2,4,5,7,9,10],phrygianDominant:[0,1,4,5,7,8,10]};
+const MUSIC_SCALES={major:[0,2,4,5,7,9,11],minor:[0,2,3,5,7,8,10],dorian:[0,2,3,5,7,9,10],lydian:[0,2,4,6,7,9,11],mixolydian:[0,2,4,5,7,9,10],phrygianDominant:[0,1,4,5,7,8,10],harmonicMinor:[0,2,3,5,7,8,11]};
 export const TRACKS=Object.freeze({
  // The quiet shore: soft keys over a slow I-vi-IV-V, the island's home theme.
  shore:{title:'凪の浜',bpm:76,meter:4,root:62,scale:'major',lead:'keys',bass:'long',pad:true,chords:[0,5,3,4,0,2,3,4],
@@ -142,7 +142,7 @@ export function degreeToMidi(track,degree,octave=0){
 export const midiToHz=m=>440*2**((m-69)/12);
 // Every note of one loop, in beats from the loop start. Pure data, so the arrangement can be tested without audio.
 export function trackEvents(track){
- const quiet=CALM.has(track.id)||track.bpm<72;
+ const quiet=CALM.has(track.id)||!!track.calm||track.bpm<72;
  const drive=track.bass==='pulse'||!!track.drums;
  const events=[],meter=track.meter,bars=track.chords.length,length=bars*meter;let beat=0;
  for(const note of parseMelody(track.melody)){
@@ -195,7 +195,7 @@ export function trackEvents(track){
 }
 
 // Instruments: a few oscillators with envelopes. Each note disconnects itself when it ends.
-const VOICE_LEVEL={keys:.05,musicbox:.04,glass:.034,flute:.045,pluck:.042,pluckLow:.025,pad:.016,bass:.05,drum:.08,tick:.03,bell:.06,reed:.038,strings:.028,horn:.034};
+const VOICE_LEVEL={keys:.05,musicbox:.04,glass:.034,flute:.045,pluck:.042,pluckLow:.025,pad:.016,bass:.05,drum:.08,tick:.03,bell:.06,reed:.038,strings:.028,horn:.034,squeeze:.03,organ:.03,theremin:.04};
 function playVoice(ctx,out,voice,midi,time,seconds,gain=1){
  const level=(VOICE_LEVEL[voice]||.04)*gain,f=midiToHz(midi),nodes=[],oscillators=[];
  const env=ctx.createGain();env.connect(out);nodes.push(env);
@@ -212,6 +212,22 @@ function playVoice(ctx,out,voice,midi,time,seconds,gain=1){
   const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=voice==='horn'?1100:1800;filter.connect(env);nodes.push(filter);
   tone('sawtooth',f*.998,.45,filter);tone('triangle',f*1.002,.65,filter);
   const rise=voice==='horn'?.09:.18;env.gain.setValueAtTime(0,time);env.gain.linearRampToValueAtTime(level,time+rise);env.gain.setValueAtTime(level,time+Math.max(rise,seconds-.12));env.gain.linearRampToValueAtTime(0,time+seconds+.3);end=time+seconds+.35;
+ }else if(voice==='squeeze'){
+  // The second island's squeezebox (D029): three reeds slightly out of tune with each other behind a soft lid.
+  const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=Math.min(3200,f*5.5);filter.connect(env);nodes.push(filter);
+  tone('sawtooth',f*.9965,.34,filter);tone('sawtooth',f*1.0035,.34,filter);tone('square',f*2.002,.07,filter);
+  env.gain.setValueAtTime(0,time);env.gain.linearRampToValueAtTime(level*.8,time+.05);env.gain.linearRampToValueAtTime(level,time+Math.max(.08,seconds*.45));env.gain.linearRampToValueAtTime(level*.7,time+Math.max(.1,seconds-.05));env.gain.linearRampToValueAtTime(0,time+seconds+.12);end=time+seconds+.15;
+ }else if(voice==='organ'){
+  // A small electric organ: drawbars of plain sines, with a gentle tremble shared by all of them.
+  const lfo=ctx.createOscillator();lfo.frequency.value=6.1;nodes.push(lfo);oscillators.push(lfo);
+  for(const [ratio,gain] of [[1,.62],[2,.36],[3,.2],[4,.1],[.5,.22]]){const o=tone('sine',f*ratio,gain),depth=ctx.createGain();depth.gain.value=f*ratio*.0028;lfo.connect(depth);depth.connect(o.frequency);nodes.push(depth);}
+  env.gain.setValueAtTime(0,time);env.gain.linearRampToValueAtTime(level,time+.018);env.gain.setValueAtTime(level,time+Math.max(.03,seconds-.05));env.gain.linearRampToValueAtTime(0,time+seconds+.09);end=time+seconds+.12;
+ }else if(voice==='theremin'){
+  // One singing sine that slides up into its note and only then begins to waver.
+  const o=tone('sine',f),lfo=ctx.createOscillator(),depth=ctx.createGain();tone('triangle',f*1.001,.10);
+  o.frequency.setValueAtTime(f*.955,time);o.frequency.exponentialRampToValueAtTime(f,time+.11);
+  lfo.frequency.value=5.6;depth.gain.setValueAtTime(0,time);depth.gain.linearRampToValueAtTime(f*.0085,time+Math.min(.7,.2+seconds*.4));lfo.connect(depth);depth.connect(o.frequency);nodes.push(lfo,depth);oscillators.push(lfo);
+  env.gain.setValueAtTime(0,time);env.gain.linearRampToValueAtTime(level,time+.13);env.gain.setValueAtTime(level,time+Math.max(.14,seconds-.1));env.gain.linearRampToValueAtTime(0,time+seconds+.28);end=time+seconds+.32;
  }else if(voice==='flute'||voice==='reed'){
   const o=tone('triangle',f),lfo=ctx.createOscillator(),depth=ctx.createGain();lfo.frequency.value=5.2;depth.gain.value=f*.0035;lfo.connect(depth);depth.connect(o.frequency);nodes.push(lfo,depth);oscillators.push(lfo);
   tone('sine',f*2,voice==='reed'?.35:.12);if(voice==='reed')tone('sine',f*3,.15);
@@ -241,20 +257,22 @@ function playVoice(ctx,out,voice,midi,time,seconds,gain=1){
 export const CROSSFADE_SECONDS=1.6,LOOKAHEAD_SECONDS=.35;
 export class RegionMusic {
  constructor(ctx,destination,{level=1}={}){
-  this.ctx=ctx;this.bus=ctx.createGain();this.bus.gain.value=level;this.bus.connect(destination);this.playing=null;this.fading=[];this.cache=new Map();
+  this.ctx=ctx;this.bus=ctx.createGain();this.bus.gain.value=level;this.bus.connect(destination);this.playing=null;this.fading=[];this.cache=new Map();this.library=TRACKS;
   // A soft echo gives the field music some space: a darkened feedback delay mixed in under the dry sound.
   const delay=ctx.createDelay(1),feedback=ctx.createGain(),tone=ctx.createBiquadFilter(),wet=ctx.createGain();
   delay.delayTime.value=.34;feedback.gain.value=.3;tone.type='lowpass';tone.frequency.value=1850;wet.gain.value=.19;
   this.bus.connect(delay);delay.connect(tone);tone.connect(feedback);feedback.connect(delay);tone.connect(wet);wet.connect(destination);
  }
  get trackId(){return this.playing?.id||null;}
+ // The second island brings its own pieces when it is first reached (D029).
+ add(tracks){this.library={...this.library,...tracks};}
  play(id){
-  if(!TRACKS[id]||this.playing?.id===id)return false;
+  if(!this.library[id]||this.playing?.id===id)return false;
   const now=this.ctx.currentTime;
   if(this.playing){const old=this.playing;old.gain.gain.cancelScheduledValues(now);old.gain.gain.setValueAtTime(old.gain.gain.value,now);old.gain.gain.linearRampToValueAtTime(0,now+CROSSFADE_SECONDS);old.until=now+CROSSFADE_SECONDS;this.fading.push(old);}
-  let data=this.cache.get(id);if(!data){data=trackEvents(TRACKS[id]);this.cache.set(id,data);}
+  let data=this.cache.get(id);if(!data){data=trackEvents(this.library[id]);this.cache.set(id,data);}
   const gain=this.ctx.createGain();gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(1,now+CROSSFADE_SECONDS);gain.connect(this.bus);
-  this.playing={id,data,gain,beatSeconds:60/TRACKS[id].bpm,start:now+.12,index:0,loop:0};
+  this.playing={id,data,gain,beatSeconds:60/this.library[id].bpm,start:now+.12,index:0,loop:0};
   return true;
  }
  tick(){
@@ -272,6 +290,8 @@ export class RegionMusic {
    t.index++;if(t.index>=events.length){t.index=0;t.loop++;}
   }
  }
+ // Lets the current piece fade away with nothing after it, for a crossing between islands.
+ rest(){if(!this.playing)return;const now=this.ctx.currentTime,old=this.playing;old.gain.gain.cancelScheduledValues(now);old.gain.gain.setValueAtTime(old.gain.gain.value,now);old.gain.gain.linearRampToValueAtTime(0,now+CROSSFADE_SECONDS);old.until=now+CROSSFADE_SECONDS;this.fading.push(old);this.playing=null;}
  // After a long suspend, restart the loop from now instead of racing through missed notes.
  resync(){const now=this.ctx.currentTime;for(const t of [this.playing,...this.fading])if(t){t.start=now+.1;t.index=0;t.loop=0;}}
 }
