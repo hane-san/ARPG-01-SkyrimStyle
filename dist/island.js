@@ -1258,7 +1258,7 @@ async function cross(to){
  last=performance.now();crossingNode.classList.remove('misty');crossing=null;
  if(contextLost)return;
  const region=stage?stage.region:regionTracker.current;music?.play(region.track);
- if(failed)showNotice('scene','berth:rest',...STAGES[to].fails,4.5);
+ if(failed)showNotice('scene','berth:rest',...(STAGES[to]||STAGES[stage?.id]||STAGES.bay).fails,4.5);
  else if(stage){announcedRegions.delete(region.id);announceRegion(region);if(STAGES[to])ashore=5.2;}
  setTimeout(()=>{if(!crossing)crossingNode.hidden=true;},reduced?0:1300);
 }
