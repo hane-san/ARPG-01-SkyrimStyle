@@ -229,6 +229,14 @@ const PLANTS={spring:['cherry','cherry','nanohana','cherry','azalea'],terminus:[
   if(i===40&&j>35&&j<41||i===STREAM.i&&j===STREAM.bridge)continue;const list=PLANTS[seasonAt(i,j)];if(!list.length||r()>.46)continue;prop(list[floor(r()*list.length)],i,j,{wild:true});
  }
 }
+// ---- What an aerial photograph of 2008 shows beside the flats (GSI): rows of bicycle sheds under sky-blue roofs, two turning
+// circles with a tree in the middle, and the striped shade of a trellis over the greenway. Drawn into the nearest free cells.
+// [column, row, columns, rows, two rows deep]
+const SHEDS=[[30,3,3,1],[35,3,2,1],[35,8,2,1,1],[27,8,2,1],[23,15,1,2],[43,16,1,3],[51,18,2,1],[54,19,2,1],[23,22,1,2],[34,24,2,1,1],[55,24,3,1],[54,36,4,1],[44,37,1,2,1],[55,41,3,1],[51,41,2,1],[43,46,1,2],[54,47,4,1],[55,53,4,1],[55,58,3,1],[46,59,1,2],[55,64,3,1]];
+const makeRoom=(i,j)=>{const p=solid.get(key(i,j));if(!p)return;if(!p.wild)throw Error('a '+p.kind+' stands at '+i+','+j);solid.delete(key(i,j));greenProps.splice(greenProps.indexOf(p),1);};
+for(const [i,j,w,d,two] of SHEDS){for(let b=0;b<d;b++)for(let a=0;a<w;a++)makeRoom(i+a,j+b);prop('shed',i,j,{w,d,two:!!two});}
+for(const [i,j] of [[30,19],[46,39]]){makeRoom(i,j);prop('circle',i,j);}
+prop('trellis',38,42,{d:3,open:true});
 const BUILT='12345678SMKLHTJ';
 export const isBuilt=(i,j)=>BUILT.includes(planAt(i,j))&&planAt(i,j)!==' ';
 export const greenSolid=(i,j)=>solid.get(key(i,j))||null;

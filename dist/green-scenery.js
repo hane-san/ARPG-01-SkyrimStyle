@@ -121,7 +121,8 @@ export function buildGreenScenery(){
   m.mat(WINDOWS,1,56,sb).col(wall).quad([body/2,0,-D/2],[-body/2,0,-D/2],[-body/2,TOP,-D/2],[body/2,TOP,-D/2],[.84,.84,1,1]);
   m.mat(PAINT,10,95,number);for(const e of [-1,1]){const x=e*body/2;m.quad([x,0,e*D/2],[x,0,-e*D/2],[x,TOP+.2,-e*D/2],[x,TOP+.2,e*D/2],[.82,.82,1,1]);}
   // Roof with a shallow eave, except where people walk.
-  if(!walk){m.mat(PAINT,20,120,3).col(tone(P.concrete,.98)).box(0,TOP,.35,body+.5,.22,D+2.2,.8);for(const [x,z,w,l] of [[0,D/2+1.3,body+.5,.16],[0,-D/2-.6,body+.5,.16],[-body/2-.17,.35,.16,D+2.2],[body/2+.17,.35,.16,D+2.2]])m.box(x,TOP+.22,z,w,.34,l,.9);}
+  // From the air the long blocks beside the greenway have green roofs and the others white ones, with a hatch over every stair.
+  if(!walk){m.mat(PAINT,20,120,3).col(!along&&s.i0>40?hex('86a58c'):hex('e6e6dc')).box(0,TOP,.35,body+.5,.22,D+2.2,.8);for(let u=1;u<n;u+=4)m.col(tone(P.concrete,.92)).box(-body/2+(u+.5)*BAY,TOP+.22,-.4,1.5,.42,1.5,1);for(const [x,z,w,l] of [[0,D/2+1.3,body+.5,.16],[0,-D/2-.6,body+.5,.16],[-body/2-.17,.35,.16,D+2.2],[body/2+.17,.35,.16,D+2.2]])m.box(x,TOP+.22,z,w,.34,l,.9);}
   // Balconies.
   const paneled=h2(3,1)<.62;for(let f=1;f<5;f++){m.mat(PAINT,20,90,f).col(tone(wall,.93)).box(0,f*FLOOR-.13,D/2+.62,body,.13,1.24,.8);if(paneled)m.col(blend(P.pale,accent,.38)).box(0,f*FLOOR,D/2+1.2,body,1.02,.07,.9);else{m.mat(PAINT,110,20,f).col(P.steel).box(0,f*FLOOR+1.02,D/2+1.2,body,.07,.07,1);t.mat(PAINT,110,20,f).col(P.steel);for(let x=-body/2+.3;x<body/2;x+=.62)t.quad([x-.022,f*FLOOR,D/2+1.2],[x+.022,f*FLOOR,D/2+1.2],[x+.022,f*FLOOR+1.02,D/2+1.2],[x-.022,f*FLOOR+1.02,D/2+1.2]);}}
   for(let u=0;u<=n;u+=2){const x=-body/2+u*BAY,a=D/2,b=D/2+1.24;m.mat(PAINT,10,110,u).col(tone(wall,.97));m.quad([x-.05,0,b],[x-.05,TOP,b],[x-.05,TOP,a],[x-.05,0,a]);m.quad([x+.05,0,a],[x+.05,TOP,a],[x+.05,TOP,b],[x+.05,0,b]);m.quad([x-.05,0,b],[x+.05,0,b],[x+.05,TOP,b],[x-.05,TOP,b]);}

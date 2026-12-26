@@ -20,6 +20,17 @@ test('the terrace is one walk from the bus: every park, person, scene and roof',
  const bus=greenProps.filter(p=>p.to);assert.deepEqual(bus.map(b=>[b.kind,b.to]),[['bus','island']]);assert.ok(!greenOpen(bus[0].i,bus[0].j));assert.ok(SIDES.some(([a,b])=>has(bus[0].i+a,bus[0].j+b)));
 });
 
+test('the bicycle sheds, turning circles and trellis of the photograph stand clear of every way',()=>{
+ const sheds=greenProps.filter(p=>p.kind==='shed'),circles=greenProps.filter(p=>p.kind==='circle'),trellis=greenProps.filter(p=>p.kind==='trellis');
+ assert.ok(sheds.length>=18);assert.equal(circles.length,2);assert.equal(trellis.length,1);
+ for(const p of [...sheds,...circles]){
+  const under=[];for(let b=0;b<p.d;b++)for(let a=0;a<p.w;a++)under.push([p.i+a,p.j+b]);
+  for(const [i,j] of under){assert.ok(!isBuilt(i,j)&&!isWater(i,j),`${p.kind} ${i},${j}`);assert.ok(!has(i,j),'nobody walks through it');assert.equal(greenProps.filter(q=>!q.open&&i>=q.i&&i<q.i+q.w&&j>=q.j&&j<q.j+q.d).length,1,`one thing at ${i},${j}`);}
+  assert.ok(under.some(([i,j])=>SIDES.some(([a,b])=>has(i+a,j+b))),`${p.kind} ${p.i},${p.j} can be walked up to`);
+ }
+ for(let b=0;b<trellis[0].d;b++)assert.ok(has(trellis[0].i,trellis[0].j+b),'the way goes on under the wistaria');
+});
+
 test('every step works both ways, never jumps, and nobody walks through a wall or off the rim',()=>{
  for(const [i,j] of cells){
   assert.ok(i>=0&&i<=GREEN_SIZE.i1&&j>=0&&j<=GREEN_SIZE.j1);assert.ok(rimDistance(i,j)>0,`${i},${j} is over the cloud`);
