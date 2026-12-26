@@ -83,6 +83,7 @@ Linuxの共有ライブラリが不足する環境では、Playwrightの `instal
 - `dist/movement.js`：描画から独立した入力・移動・継続加速・衝突。詳細は [移動基幹](movement-core.md)。
 - `dist/terrain.js`：地形・道・地名と静的頂点キャッシュ。描画・足元・カメラの高さを一致させる。
 - `dist/island.js`：WebGL、固定60Hzの移動との接続、島民・環境音・実移動に基づく足音。
+- `dist/stage.js`：第二・第三の島に共通の舞台。`dist/bay*.js` は[夕凪の湾](bay-ruins.md)、`dist/green*.js` は[緑雨の台](green-terrace.md)。舟やバスに近づいたときに初めて読み込む。
 - `dist/index.html` / `dist/style.css`：開始画面、字幕、安全領域、キャッシュ更新付き読込。
 - root `index.html` / manifest / assets：Pagesとホーム画面への入口。rootからdistへの相対経路を保つ。
 - `tests/` の検査アクセスはローカル応答へだけ追加し、本番アセットに入れない。新しいゲーム仕様を独断で追加しない。

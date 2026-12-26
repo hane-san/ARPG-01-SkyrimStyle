@@ -155,3 +155,9 @@ python tests/journey-check.py
 浜の桟橋の先に着く銀いろの渡し舟で、廃墟になった豊洲・お台場・虹の橋へ渡れます。`?stage=bay` を付けて開くと、湾から始まります。設計と台帳は [docs/bay-ruins.md](docs/bay-ruins.md)。
 
 湾の海岸線は「国土数値情報（行政区域データ）」（国土交通省）を加工して作成しました。
+
+## 第三の島「緑雨の台」（2026-12-26）
+
+浜の停留所に待つ古いバスで、雲の上に浮かぶ団地へ行けます。棟・公園・道は実在の団地と同じ大きさで、歩くと四季がめぐります。`?stage=green` を付けて開くと、終点の停留所から始まります。設計と台帳は [docs/green-terrace.md](docs/green-terrace.md)。
+
+棟・道・公園・水の配置は © OpenStreetMap contributors（[ODbL](https://opendatacommons.org/licenses/odbl/1-0/)）と Overture Maps Foundation のデータを、西の山並みは公開の標高データ Terrain Tiles（SRTMほか）を加工して作成しました。山の高さは約1.7倍に誇張しています。
