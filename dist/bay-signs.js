@@ -47,20 +47,29 @@ function paint(c,s,x,y,w,h,r){
  else if(s.style==='noren'){c.fillStyle='#b8463a';for(let k=0;k<4;k++)c.fillRect(x+k*w/4+2,y,w/4-4,h);c.fillStyle='#f6ead2';c.font='800 '+h*.8+'px '+FONT;c.fillText(text,x+w/2,y+h*.52);}
  else if(s.style==='tall'){const [back,front]=[[RED,CREAM],[INK,WARM],[TEAL,CREAM],[CREAM,RED],[GOLD,INK]][Math.floor(r()*5)];c.fillStyle=back;c.fillRect(x,y,w,h);c.strokeStyle=front;c.globalAlpha=.7;c.lineWidth=3;c.strokeRect(x+5,y+5,w-10,h-10);c.globalAlpha=1;c.fillStyle=front;const size=Math.min(w*.74,(h-18)/n);c.font='800 '+size+'px '+FONT;[...text].forEach((g,k)=>{const gy=y+9+(k+.5)*(h-18)/n;if(g==='ー'){c.save();c.translate(x+w/2,gy);c.rotate(Math.PI/2);c.fillText(g,0,0);c.restore();}else c.fillText(g,x+w/2,gy);});wear(12,back);}
  else if(s.style==='neon'){const hue=['#ff9f8a','#ffd384','#9fe4da','#ffb1cf'][Math.floor(r()*4)];c.fillStyle='#2b2f47';c.fillRect(x,y,w,h);c.strokeStyle=hue;c.globalAlpha=.5;c.lineWidth=2.5;c.strokeRect(x+5,y+5,w-10,h-10);c.globalAlpha=1;fit(h*.66,w*.88);c.shadowColor=hue;c.shadowBlur=14;c.fillStyle=hue;c.fillText(text,x+w/2,y+h*.53);c.shadowBlur=0;c.fillStyle='#fff6e2';c.globalAlpha=.75;c.lineWidth=1;c.fillText(text,x+w/2,y+h*.53);c.globalAlpha=1;}
+ else if(s.style==='plate'){ // an enamelled plate, its corners bolted, a little chipped
+  const [back,front]=[['#f1ead6','#31564f'],['#3f7f77','#f6efdc'],['#f1ead6','#9a4034'],['#3d5f86','#f6efdc']][[...text].reduce((v,g)=>v+g.codePointAt(0),0)%4];c.fillStyle=back;c.fillRect(x,y,w,h);c.strokeStyle=front;c.lineWidth=Math.max(1.5,h*.045);const e=h*.09;c.strokeRect(x+e,y+e,w-e*2,h-e*2);
+  c.fillStyle=front;fit(h*.56,w-h*.42);c.fillText(text,x+w/2,y+h*.53);c.fillStyle='#8a6a52';for(const [a,b] of [[.05,.12],[.95,.12],[.05,.88],[.95,.88]]){c.globalAlpha=.7;c.beginPath();c.arc(x+w*a,y+h*b,h*.03+1,0,7);c.fill();}c.fillStyle='#a5694a';for(let k=0;k<5;k++){c.globalAlpha=.2+.4*r();c.fillRect(x+r()*w,y+(r()<.5?0:h*.9),2+r()*7,h*.1);}c.globalAlpha=1;
+ }
+ else if(s.style==='chalk'){ // a school blackboard, wiped by hand and written on again
+  c.fillStyle='#3c6153';c.fillRect(x,y,w,h);for(let k=0;k<26;k++){c.globalAlpha=.05;c.fillStyle='#f2f0e2';c.save();c.translate(x+r()*w,y+r()*h);c.rotate(-.3+r()*.6);c.fillRect(-w*.12,-h*.05,w*.24,h*.1);c.restore();}c.globalAlpha=1;c.fillStyle='#f6f3e4';fit(h*.44,w*.86);c.fillText(text,x+w/2,y+h*.5);c.globalCompositeOperation='source-atop';c.fillStyle='#3c6153';for(let k=0;k<w*h/26;k++){c.globalAlpha=.35*r();c.fillRect(x+r()*w,y+r()*h,1,1);}c.globalAlpha=1;c.globalCompositeOperation='source-over';c.strokeStyle='#b08f66';c.lineWidth=Math.max(3,h*.05);c.strokeRect(x,y,w,h);
+ }
  else{const [back,front]=[[CREAM,INK],['#e9c98a',RED],[TEAL,CREAM],[ROSE,PLUM]][Math.floor(r()*4)];c.fillStyle=back;c.fillRect(x,y,w,h);c.fillStyle=front;c.globalAlpha=.85;c.fillRect(x,y,w,4);c.fillRect(x,y+h-4,w,4);fit(h*.62,w*.9);c.fillText(text,x+w/2,y+h*.53);c.globalAlpha=1;wear(22,back);}
  c.restore();
 }
-export function paintBaySigns(signs,light,floor){
+export function paintBaySigns(signs,light,floor,both=false){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=SHEET;const c=canvas.getContext('2d'),places=new Map(),data=[];
- const sized=signs.map((s,k)=>{const density=s.style==='mural'?26:s.style==='test'?38:s.style==='number'?26:s.style==='tall'?46:s.style==='road'?34:58,w=Math.min(620,Math.round(s.w*density)),h=Math.min(660,Math.round(s.h*density));return {s,w,h,id:s.style+'|'+s.text+'|'+w+'x'+h,k};}).sort((a,b)=>b.h-a.h);
- let x=2,y=2,row=0;
- for(const q of sized){let p=places.get(q.id);if(!p){if(x+q.w+2>SHEET){x=2;y+=row+3;row=0;}if(y+q.h+2>SHEET)continue;p={x,y,w:q.w,h:q.h};places.set(q.id,p);paint(c,q.s,x,y,q.w,q.h,rand(q.k*91+7));x+=q.w+3;row=Math.max(row,q.h);}q.p=p;}
+ const sized=signs.map((s,k)=>{const density=s.style==='mural'?26:s.style==='test'?38:s.style==='number'?26:s.style==='tall'?46:s.style==='road'?34:s.style==='plate'?92:s.style==='chalk'?88:58,w=Math.min(620,Math.round(s.w*density)),h=Math.min(660,Math.round(s.h*density));return {s,w,h,id:s.style+'|'+s.text+'|'+w+'x'+h,k};}).sort((a,b)=>b.h-a.h);
+ let x=2,y=2,row=0,dropped=0;
+ for(const q of sized){let p=places.get(q.id);if(!p){if(x+q.w+2>SHEET){x=2;y+=row+3;row=0;}if(y+q.h+2>SHEET){dropped++;continue;}p={x,y,w:q.w,h:q.h};places.set(q.id,p);paint(c,q.s,x,y,q.w,q.h,rand(q.k*91+7));x+=q.w+3;row=Math.max(row,q.h);}q.p=p;}
  for(const {s,p} of sized){if(!p)continue;
   if(s.style==='road'){ // painted on the street, following its slope; `yaw` is where the reader is walking
    const fx=-Math.sin(s.yaw),fz=-Math.cos(s.yaw),n=4,at=(u,v)=>{const a=(u-.5)*s.w,b=(v-.5)*s.h,X=s.x-fz*a+fx*b,Z=s.z+fx*a+fz*b;return [X,floor(X,Z)+.07,Z,(p.x+u*p.w)/SHEET,(p.y+(1-v)*p.h)/SHEET,.38,0];};
    for(let i=0;i<n;i++)for(let j=0;j<n;j++){const A=at(i/n,j/n),B=at((i+1)/n,j/n),D=at((i+1)/n,(j+1)/n),E=at(i/n,(j+1)/n);data.push(...A,...B,...D,...A,...D,...E);}continue;
   }
   const nx=Math.sin(s.yaw),nz=Math.cos(s.yaw),rx=nz*s.w/2,rz=-nx*s.w/2,facing=Math.max(0,nx*light[0]+nz*light[2]),shine=s.style==='neon'||s.style==='test'?1:s.style==='noren'?.35:0,o=.02;
-  const at=(u,v)=>[s.x+rx*u+nx*o,s.y+s.h/2*v,s.z+rz*u+nz*o,(p.x+(u+1)/2*p.w)/SHEET,(p.y+(1-v)/2*p.h)/SHEET,facing,shine],A=at(-1,-1),B=at(1,-1),D=at(1,1),E=at(-1,1);data.push(...A,...B,...D,...A,...D,...E);}
- return {canvas,data:new Float32Array(data),count:data.length/7};
+  const at=(u,v)=>[s.x+rx*u+nx*o,s.y+s.h/2*v,s.z+rz*u+nz*o,(p.x+(u+1)/2*p.w)/SHEET,(p.y+(1-v)/2*p.h)/SHEET,facing,shine],A=at(-1,-1),B=at(1,-1),D=at(1,1),E=at(-1,1);data.push(...A,...B,...D,...A,...D,...E);
+  // Seen from behind, a hanging sign reads the right way round there too; paint on a wall and a blackboard have no back.
+  if(both&&!['number','paint','chalk'].includes(s.style)){const back=(u,v)=>[s.x-rx*u-nx*o,s.y+s.h/2*v,s.z-rz*u-nz*o,(p.x+(u+1)/2*p.w)/SHEET,(p.y+(1-v)/2*p.h)/SHEET,Math.max(0,-nx*light[0]-nz*light[2]),shine],A=back(-1,-1),B=back(1,-1),D=back(1,1),E=back(-1,1);data.push(...A,...B,...D,...A,...D,...E);}}
+ return {canvas,data:new Float32Array(data),count:data.length/7,dropped,used:y+row};
 }

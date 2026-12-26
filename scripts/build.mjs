@@ -10,15 +10,21 @@ const loaderBlock=/<script type="module">[\s\S]*?<\/script>/;
 if(!cssBlock.test(html)||!loaderBlock.test(html))throw new Error('Missing expected game bootstrap');
 const moduleBody=island.split('\n').filter(line=>!/^const \{.*\}=await import\(/.test(line)).join('\n');
 const inline=[watari,terrain,movement,journey,grid,regions,music,watariScenery].map(source=>source.split('\n').filter(line=>!/^const \{.*\}=await import\(/.test(line)).join('\n').replace(/export /g,'')).join('\n')+'\n'+moduleBody;
-// The second island (D029) is fetched only when a ferry leaves. In the single file each of its modules becomes a small
-// function with its own scope, run in the same order at that moment.
-const bayModules=['bay-map.js','bay-mesh.js','bay-landmarks.js','bay-scenery.js','bay-render.js','bay-signs.js','bay-music.js','bay.js'];
-const bayLoader=/^const loadBay=\(\)=>import\(.*$/m;
-if(!bayLoader.test(inline))throw new Error('Missing the second island loader');
-const baySections=await Promise.all(bayModules.map(async name=>{
- const source=await read(name),names=exportedNames(source);
- return ' bay['+JSON.stringify(name)+']=(()=>{\n'+source.replace(/await import\('\.\/(bay[\w-]*\.js)'\+new URL\(import\.meta\.url\)\.search\)/g,(_,from)=>{if(!bayModules.slice(0,bayModules.indexOf(name)).includes(from))throw new Error(name+' needs '+from+' first');return 'bay['+JSON.stringify(from)+']';}).replace(/^export /gm,'')+'\nreturn {'+names.join(',')+'};\n })();';
-}));
+// The far islands (D029, D030) are fetched only when a ferry or a bus leaves. In the single file each of their modules
+// becomes a small function with its own scope, run in the same order at that moment; what both use is run once.
+const parts={
+ shared:['bay-mesh.js','bay-render.js','bay-signs.js','stage.js'],
+ bay:['bay-map.js','bay-landmarks.js','bay-scenery.js','bay-music.js','bay.js'],
+ green:['green-map.js','green-parks.js','green-scenery.js','green-look.js','green-music.js','green.js']
+};
+const loaders={bay:/^const loadBay=\(\)=>import\(.*$/m,green:/^const loadGreen=\(\)=>import\(.*$/m};
+for(const [id,loader] of Object.entries(loaders))if(!loader.test(inline))throw new Error('Missing the loader of the '+id+' island');
+const sections=async(list,ready)=>(await Promise.all(list.map(async(name,at)=>{
+ const source=await read(name),names=exportedNames(source),before=[...ready,...list.slice(0,at)];
+ return ' bay['+JSON.stringify(name)+']=(()=>{\n'+source.replace(/await import\('\.\/([\w-]+\.js)'\+new URL\(import\.meta\.url\)\.search\)/g,(_,from)=>{if(!before.includes(from))throw new Error(name+' needs '+from+' first');return 'bay['+JSON.stringify(from)+']';}).replace(/^export /gm,'')+'\nreturn {'+names.join(',')+'};\n })();';
+}))).join('\n');
+const sharedParts='const farParts={};\nfunction sharedParts(){\n const bay=farParts;if(bay["stage.js"])return bay;\n'+await sections(parts.shared,[])+'\n return bay;\n}\n';
+const farLoader=async(id,name)=>'const '+name+'=async()=>{\n const bay=sharedParts();if(bay['+JSON.stringify(id+'.js')+'])return bay['+JSON.stringify(id+'.js')+'];\n'+await sections(parts[id],parts.shared)+'\n return bay['+JSON.stringify(id+'.js')+'];\n};';
 function exportedNames(source){
  const found=[];
  for(const line of source.split('\n')){
@@ -37,7 +43,8 @@ function exportedNames(source){
  }
  return found;
 }
-const bundled=inline.replace(bayLoader,()=>'const loadBay=async()=>{\n const bay={};\n'+baySections.join('\n')+"\n return bay['bay.js'];\n};");
+const [bayCode,greenCode]=await Promise.all([farLoader('bay','loadBay'),farLoader('green','loadGreen')]);
+const bundled=inline.replace(loaders.bay,()=>sharedParts+bayCode).replace(loaders.green,()=>greenCode);
 const standalone=html.replace(cssBlock,'<style>\n'+css+'\n</style>').replace(loaderBlock,()=>'<script type="module">\n'+bundled+'\n</script>');
 await writeFile(path.join(dist,'nagi-standalone.html'),standalone);
 await mkdir(path.join(dist,'assets'),{recursive:true});
