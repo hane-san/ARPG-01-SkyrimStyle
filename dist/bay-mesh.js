@@ -71,12 +71,17 @@ export class Mesh{
   for(let i=0;i<seg;i++){if(keep&&!keep(i))continue;for(let j=0;j<sides;j++){const q=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]].map(([p,s])=>at(p/seg*PI*2,s/sides*PI*2)),P=q.map(v=>this.go(v[0])),N=q.map(v=>this.turn(v[1]));for(const k of [0,1,2,0,2,3])this.put(P[k],N[k]);}}
   return this;
  }
- // Leaves: loose rhombs scattered over an ellipsoid, facing outward, swaying at the rim.
+ // One rectangle carrying leaf picture `cell` (four across, two down); its corners go round from the lower left.
+ spray(corners,normal,cell=7){const u=cell%4*64+2,v=floor(cell/4)*128+4,a=this.a,b=this.b;for(const i of [0,1,2,0,2,3]){this.a=u+(i===1||i===2?60:0);this.b=v+(i>1?120:0);this.put(corners[i],normal,1,this.rgb,.35+.65*(i%2));}this.a=a;this.b=b;return this;}
+ // Leaves: loose rhombs scattered over an ellipsoid, facing outward, swaying at the rim. A mesh with `sprays` set lays whole
+ // rectangles instead, addressed to one of the eight leaf pictures its look has painted (`colours.leaf`).
  leaves(rnd,x,y,z,rx,ry,rz,count,size,colours){
   for(let k=0;k<count;k++){
    const u=rnd()*PI*2,v=Math.asin(rnd()*2-1),d=.72+.34*rnd(),n=[cos(u)*cos(v),sin(v),sin(u)*cos(v)],p=[x+n[0]*rx*d,y+n[1]*ry*d,z+n[2]*rz*d],s=size*(.65+.7*rnd()),w=rnd()*PI*2;
    const a=[-sin(u),0,cos(u)],b=[-cos(u)*sin(v),cos(v),-sin(u)*sin(v)],e=[0,1,2].map(i=>(a[i]*cos(w)+b[i]*sin(w))*s+n[i]*s*.3*(rnd()-.5)),f=[0,1,2].map(i=>(-a[i]*sin(w)+b[i]*cos(w))*s*.62+n[i]*s*.45*(rnd()-.5));
    const c=colours[floor(rnd()*colours.length)],m=.78+.26*(n[1]*.5+.5)+.1*rnd();this.rgb=tone(c,m);
+   if(this.sprays){const N=this.turn([n[0],n[1]+.35,n[2]]),Q=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([g,h])=>this.go([p[0]+(e[0]*g+f[0]*h*1.5)*.86,p[1]+(e[1]*g+f[1]*h*1.5)*.86,p[2]+(e[2]*g+f[2]*h*1.5)*.86]));
+    this.spray(Q,N,colours.leaf);continue;}
    const P=[[p[0]-e[0],p[1]-e[1],p[2]-e[2]],[p[0]-f[0],p[1]-f[1],p[2]-f[2]],[p[0]+e[0],p[1]+e[1],p[2]+e[2]],[p[0]+f[0],p[1]+f[1],p[2]+f[2]]].map(q=>this.go(q)),N=this.turn([n[0],n[1]+.35,n[2]]);
    for(const i of [0,1,2,0,2,3])this.put(P[i],N,1,this.rgb,.35+.65*(i%2));
   }

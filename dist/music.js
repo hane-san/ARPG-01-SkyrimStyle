@@ -195,7 +195,7 @@ export function trackEvents(track){
 }
 
 // Instruments: a few oscillators with envelopes. Each note disconnects itself when it ends.
-const VOICE_LEVEL={keys:.05,musicbox:.04,glass:.034,flute:.045,pluck:.042,pluckLow:.025,pad:.016,bass:.05,drum:.08,tick:.03,bell:.06,reed:.038,strings:.028,horn:.034,squeeze:.03,organ:.03,theremin:.04};
+const VOICE_LEVEL={keys:.05,musicbox:.04,glass:.034,flute:.045,pluck:.042,pluckLow:.025,pad:.016,bass:.05,drum:.08,tick:.03,bell:.06,reed:.038,strings:.028,horn:.034,squeeze:.03,organ:.03,theremin:.04,epiano:.044,celesta:.036,ocarina:.047,lead:.022,choir:.017,sub:.052,brush:.014};
 function playVoice(ctx,out,voice,midi,time,seconds,gain=1){
  const level=(VOICE_LEVEL[voice]||.04)*gain,f=midiToHz(midi),nodes=[],oscillators=[];
  const env=ctx.createGain();env.connect(out);nodes.push(env);
@@ -232,6 +232,27 @@ function playVoice(ctx,out,voice,midi,time,seconds,gain=1){
   const o=tone('triangle',f),lfo=ctx.createOscillator(),depth=ctx.createGain();lfo.frequency.value=5.2;depth.gain.value=f*.0035;lfo.connect(depth);depth.connect(o.frequency);nodes.push(lfo,depth);oscillators.push(lfo);
   tone('sine',f*2,voice==='reed'?.35:.12);if(voice==='reed')tone('sine',f*3,.15);
   env.gain.setValueAtTime(0,time);env.gain.linearRampToValueAtTime(level,time+.07);env.gain.setValueAtTime(level,time+Math.max(.08,seconds-.08));env.gain.linearRampToValueAtTime(0,time+seconds+.12);end=time+seconds+.15;
+ }else if(voice==='ocarina'){
+  // The third island's instruments (D030). An earthen flute: almost a plain sine, scooped a little into each note.
+  const o=tone('sine',f),lfo=ctx.createOscillator(),depth=ctx.createGain();tone('sine',f*3,.045);tone('triangle',f*1.0015,.16);
+  o.frequency.setValueAtTime(f*.982,time);o.frequency.exponentialRampToValueAtTime(f,time+.06);
+  lfo.frequency.value=5;depth.gain.setValueAtTime(0,time);depth.gain.linearRampToValueAtTime(f*.0042,time+Math.min(.9,.25+seconds*.4));lfo.connect(depth);depth.connect(o.frequency);nodes.push(lfo,depth);oscillators.push(lfo);
+  env.gain.setValueAtTime(0,time);env.gain.linearRampToValueAtTime(level,time+.045);env.gain.linearRampToValueAtTime(level*.86,time+Math.max(.06,seconds-.07));env.gain.linearRampToValueAtTime(0,time+seconds+.16);end=time+seconds+.2;
+ }else if(voice==='lead'){
+  // A soft pulse-wave voice behind a low lid, like an old home console singing; the waver comes late.
+  const filter=ctx.createBiquadFilter(),lfo=ctx.createOscillator(),depth=ctx.createGain();filter.type='lowpass';filter.Q.value=.6;filter.frequency.setValueAtTime(Math.min(5200,f*6),time);filter.frequency.linearRampToValueAtTime(Math.min(3000,f*3.2),time+Math.max(.15,seconds));filter.connect(env);nodes.push(filter);
+  const a=tone('square',f*.9985,.5,filter),b=tone('square',f*1.0025,.36,filter);tone('sine',f,.5,filter);
+  lfo.frequency.value=5.4;depth.gain.setValueAtTime(0,time);depth.gain.linearRampToValueAtTime(f*.0050,time+Math.min(1,.35+seconds*.4));lfo.connect(depth);depth.connect(a.frequency);depth.connect(b.frequency);nodes.push(lfo,depth);oscillators.push(lfo);
+  env.gain.setValueAtTime(0,time);env.gain.linearRampToValueAtTime(level,time+.03);env.gain.linearRampToValueAtTime(level*.82,time+Math.max(.05,seconds-.06));env.gain.linearRampToValueAtTime(0,time+seconds+.22);end=time+seconds+.26;
+ }else if(voice==='choir'){
+  // Far voices on an open vowel: detuned triangles through two rounded peaks, slow to come and slow to go.
+  const low=ctx.createBiquadFilter(),high=ctx.createBiquadFilter(),body=ctx.createGain();body.gain.value=.55;for(const [filter,at] of [[low,680],[high,1180]]){filter.type='peaking';filter.frequency.value=at;filter.Q.value=1.6;filter.gain.value=9;nodes.push(filter);}low.connect(high);high.connect(body);body.connect(env);nodes.push(body);
+  tone('triangle',f*.9945,.5,low);tone('triangle',f*1.0055,.5,low);tone('sawtooth',f,.10,low);
+  const rise=Math.min(.7,seconds*.4);env.gain.setValueAtTime(0,time);env.gain.linearRampToValueAtTime(level,time+rise);env.gain.setValueAtTime(level,time+seconds);env.gain.linearRampToValueAtTime(0,time+seconds+1);end=time+seconds+1.05;
+ }else if(voice==='brush'){
+  // A wire brush out of three clashing squares, everything low cut away.
+  const filter=ctx.createBiquadFilter();filter.type='highpass';filter.frequency.value=6200;filter.connect(env);nodes.push(filter);for(const hz of [3170,4510,5930])tone('square',hz,.4,filter);
+  env.gain.setValueAtTime(0,time);env.gain.linearRampToValueAtTime(level,time+.004);env.gain.exponentialRampToValueAtTime(.0001,time+.085);end=time+.1;
  }else if(voice==='tick'){
   // A small woodblock: a high sine that drops a little and dies within a tenth of a second.
   const o=tone('sine',f*.9);o.frequency.exponentialRampToValueAtTime(f*.6,time+.03);tone('sine',f*1.51,.35);
@@ -240,8 +261,11 @@ function playVoice(ctx,out,voice,midi,time,seconds,gain=1){
   const o=tone('sine',150);o.frequency.exponentialRampToValueAtTime(58,time+.14);
   env.gain.setValueAtTime(0,time);env.gain.linearRampToValueAtTime(level,time+.004);env.gain.exponentialRampToValueAtTime(.0001,time+.24);end=time+.26;
  }else{
-  const decay={keys:Math.min(2.2,seconds*1.3+.3),musicbox:1.3,glass:2.6,pluck:.55,pluckLow:.4,bass:Math.max(.4,seconds)}[voice]||1;
+  const decay={epiano:Math.min(2.6,seconds*1.4+.9),celesta:1.5,sub:Math.max(.5,seconds*1.05),keys:Math.min(2.2,seconds*1.3+.3),musicbox:1.3,glass:2.6,pluck:.55,pluckLow:.4,bass:Math.max(.4,seconds)}[voice]||1;
   if(voice==='keys'){tone('sine',f,.82);tone('triangle',f*1.001,.24);tone('sine',f*2,.12);}
+  else if(voice==='epiano'){tone('sine',f,.86);tone('sine',f*2.001,.16);tone('triangle',f*.9985,.12);const tine=ctx.createGain();tine.gain.setValueAtTime(.16,time);tine.gain.exponentialRampToValueAtTime(.001,time+.28);tine.connect(env);nodes.push(tine);tone('sine',Math.min(9000,f*7.02),1,tine);}
+  else if(voice==='celesta'){tone('sine',f,.9);const ring=ctx.createGain();ring.gain.setValueAtTime(.24,time);ring.gain.exponentialRampToValueAtTime(.001,time+.45);ring.connect(env);nodes.push(ring);tone('sine',f*4,1,ring);}
+  else if(voice==='sub'){tone('sine',f,.8);tone('triangle',f,.42);tone('sine',f*2,.16);}
   else if(voice==='musicbox'){tone('sine',f);tone('sine',f*3,.22);}
   else if(voice==='glass'){tone('sine',f);tone('sine',f*2,.22);tone('sine',f*4.01,.035);}
   else if(voice==='pluck'||voice==='pluckLow'){const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.setValueAtTime(2400,time);filter.frequency.exponentialRampToValueAtTime(380,time+decay);filter.connect(env);nodes.push(filter);tone('sawtooth',f,.5,filter);}
@@ -261,7 +285,7 @@ export class RegionMusic {
   // A soft echo gives the field music some space: a darkened feedback delay mixed in under the dry sound.
   const delay=ctx.createDelay(1),feedback=ctx.createGain(),tone=ctx.createBiquadFilter(),wet=ctx.createGain();
   delay.delayTime.value=.34;feedback.gain.value=.3;tone.type='lowpass';tone.frequency.value=1850;wet.gain.value=.19;
-  this.bus.connect(delay);delay.connect(tone);tone.connect(feedback);feedback.connect(delay);tone.connect(wet);wet.connect(destination);
+  this.wet=wet;this.bus.connect(delay);delay.connect(tone);tone.connect(feedback);feedback.connect(delay);tone.connect(wet);wet.connect(destination);
  }
  get trackId(){return this.playing?.id||null;}
  // The second island brings its own pieces when it is first reached (D029).
@@ -270,8 +294,10 @@ export class RegionMusic {
   if(!this.library[id]||this.playing?.id===id)return false;
   const now=this.ctx.currentTime;
   if(this.playing){const old=this.playing;old.gain.gain.cancelScheduledValues(now);old.gain.gain.setValueAtTime(old.gain.gain.value,now);old.gain.gain.linearRampToValueAtTime(0,now+CROSSFADE_SECONDS);old.until=now+CROSSFADE_SECONDS;this.fading.push(old);}
-  let data=this.cache.get(id);if(!data){data=trackEvents(this.library[id]);this.cache.set(id,data);}
+  let data=this.cache.get(id);if(!data){const track=this.library[id];data=track.compose?track.compose():trackEvents(track);this.cache.set(id,data);}
   const gain=this.ctx.createGain();gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(1,now+CROSSFADE_SECONDS);gain.connect(this.bus);
+  // A piece may ask for more air around it (D030); the echo changes slowly, under the crossfade.
+  this.wet.gain.setTargetAtTime?.(this.library[id].air??.19,now,.7);
   this.playing={id,data,gain,beatSeconds:60/this.library[id].bpm,start:now+.12,index:0,loop:0};
   return true;
  }

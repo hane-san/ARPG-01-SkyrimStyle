@@ -1,5 +1,6 @@
 // WebGL1 renderer of the ruined bay: its own sky, still water with real reflections, evening light with long shadows,
 // lit windows and soft lamps. No textures are downloaded; the clouds, the light map and the signs are drawn at start.
+// Another island may bring a `look` of its own (D030): its sky, materials, water and extra passes, on the same machinery.
 const {sin,cos,floor,max,min,PI}=Math;
 export const BAY_STRIDE=24;
 const SKY=`
@@ -47,7 +48,7 @@ const FRAGMENT=`#ifdef GL_OES_standard_derivatives
 precision highp float;
 varying vec3 vP,vN;varying vec4 vC;varying vec4 vM;
 uniform vec3 uEye,uLight,uShade,uLightDir;uniform float uPower,uLamps,uFog,uMist,uMirror,uTexel;uniform sampler2D uMap;uniform vec4 uMapBox;
-${SKY}
+//SKY//
 // One small picture of chance, blended smoothly: a single lookup instead of four hashes, and calm in the distance.
 uniform sampler2D uNoise;float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return texture2D(uNoise,(i+f+.5)/256.).r;}
 float line(float x,float w,float fw){float d=abs(fract(x-.5)-.5);return 1.-smoothstep(w,w+fw,d);}
@@ -149,7 +150,7 @@ void main(){
 }`;
 const WATER_VS=`attribute vec3 aP;uniform mat4 uVP;varying vec3 vP;void main(){vP=aP;gl_Position=uVP*vec4(aP,1.);}`;
 const WATER_FS=`precision highp float;varying vec3 vP;uniform vec3 uEye,uShade;uniform vec2 uView;uniform sampler2D uReflection,uMap;uniform vec4 uMapBox;uniform float uFog,uMist,uHasReflection,uPower;
-${SKY}
+//SKY//
 // One small picture of chance, blended smoothly: a single lookup instead of four hashes, and calm in the distance.
 uniform sampler2D uNoise;float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return texture2D(uNoise,(i+f+.5)/256.).r;}
 void main(){
@@ -171,7 +172,7 @@ void main(){
 }`;
 const SKY_VS=`attribute vec2 a;varying vec2 v;void main(){v=a;gl_Position=vec4(a,.9999,1.);}`;
 const SKY_FS=`precision highp float;varying vec2 v;uniform vec4 uCam,uLens;uniform vec2 uAnchor;uniform float uMirror;
-${SKY}
+//SKY//
 void main(){vec2 q=(v-uAnchor*(1.-uLens.w))/uLens.w;vec3 k=normalize(vec3(q.x*uLens.x*uLens.y,(q.y-uLens.z)*uLens.y,-1.));
  float c=uCam.x,s=uCam.y;vec3 r=normalize(vec3(c*k.x+s*k.z,k.y*uMirror,-s*k.x+c*k.z));
  vec3 col=skyColour(r);col=mix(col,haze(vec3(r.x,0.,r.z)),smoothstep(.02,-.01,r.y));gl_FragColor=vec4(col,1.);}`;
@@ -187,7 +188,7 @@ const SHEER_VS=`attribute vec3 aP;attribute vec4 aC;uniform mat4 uVP;varying vec
 const SHEER_FS=`precision highp float;varying vec4 vC;varying vec3 vP;uniform vec3 uLight;uniform float uTime,uPower;void main(){float dust=.82+.18*sin(vP.x*1.3+vP.y*2.1+uTime*.4)*sin(vP.z*1.1-uTime*.3);gl_FragColor=vec4(vC.rgb*mix(vec3(1.),uLight,.7)*vC.a*dust*uPower,1.);}`;
 const SIGN_VS=`attribute vec3 aP;attribute vec4 aU;uniform mat4 uVP;varying vec2 vU;varying vec3 vP;varying float vN,vE;void main(){vU=aU.xy;vN=aU.z;vE=aU.w;vP=aP;gl_Position=uVP*vec4(aP,1.);}`;
 const SIGN_FS=`precision highp float;varying vec2 vU;varying vec3 vP;varying float vN,vE;uniform sampler2D uAtlas;uniform vec3 uEye,uShade,uLight;uniform float uFog,uPower,uLamps;
-${SKY}
+//SKY//
 void main(){vec4 t=texture2D(uAtlas,vU);if(t.a<.35)discard;vec3 toEye=uEye-vP;float dist=length(toEye);
  vec3 c=t.rgb/max(t.a,.01)*(uShade*.9+uBand1*.3+uLight*.55*vN*uPower);c=mix(c,t.rgb*1.15,vE*min(1.,.5+uLamps*.5));
  float d=dist*uFog;float fog=1.-exp(-d*.00185-d*d*.0000019);gl_FragColor=vec4(mix(c,haze(-toEye/dist),fog),1.);}`;
@@ -212,19 +213,20 @@ function cloudStrip(w=1024,h=256){
  }
  return {data:out,w,h};
 }
+const withSky=(source,sky)=>source.replace('//SKY//',()=>sky);
 const IDENTITY=new Float32Array([1,0,0,0,1,0,0,0,1]);
-export function createBayRenderer(gl,world,{reduced=false}={}){
- const derivatives=!!gl.getExtension('OES_standard_derivatives');
+export function createBayRenderer(gl,world,{reduced=false,look={}}={}){
+ const derivatives=!!gl.getExtension('OES_standard_derivatives'),SKY_NOW=look.sky||SKY,shaded=(own,usual)=>withSky(own||usual,SKY_NOW),MAIN=shaded(look.fragment,FRAGMENT);
  const compile=(type,source)=>{const sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error('bay shader: '+gl.getShaderInfoLog(sh));return sh;};
  const programOf=(v,f)=>{const p=gl.createProgram();gl.attachShader(p,compile(gl.VERTEX_SHADER,v));gl.attachShader(p,compile(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error('bay program: '+gl.getProgramInfoLog(p));
   const u={},a={};for(let k=0;k<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);k++){const n=gl.getActiveUniform(p,k).name;u[n]=gl.getUniformLocation(p,n);}for(let k=0;k<gl.getProgramParameter(p,gl.ACTIVE_ATTRIBUTES);k++){const n=gl.getActiveAttrib(p,k).name;a[n]=gl.getAttribLocation(p,n);}return {p,u,a};};
- const main=programOf(VERTEX,derivatives?FRAGMENT:FRAGMENT.replace('#extension GL_OES_standard_derivatives : enable','')),water=programOf(WATER_VS,WATER_FS),sky=programOf(SKY_VS,SKY_FS),glows=programOf(GLOW_VS,GLOW_FS),sheer=programOf(SHEER_VS,SHEER_FS),signs=programOf(SIGN_VS,SIGN_FS);
+ const main=programOf(VERTEX,derivatives?MAIN:MAIN.replace('#extension GL_OES_standard_derivatives : enable','')),water=programOf(WATER_VS,shaded(look.water,WATER_FS)),sky=programOf(SKY_VS,shaded(look.backdrop,SKY_FS)),glows=programOf(GLOW_VS,GLOW_FS),sheer=programOf(SHEER_VS,SHEER_FS),signs=programOf(SIGN_VS,shaded(look.signs,SIGN_FS));
  const upload=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);return b;};
  const chunk=c=>({...c,data:null,buffer:upload(c.data)});
  const chunks=world.chunks.map(chunk),movers=world.movers.map(m=>({...m,buffer:upload(m.data),data:null})),people=world.people.map(m=>({...m,buffer:upload(m.data),data:null}));
  const glowBuffer=upload(world.glows),glowCount=world.glows.length/8,sheerBuffer=upload(world.sheer.data),sheerCount=world.sheer.count;
  const quad=upload(new Float32Array([-1,-1,3,-1,-1,3]));
- const W=3400,waterBuffer=upload(new Float32Array([-W,0,-W,W,0,-W,W,0,W,-W,0,-W,W,0,W,-W,0,W].map((v,k)=>k%3===0?v+390:k%3===2?v+350:v)));
+ const W=3400,waters=look.waters||new Float32Array([-W,0,-W,W,0,-W,W,0,W,-W,0,-W,W,0,W,-W,0,W].map((v,k)=>k%3===0?v+390:k%3===2?v+350:v)),waterBuffer=upload(waters);
  const texture=(w,h,data,wrap=gl.CLAMP_TO_EDGE)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,data);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrap);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t;};
  const strip=cloudStrip(),clouds=texture(strip.w,strip.h,strip.data,gl.REPEAT),map=texture(world.map.w,world.map.h,world.map.data);
  const chance=(()=>{const n=256,d=new Uint8Array(n*n*4);let q=90210;for(let k=0;k<d.length;k++){q=Math.imul(q^q>>>15,2246822519)+k|0;q^=q>>>13;d[k]=q>>>9;}const t=texture(n,n,d,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);return t;})();
@@ -236,18 +238,20 @@ export function createBayRenderer(gl,world,{reduced=false}={}){
   gl.bindTexture(gl.TEXTURE_2D,mirror.texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
   gl.bindRenderbuffer(gl.RENDERBUFFER,mirror.depth);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h);gl.bindFramebuffer(gl.FRAMEBUFFER,mirror.frame);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,mirror.texture,0);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,mirror.depth);mirror.ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;gl.bindFramebuffer(gl.FRAMEBUFFER,null);}
  const stats={vertices:0,calls:0,mirrored:0};
- const setSky=(q,m,t)=>{const u=q.u;gl.uniform3fv(u.uBand0,m.bands[0]);gl.uniform3fv(u.uBand1,m.bands[1]);gl.uniform3fv(u.uBand2,m.bands[2]);gl.uniform3fv(u.uBand3,m.bands[3]);if(u.uSun)gl.uniform3f(u.uSun,-Math.sqrt(max(0,1-m.sun*m.sun-.0036)),m.sun,-.06);if(u.uSunColour)gl.uniform3fv(u.uSunColour,m.sunColour);if(u.uCloudLit)gl.uniform3fv(u.uCloudLit,m.cloudLit);if(u.uCloudShade)gl.uniform3fv(u.uCloudShade,m.cloudShade);if(u.uStars)gl.uniform1f(u.uStars,m.stars);if(u.uRing)gl.uniform1f(u.uRing,m.ring);if(u.uSky)gl.uniform1f(u.uSky,max(0,min(1,.35+m.sun*9)));if(u.uTime)gl.uniform1f(u.uTime,t);if(u.uClouds){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,clouds);gl.uniform1i(u.uClouds,0);}if(u.uNoise){gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,chance);gl.uniform1i(u.uNoise,3);}};
+ // What a look adds: `dress` sets its own uniforms on every sky-aware program, `passes` draw after the water.
+ const extra=look.prepare?look.prepare({gl,world,reduced,upload,texture,programOf,withSky:source=>withSky(source,SKY_NOW)}):null;
+ const setSky=(q,m,t)=>{const u=q.u;gl.uniform3fv(u.uBand0,m.bands[0]);gl.uniform3fv(u.uBand1,m.bands[1]);gl.uniform3fv(u.uBand2,m.bands[2]);gl.uniform3fv(u.uBand3,m.bands[3]);if(u.uSun)look.sun?gl.uniform3fv(u.uSun,look.sun(m)):gl.uniform3f(u.uSun,-Math.sqrt(max(0,1-m.sun*m.sun-.0036)),m.sun,-.06);if(u.uSunColour)gl.uniform3fv(u.uSunColour,m.sunColour);if(u.uCloudLit)gl.uniform3fv(u.uCloudLit,m.cloudLit);if(u.uCloudShade)gl.uniform3fv(u.uCloudShade,m.cloudShade);if(u.uStars)gl.uniform1f(u.uStars,m.stars);if(u.uRing)gl.uniform1f(u.uRing,m.ring);if(u.uSky)gl.uniform1f(u.uSky,max(0,min(1,.35+m.sun*9)));if(u.uTime)gl.uniform1f(u.uTime,t);if(u.uClouds){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,clouds);gl.uniform1i(u.uClouds,0);}if(u.uNoise){gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,chance);gl.uniform1i(u.uNoise,3);}extra?.dress?.(q,m,t);};
  const setMap=q=>{if(!q.u.uMap)return;gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,map);gl.uniform1i(q.u.uMap,1);gl.uniform4f(q.u.uMapBox,world.map.x,world.map.z,1/(world.map.w*world.map.step),1/(world.map.h*world.map.step));};
  const enabled=new Set();
  function attributes(list){const want=new Set(list);for(const a of enabled)if(!want.has(a)){gl.disableVertexAttribArray(a);enabled.delete(a);}for(const a of want)if(!enabled.has(a)){gl.enableVertexAttribArray(a);enabled.add(a);}}
  function bindMesh(b){gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);const a=main.a;gl.vertexAttribPointer(a.aP,3,gl.FLOAT,false,BAY_STRIDE,0);gl.vertexAttribPointer(a.aN,4,gl.BYTE,true,BAY_STRIDE,12);gl.vertexAttribPointer(a.aC,4,gl.UNSIGNED_BYTE,true,BAY_STRIDE,16);gl.vertexAttribPointer(a.aM,4,gl.UNSIGNED_BYTE,false,BAY_STRIDE,20);}
  function drawMesh(b,offset,turn){bindMesh(b);gl.uniform3f(main.u.uOffset,offset?offset[0]:0,offset?offset[1]:0,offset?offset[2]:0);gl.uniformMatrix3fv(main.u.uTurn,false,turn||IDENTITY);gl.drawArrays(gl.TRIANGLES,0,b.count);stats.vertices+=b.count;stats.calls++;}
  const turnMatrix=new Float32Array(9);
- function drawSky(view,mood,time,flip){gl.disable(gl.DEPTH_TEST);gl.useProgram(sky.p);attributes([sky.a.a]);gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.vertexAttribPointer(sky.a.a,2,gl.FLOAT,false,0,0);setSky(sky,mood,time);gl.uniform4f(sky.u.uCam,cos(view.yaw),sin(view.yaw),0,0);gl.uniform4f(sky.u.uLens,view.aspect,view.tangent,view.shift,view.zoom);gl.uniform2f(sky.u.uAnchor,view.anchor[0],view.anchor[1]);gl.uniform1f(sky.u.uMirror,flip);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);}
+ function drawSky(view,mood,time,flip){gl.disable(gl.DEPTH_TEST);gl.useProgram(sky.p);attributes([sky.a.a]);gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.vertexAttribPointer(sky.a.a,2,gl.FLOAT,false,0,0);setSky(sky,mood,time);gl.uniform4f(sky.u.uCam,cos(view.yaw),sin(view.yaw),0,0);gl.uniform4f(sky.u.uLens,view.aspect,view.tangent,view.shift,view.zoom);gl.uniform2f(sky.u.uAnchor,view.anchor[0],view.anchor[1]);if(sky.u.uEye)gl.uniform3f(sky.u.uEye,view.x,view.y,view.z);gl.uniform1f(sky.u.uMirror,flip);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);}
  function drawWorld(view,mood,time,flip){
   gl.useProgram(main.p);attributes([main.a.aP,main.a.aN,main.a.aC,main.a.aM]);const u=main.u;gl.uniformMatrix4fv(u.uVP,false,flip<0?view.mirrorVP:view.vp);gl.uniform3f(u.uEye,view.x,view.y,view.z);setSky(main,mood,time);setMap(main);
   gl.uniform3fv(u.uLight,mood.light);gl.uniform3fv(u.uShade,mood.shade);gl.uniform3fv(u.uLightDir,world.lightDirection);gl.uniform1f(u.uPower,mood.power);gl.uniform1f(u.uLamps,mood.lamps);gl.uniform1f(u.uFog,mood.fog);gl.uniform1f(u.uMist,mood.mist);gl.uniform1f(u.uMirror,flip);gl.uniform1f(u.uWind,reduced?0:.09);
-  for(const c of chunks){if(flip<0&&!c.mirror)continue;if(!view.visible(c,flip<0?min(c.range*.8,c.layer==='far'?4000:MIRROR_RANGE):c.range))continue;drawMesh(c);}
+  for(const c of chunks){if(flip<0&&!c.mirror)continue;if(!view.visible(c,flip<0?min(c.range*.8,c.layer==='far'?4000:look.mirrorRange||MIRROR_RANGE):c.range))continue;drawMesh(c);}
   for(const m of movers){if(flip<0&&!m.mirror)continue;if(!view.visible(m,m.range||500))continue;m.place(reduced?0:time,(offset,matrix)=>drawMesh(m,offset,matrix));}
   if(flip>0)for(const p of people){if(!view.visible(p,170))continue;const a=p.angle,c=cos(a),s=sin(a);turnMatrix.set([c,0,-s,0,1,0,s,0,c]);drawMesh(p,p.offset,turnMatrix);}
  }
@@ -263,8 +267,9 @@ export function createBayRenderer(gl,world,{reduced=false}={}){
    if(reflect){gl.bindFramebuffer(gl.FRAMEBUFFER,mirror.frame);gl.viewport(0,0,mirror.w,mirror.h);gl.clear(gl.DEPTH_BUFFER_BIT);drawSky(view,mood,t,-1);drawWorld(view,mood,t,-1);drawGlows(view,mood,time,-1,mirror.h);gl.bindFramebuffer(gl.FRAMEBUFFER,null);}
    stats.mirrored=stats.vertices;
    gl.viewport(0,0,w,h);gl.clear(gl.DEPTH_BUFFER_BIT);drawSky(view,mood,t,1);drawWorld(view,mood,t,1);
-   if(atlas){gl.useProgram(signs.p);attributes([signs.a.aP,signs.a.aU]);gl.bindBuffer(gl.ARRAY_BUFFER,atlas.buffer);gl.vertexAttribPointer(signs.a.aP,3,gl.FLOAT,false,28,0);gl.vertexAttribPointer(signs.a.aU,4,gl.FLOAT,false,28,12);setSky(signs,mood,t);const u=signs.u;gl.uniformMatrix4fv(u.uVP,false,view.vp);gl.uniform3f(u.uEye,view.x,view.y,view.z);gl.uniform3fv(u.uShade,mood.shade);gl.uniform3fv(u.uLight,mood.light);gl.uniform1f(u.uFog,mood.fog);gl.uniform1f(u.uPower,mood.power);gl.uniform1f(u.uLamps,mood.lamps);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,atlas.t);gl.uniform1i(u.uAtlas,2);gl.drawArrays(gl.TRIANGLES,0,atlas.count);stats.vertices+=atlas.count;stats.calls++;}
-   gl.useProgram(water.p);attributes([water.a.aP]);gl.bindBuffer(gl.ARRAY_BUFFER,waterBuffer);gl.vertexAttribPointer(water.a.aP,3,gl.FLOAT,false,12,0);setSky(water,mood,t);setMap(water);{const u=water.u;gl.uniformMatrix4fv(u.uVP,false,view.vp);gl.uniform3f(u.uEye,view.x,view.y,view.z);gl.uniform2f(u.uView,w,h);gl.uniform1f(u.uFog,mood.fog);gl.uniform1f(u.uMist,mood.mist);gl.uniform1f(u.uPower,mood.power);gl.uniform3fv(u.uShade,mood.shade);gl.uniform1f(u.uHasReflection,reflect?1:0);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,mirror.texture);gl.uniform1i(u.uReflection,2);}gl.drawArrays(gl.TRIANGLES,0,6);stats.calls++;
+   if(atlas){gl.useProgram(signs.p);attributes([signs.a.aP,signs.a.aU]);gl.bindBuffer(gl.ARRAY_BUFFER,atlas.buffer);gl.vertexAttribPointer(signs.a.aP,3,gl.FLOAT,false,28,0);gl.vertexAttribPointer(signs.a.aU,4,gl.FLOAT,false,28,12);setSky(signs,mood,t);const u=signs.u;gl.uniformMatrix4fv(u.uVP,false,view.vp);gl.uniform3f(u.uEye,view.x,view.y,view.z);gl.uniform3fv(u.uShade,mood.shade);gl.uniform3fv(u.uLight,mood.light);gl.uniform1f(u.uFog,mood.fog);gl.uniform1f(u.uPower,mood.power);gl.uniform1f(u.uLamps,mood.lamps);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,atlas.t);gl.uniform1i(u.uAtlas,2);if(look.signsHaveBacks)gl.enable(gl.CULL_FACE);gl.drawArrays(gl.TRIANGLES,0,atlas.count);gl.disable(gl.CULL_FACE);stats.vertices+=atlas.count;stats.calls++;}
+   gl.useProgram(water.p);attributes([water.a.aP]);gl.bindBuffer(gl.ARRAY_BUFFER,waterBuffer);gl.vertexAttribPointer(water.a.aP,3,gl.FLOAT,false,12,0);setSky(water,mood,t);setMap(water);{const u=water.u;gl.uniformMatrix4fv(u.uVP,false,view.vp);gl.uniform3f(u.uEye,view.x,view.y,view.z);gl.uniform2f(u.uView,w,h);gl.uniform1f(u.uFog,mood.fog);gl.uniform1f(u.uMist,mood.mist);gl.uniform1f(u.uPower,mood.power);gl.uniform3fv(u.uShade,mood.shade);gl.uniform1f(u.uHasReflection,reflect?1:0);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,mirror.texture);gl.uniform1i(u.uReflection,2);}gl.drawArrays(gl.TRIANGLES,0,waters.length/3);stats.calls++;
+   if(extra?.passes)extra.passes({view,mood,time:t,h,attributes,setSky,setMap,stats});
    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_COLOR);gl.depthMask(false);gl.useProgram(sheer.p);attributes([sheer.a.aP,sheer.a.aC]);gl.bindBuffer(gl.ARRAY_BUFFER,sheerBuffer);gl.vertexAttribPointer(sheer.a.aP,3,gl.FLOAT,false,BAY_STRIDE,0);gl.vertexAttribPointer(sheer.a.aC,4,gl.UNSIGNED_BYTE,true,BAY_STRIDE,16);gl.uniformMatrix4fv(sheer.u.uVP,false,view.vp);gl.uniform3fv(sheer.u.uLight,mood.light);gl.uniform1f(sheer.u.uTime,t);gl.uniform1f(sheer.u.uPower,mood.power);if(sheerCount)gl.drawArrays(gl.TRIANGLES,0,sheerCount);gl.depthMask(true);gl.disable(gl.BLEND);stats.calls++;
    drawGlows(view,mood,time,1,h);
    // Leave the shared context as the first island expects to find it.

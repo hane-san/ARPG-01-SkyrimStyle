@@ -241,9 +241,19 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 #crossing small{font:500 9px/1.6 system-ui,sans-serif;letter-spacing:.24em;opacity:.82}
 @keyframes skiff{from{transform:translateY(-2px) rotate(-2.4deg)}to{transform:translateY(3px) rotate(2.4deg)}}
 @keyframes swell{from{transform:translateX(-7px)}to{transform:translateX(7px)}}
-@media(prefers-reduced-motion:reduce){#crossing,#crossing.misty{transition-duration:.01s}#crossing .skiff,#crossing .swell{animation:none}}
-#take-ferry{width:100%;min-height:46px;margin:12px 0 0;border:1px solid #4d707d;border-radius:3px;background:linear-gradient(90deg,#e8d3c4,#d3dde3);color:var(--ink);font-size:13px;letter-spacing:.12em}
-#take-ferry[hidden]{display:none}
-/* The bay's skies run from cream to night blue: its place names are light, with a soft dusk behind them. */
-.on-the-bay #place{color:#fff8ea;text-shadow:0 0 14px #2a2350b3,0 1px 5px #241d48b3,0 0 2px #241d4899}
-.on-the-bay #compass svg{filter:drop-shadow(0 0 3px #241d48cc)}
+@media(prefers-reduced-motion:reduce){#crossing,#crossing.misty{transition-duration:.01s}#crossing .skiff,#crossing .swell,#crossing.by-bus .coach{animation:none}}
+#crossing .coach{display:none}
+#crossing.by-bus{background:radial-gradient(130% 62% at 50% 98%,#f2dfae 0,#c9c08f 26%,#5f8c78 62%,#2d5756 100%)}
+#crossing.by-bus .skiff,#crossing.by-bus .swell{display:none}
+#crossing.by-bus .coach{display:block;transform-origin:60px 56px;animation:coach .5s ease-in-out infinite alternate}
+#crossing .pane{fill:#8fae8d}
+#crossing .wheel{fill:#3f6a63;stroke:#fdf8ea;stroke-width:2}
+@keyframes coach{from{transform:translateY(-.5px)}to{transform:translateY(.8px)}}
+/* The two rides share a row from the first island; from a far one the way home has the row to itself. */
+.book-rides{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;margin:12px 0 0}
+#take-ferry,#take-bus{min-width:0;min-height:46px;padding:6px 4px;line-height:1.55;white-space:pre-line;border:1px solid #4d707d;border-radius:3px;background:linear-gradient(90deg,#e8d3c4,#d3dde3);color:var(--ink);font-size:13px;letter-spacing:.12em}
+#take-bus{background:linear-gradient(90deg,#e9e0bd,#cfe0cf)}
+#take-ferry[hidden],#take-bus[hidden]{display:none}
+/* The far islands' skies run from cream to night blue: their place names are light, with a soft dusk behind them. */
+.far-island #place{color:#fff8ea;text-shadow:0 0 14px #2a2350b3,0 1px 5px #241d48b3,0 0 2px #241d4899}
+.far-island #compass svg{filter:drop-shadow(0 0 3px #241d48cc)}
