@@ -27,7 +27,9 @@
  <p id="book-description">急がなくて、だいじょうぶ。<br>立ち止まった景色も、旅のひとつ。</p>
  <div class="book-controls"><h3>歩く・見渡す</h3><p>画面の下半分に指を置き、少し上へ。<br>そのまま保持すると歩き続けます。<br>下で後退、左右で旋回。離すと止まります。</p><p class="keyboard-notes">PC：W A S D で移動 ／ ← → で旋回<br>Shift で走る ／ H でしおり ／ Esc で入力解除</p></div>
  <div class="book-preferences"><button id="sound-toggle" type="button" aria-pressed="false">音を休める</button><button id="subtitles-toggle" type="button" aria-pressed="false">字幕を休める</button></div>
- <p class="book-footnote">しおりを開いている間、歩みと音は止まります。</p>
+ <button id="take-ferry" type="button" hidden>渡し舟で、夕凪の湾へ</button>
+ <p id="book-rest" class="book-footnote">しおりを開いている間、歩みと音は止まります。</p>
+ <p id="book-credit" class="book-footnote" hidden>湾の海岸線は「国土数値情報（行政区域）」（国土交通省）を加工してつくりました。街並みは想像上の未来です。</p>
  <button id="resume-journey" type="button">旅をつづける <span aria-hidden="true">⟶</span></button>
 </dialog>
 <div id="side-steps" aria-hidden="true"><button id="side-left" class="side-step" type="button" tabindex="-1" data-command="strafeLeft" aria-label="左へ一マス"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></button><button id="step-back" class="side-step" type="button" tabindex="-1" data-command="back" aria-label="一マス後ろへ"><svg viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></svg></button><button id="side-right" class="side-step" type="button" tabindex="-1" data-command="strafeRight" aria-label="右へ一マス"><svg viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></svg></button></div>
@@ -36,6 +38,7 @@
 <div id="place" aria-live="polite" aria-hidden="true"><span id="place-jp"></span><small id="place-en"></small></div>
 <div id="greeting" role="status" aria-live="polite" aria-hidden="true"><span id="speaker"></span><p id="words"></p></div>
 <div id="hint" aria-hidden="true"></div>
+<div id="crossing" role="status" hidden><svg viewBox="0 0 120 70" aria-hidden="true"><g class="skiff"><path d="M14 36c10 17 78 17 92 0-8 2-12 2-20 2H36c-9 0-15-1-22-2z"/><path class="line" d="M20 35c-4-8-2-16 5-19"/><circle cx="26" cy="20" r="3.6"/><path class="glass" d="M74 37c0-17 24-17 24 0z"/></g><path class="line swell" d="M4 58q9-5 18 0t18 0 18 0 18 0 18 0 18 0"/></svg><b></b><small></small></div>
 <div id="error" role="alert" hidden>この島には WebGL が必要です。WebGL に対応したブラウザで開いてください。</div>
 <script>
  // A quick second tap or a pinch must never zoom the page, the title screen included (iOS Safari can still double-tap

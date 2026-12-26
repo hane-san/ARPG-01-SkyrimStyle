@@ -63,3 +63,11 @@ journeyは4179を使う。browserだけは `--url http://127.0.0.1:<port>/` で�
 `tests/watari.test.js`は旧島28地点の高さfixture、開始から全9地域・全道頂点へのBFS、全道の双方向、橋の接続と22歩往復・旋回、周回/枝道、10cm間隔の経路勾配とアニメーション中の視線高を検証する。
 
 `python3 tests/watari-check.py`（port 4181）は本番の衝突・GridWalkerで開始からの到達、橋往復、全10経路の双方向、欄干からの横落下防止、通常キーでの橋上停止/旋回、9曲・空と帰還、自由移動の橋往復を検証。390×844の景観画像はgit対象外で、PR CIの `watari-portrait-evidence` artifactへ7日間保存する。実機の証明ではない。各実行のSHA・結果と独立監査はPRに残す。
+
+## 夕凪の湾（D029）
+
+`tests/bay.test.js` は湾の全マスへの到達、橋の往復、一歩の双方向性、13区域、譜面、遅延読込と単体HTMLへの同梱を検証する。
+
+`python3 tests/bay-check.py`（`tests/browser-check.py` の末尾からも実行）は、舟での往復、挨拶、地図としおり、13区域の描画・音量、スマホのはじきと走り、`?stage=bay`、単体HTML、`?grid=0`、読込失敗を検証する。二つの半分を並べて走らせる。一つだけなら `voyage` か `phone` を引数に付ける。
+
+描画はソフトウェアWebGLによるもので、iPhone実機の速さ・見え方・実耳の証拠ではない。台帳は [夕凪の湾](bay-ruins.md)。

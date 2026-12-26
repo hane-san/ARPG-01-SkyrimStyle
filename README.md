@@ -149,3 +149,9 @@ python tests/journey-check.py
 構造・変更時の注意点と検証方法は [docs/movement-core.md](docs/movement-core.md) を参照してください。追加の実タッチ検証は `python tests/controls-check.py` です。
 
 リポジトリ改名・表示名切替の影響一覧、人間の操作、移行後テストは [改名準備手順](docs/rename-preparation.md) を参照してください。現在のrepo・公開URL・表示名は維持しています。
+
+## 第二の島「夕凪の湾」（2026-12-26）
+
+浜の桟橋の先に着く銀いろの渡し舟で、廃墟になった豊洲・お台場・虹の橋へ渡れます。`?stage=bay` を付けて開くと、湾から始まります。設計と台帳は [docs/bay-ruins.md](docs/bay-ruins.md)。
+
+湾の海岸線は「国土数値情報（行政区域データ）」（国土交通省）を加工して作成しました。
