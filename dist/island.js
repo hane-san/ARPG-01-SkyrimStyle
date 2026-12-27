@@ -879,7 +879,7 @@ if(GRID_MODE){
  bus={...batch(),x:BUS_STOP.x,z:BUS_STOP.z,r:BUS_STOP.r,offset:[BUS_STOP.x,T,BUS_STOP.z]};
 }
 // D031: and a slim plank boat with one brown sail, moored in the shallows between the two. Scenery only, like them.
-const SAIL_BERTH=Object.freeze({i:2,j:0,x:24.6,z:37.6,r:6});
+const SAIL_BERTH=Object.freeze({i:2,j:0,x:30.4,z:33.0,r:6});
 let sail=null;
 if(GRID_MODE){
  const wood=hex('b98d5f'),dark=hex('8d6646'),cloth=[hex('c0603f'),hex('d27c50')],red=hex('d8503c'),n=12,sec=k=>{const t=k/n*2-1,w=.80*Math.max(.03,1-Math.abs(t)**2.6),rise=.62*Math.abs(t)**3+(t<0?.34*t**4:0);return [[t*3.9,rise+.62,-w],[t*3.9,rise+.20,-w*.8],[t*3.9,rise*.72-.12,0],[t*3.9,rise+.20,w*.8],[t*3.9,rise+.62,w]];};
@@ -1216,6 +1216,8 @@ function touchCell(){
 function hintShut(command){
  const turn={forward:0,strafeRight:1,back:2,strafeLeft:3}[command];if(turn===undefined)return;
  const [dx,dz]=HEADINGS[(walker.heading+turn)%4],shut=stage.shutAt(walker.i+dx,walker.j+dz);if(!shut||shut.id===shutSaid&&time-shutAt<9)return;
+ // The walker asked, so the answer goes before whatever the landscape was saying; only a find is left to finish.
+ const said=notices.current(time);if(said&&!String(said.key).startsWith('found:'))notices.clear();
  if(showNotice('scene','shut:'+shut.id,shut.title,shut.words,4.2)){shutSaid=shut.id;shutAt=time;}
 }
 // D029, D030: the far islands. Facing a ferry or the old bus shows where it goes; one more step forward boards it. Their
@@ -1231,7 +1233,7 @@ const STAGES={
   note:'番号の棟と十九の公園、12の季節。歩くにつれて空と音楽が変わります。右上の矢印は北。',
   ashore:['終点で、バスを降りて','並木の道は、まっすぐ西へ。\n棟のあいだにも、道はあります。'],fails:['今日は、バスが来ないようです','島に残って、もう少し歩こう。']},
  dawn:{load:loadDawn,build:module=>module.createDawnStage,by:'sail',whole:'島',home:'帆かけ舟で、凪の島へ帰る',
-  note:'白い鳥の輪の下に、糸がひとすじ。糸を見つけるたび、同じ色の結びめがほどけて道がふえます。地図の白い丸が、次の場所。',
+  note:'白い鳥の輪の下に、糸がひとすじ。見つけると、道がふえます。地図の白い丸が、次の場所。',
   ashore:['南の浜に、舟を寄せて','白い鳥が、ひとところを回っている。\nまずは、その下まで。'],fails:['今日は、風が合わないようです','島に残って、もう少し歩こう。']}
 };
 const homeWalker=walker,crossingNode=document.querySelector('#crossing'),BERTH_WORDS={
@@ -1428,7 +1430,7 @@ function openBook(){
  note.textContent=district+here.name+'　／　曲「'+(stage?stage.tracks:TRACKS)[here.track].title+'」';
  // On the first island both ways out are offered; on a far one, the way home by whatever brought you.
  const far=stage&&STAGES[stage.id];
- for(const [id,by,out] of [['#take-ferry','ferry','渡し舟で\n夕凪の湾へ'],['#take-bus','bus','古いバスで\n緑雨の台へ'],['#take-sail','sail','帆かけ舟で\n明けもどろの島へ']]){const b=document.querySelector(id);b.hidden=!GRID_MODE||!!far&&far.by!==by;b.textContent=far?far.home:out;}
+ for(const [id,by,out] of [['#take-ferry','ferry','渡し舟で\n夕凪の湾へ'],['#take-bus','bus','古いバスで\n緑雨の台へ'],['#take-sail','sail','帆かけ舟で\n明けもどろへ']]){const b=document.querySelector(id);b.hidden=!GRID_MODE||!!far&&far.by!==by;b.textContent=far?far.home:out;}
  document.querySelector('#book-credit').hidden=stage?.id!=='bay';document.querySelector('#green-credit').hidden=stage?.id!=='green';document.querySelector('#dawn-credit').hidden=stage?.id!=='dawn';
  {const row=document.querySelector('#book-threads'),p=stage?.progress;row.hidden=!p;if(p){row.replaceChildren(...p.threads.map(t=>{const s=document.createElement('i');s.style.setProperty('--dye',t.colour);s.classList.toggle('held',t.held);return s;}));row.setAttribute('aria-label','見つけた糸　'+p.found+' / '+p.of);}}
  document.querySelector('#book-rest').hidden=!!stage;

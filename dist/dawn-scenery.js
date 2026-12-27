@@ -177,7 +177,7 @@ export function buildDawnScenery(state){
   for(const e of [-1,1]){m.mat(PANEL,0,0,e+2).col(hex('6d4433')).lathe(x+e*1.65,y+.3,z,[[.20,0],[.38,.3],[.40,.6],[.2,.92],[.24,1.0]],12);wall(x+e*3.0,z-1.2,x+e*3.0,z+2.4,1.1,.55);}broad(x-2.1,z-4.2,1.25,L.deigo);broad(30*C,51*C,1,L.deigo);
   // A carved stone where a lane runs into a wall: whatever only knows how to go straight stops here.
   for(const [i,j,dx,dz,yaw] of [[27,49,0,-3.55,0],[37,49,0,-3.55,0],[32,55,0,-3.5,0]]){const a=i*C+dx,b=j*C+dz,g=ground(a,b);mesh(a,b).mat(ROCK,0,0,4).col(hex('cfc6b2')).box(a,g-.2,b,.62,1.35,.24,.8);[...'石敢當'].forEach((t,k)=>sign(t,a+.0*yaw,g+.92-k*.31,b+.135,.30,.30,yaw,'plate'));}
-  cloths(26.0*C,46.6*C,24.2*C,46.6*C,2.7,1.9);cloths(38.2*C,53*C,39.6*C-8,53*C+1,2.6,1.7,[P.indigo2,P.white,P.lilac]);
+  cloths(26.0*C,45.55*C,24.0*C,45.55*C,2.9,2.0);cloths(38.2*C,53*C,39.6*C-8,53*C+1,2.6,1.7,[P.indigo2,P.white,P.lilac]);
   for(const [i,j] of [[25,44],[32,45],[39,44],[29,49],[35,49],[32,51],[27,55],[37,55]]){const a=i*C+3.1,b=j*C+3.0;if(planAt(i,j)!=='.'&&planAt(i,j)!=='y')continue;const g=ground(a,b);mesh(a,b,'detail').mat(PAINT,40,20,1).col(P.wood).strut([a,g-.2,b],[a,g+2.1,b],.05);lantern(a,g+2.15,b,i%2?WARM:ROSE);}
  }
 

@@ -249,7 +249,7 @@ export const dawnResidents=Object.freeze([
  person('kana','機織りのカナ',25,46,'weaver',['かまどの火はね、\nニライカナイから、もらったのよ。','舟に乗る弟に、手ぬぐいを一枚。\n鳥になって、ついて行くから。']),
  person('sanra','三線ひきのサンラー',39,46,'sanshin',['五つの音で、だいたい足りる。\nあとの二つは、海が鳴らすさ。','チャンプルーな曲だって？\nほめ言葉だねえ。']),
  person('nabi','石垣のナビおばあ',25,53,'granny',['道がつきあたったら、右も左も見る。\n石敢當が、わらっているよ。','急がなくていいさあ。\nお日さまも、歩いてのぼる。']),
- person('taru','しおまねきのタルー',14,57,'child',['カニが、手まねきしてる。\n「あっちだよ」だって。','木の足のあいだは、\n魚の子の、学校なんだ。'],PI*.5),
+ person('taru','しおまねきのタルー',15,57,'child',['カニが、手まねきしてる。\n「あっちだよ」だって。','木の足のあいだは、\n魚の子の、学校なんだ。'],PI*.5),
  person('uto','糸うみのウト',10,37,'thread',['五つの穂は、海のむこうから\n白い壺で、流れてきたんだと。','芭蕉は、三年待って一反。\n糸は、つなぐところがいちばん強い。','黄いろは、福木の皮の色。\nお日さまの、うつし身さ。']),
  person('kiji','キジムナー',34,31,'kijimuna',['魚の目玉、もってない？\n左がわのが、いいんだけど。','タコの話は、しないで。\n……いま、しなかった？','アマミチューは、この木へおりた。\nおれ、見てたもん。','根っこの橋、\nおれが、よーく言っといた。']),
  person('gate','城の門番',9,29,'guard',['門は、押しても引いても開かない。\n糸が、ほどけるのさ。','てっぺんの森から、\n根の橋がかかったら、すごいだろうなあ。']),
@@ -310,7 +310,7 @@ export const dawnRegions=Object.freeze({
  banyan:region('banyan','千の根の森','THE WOOD OF A THOUSAND ROOTS','roots',mood('e2f2bc a4d49a 57a98c 24707a','f8ffd0','f0ffdc','86b092','f0f6bc','7ea898',{sun:.55,banks:.5,west:.55,east:.55,motes:1,power:1,fog:1.0,mist:.55,lamps:.8})),
  castle:region('castle','日の入りの城','THE CASTLE OF THE SETTING SUN','sunset',mood('ffd77a ff9a5a d85f74 6a3f86','fff0a8','ffc98a','a34f72','ffb067','8a628c',{sun:.075,west:1.1,east:0,banks:1,lamps:.7,power:1.12,fog:.6,mist:.3,stars:.15,gain:1.12})),
  stars:region('stars','星の子の野','THE FIELD OF STAR CHILDREN','starsand',mood('4f6fa8 2a4488 141f58 070d30','cfdcff','8aa0d8','27336c','9db6f2','50649f',{sun:.5,stars:1,milky:1,banks:.25,lamps:1,power:.62,fog:.7,mist:.3,motes:.3})),
- cave:region('cave','太陽の穴','THE BURROW OF THE SUN','burrow',mood('56719a 3d5688 2a3c6c 182346','ffd9a0','8fa8c8','2a3450','ffd9b0','8c9bc4',{sun:.4,west:.30,east:.30,cover:1,lamps:1,power:.62,fog:1.3,mist:.5,motes:.45,arc:0,isle:0})),
+ cave:region('cave','太陽の穴','THE BURROW OF THE SUN','burrow',mood('56719a 3d5688 2a3c6c 182346','ffd9a0','a9bedb','4c5a80','ffdcb4','9fb0d6',{sun:.4,west:.42,east:.42,cover:1,lamps:1,power:.92,fog:1.3,mist:.5,motes:.45,arc:0,isle:0})),
  palace:region('palace','龍の宮','THE HALL OF THE DRAGON','ryugu',mood('2f9fb4 1f86ac 15659a 0f4680','e8fff0','bff0ea','2a7f9f','bdf4e6','3f84a4',{sun:.8,cover:.6,deep:1,bubbles:.7,lamps:1,power:.86,fog:2.6,mist:0,arc:0,isle:0,banks:0,gain:1.05})),
  grove:region('grove','しずかな森','THE QUIET GROVE','quiet',mood('eef4dc bfdcc4 86b9b0 4f8f9c','fffce4','fbfff0','9fb8a8','f4f6cc','7f9a92',{sun:.7,banks:.3,power:.9,fog:.9,mist:.5,motes:.5})),
  cape:region('cape','あがりの岬','THE CAPE OF RISING','waiting',mood('f0a08c a9708e 4a4a86 1c2458','ffcfa0','d99aa0','4a4478','c8a8c8','5a5c94',{sun:.02,west:0,east:.7,stars:.7,milky:.25,banks:.8,lamps:.7,power:.62,fog:.6,mist:.5,isle:1})),
@@ -327,7 +327,7 @@ export const dawnRegionAt=(x,z)=>{const id=dawnZone(round(x/C),round(z/C));retur
 export const dawnPlaces=Object.freeze([
  ['はじまりの桟橋','THE FIRST JETTY',32,60,5],['潮どめの石','THE STONE THAT HOLDS THE TIDE',45,59,5],['青の礁','THE BLUE REEF',12,66,6],['かまどの広場','THE THREE-STONE HEARTH',32,50,6],['木の足の水路','THE LEGS OF THE MANGROVES',9,48,6],
  ['糸の段','THE STEPS OF THREAD',12,36,6],['大ガジュマルの根もと','THE FOOT OF THE GREAT BANYAN',32,27,6],['千の根のてっぺん','THE CROWN OF A THOUSAND ROOTS',33,33,8],['日の入りの露台','THE TERRACE OF THE SETTING SUN',4,20,6],['御庭','THE STRIPED COURT',10,24,7],
- ['星砂の浜','THE SHORE OF STAR SAND',18,4,8],['すすきの迷い野','THE FIELD THAT LOSES ITS WAY',30,9,7],['ひかりの池','THE SHINING POOLS',44,17,7],['ねむる日の間','THE ROOM OF THE SLEEPING SUN',60,28,7],['日を待つ端','THE EDGE THAT WAITS FOR THE SUN',65,48,6],
+ ['星砂の浜','THE SHORE OF STAR SAND',18,4,8],['すすきの迷い野','THE FIELD THAT LOSES ITS WAY',29,9,7],['ひかりの池','THE SHINING POOLS',44,17,7],['ねむる日の間','THE ROOM OF THE SLEEPING SUN',60,28,7],['日を待つ端','THE EDGE THAT WAITS FOR THE SUN',65,48,6],
  ['天の浮き島','THE ISLE OF HEAVEN',79,51,8],['庭のまえ','BEFORE THE GARDEN',47,51,6]
 ].map(([name,en,i,j,r])=>Object.freeze([name,en,i*C,j*C,r])));
 const scene=(id,i,j,radius,name,words)=>Object.freeze({id,i,j,radius,name,words});

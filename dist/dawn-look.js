@@ -120,7 +120,7 @@ void main(){
   }else{ // cloud one can stand on: light at the rim, dyed toward the folds
   float n=noise(vP.xz*.16+vP.y*.1)*.6+noise(vP.xz*.6)*.4,st=floor(n*6.)/6.;col=mix(uCloudLit,mix(uCloudShade,uBand1,.4),clamp(mix(n,st,.6)*1.15-.30-.45*N.y,0.,1.)*.62);
    // On top the cloud is combed into rings, like sand round a stone, and every furrow keeps one of the seven dyes.
-   if(N.y>.55){vec2 q=vP.xz-vec2(596.25,393.75);float swirl=length(q)*.42+noise(vP.xz*.11)*5.+noise(vP.xz*.37)*1.3,band=fract(swirl),k=mod(floor(swirl),7.);vec3 dye=mix(thread(k),uCloudLit,.62);float furrow=smoothstep(.02,.20,band)*smoothstep(1.,.62,band);col=mix(mix(dye,uCloudShade,.10),uCloudLit*(.93+.07*noise(vP.xz*2.1)),furrow*.86+.06);col*=.93+.10*grit(vP.xz*3.1);vec2 t=vP.xz*.8,c=floor(t);float h=hash(c+4.),d=length((fract(t)-.5-(vec2(hash(c),hash(c+31.))-.5)*.7)*vec2(1.,1.35));col=mix(col,mix(thread(floor(h*7.)),vec3(1.),.35),step(.88,hash(c+2.))*smoothstep(.13,.09,d)*mid);}
+   if(N.y>.55){vec2 q=vP.xz-vec2(596.25,393.75);float swirl=length(q)*.42+noise(vP.xz*.11)*5.+noise(vP.xz*.37)*1.3,band=fract(swirl),k=mod(floor(swirl),7.);vec3 dye=mix(thread(k),uCloudLit,.62);float furrow=smoothstep(.02,.20,band)*smoothstep(1.,.62,band);col=mix(mix(dye,uCloudShade,.10),uCloudLit*(.93+.07*noise(vP.xz*2.1)),mix(1.,furrow,.40+.60*mid)*.86+.06);col*=.93+.10*grit(vP.xz*3.1);vec2 t=vP.xz*.8,c=floor(t);float h=hash(c+4.),d=length((fract(t)-.5-(vec2(hash(c),hash(c+31.))-.5)*.7)*vec2(1.,1.35));col=mix(col,mix(thread(floor(h*7.)),vec3(1.),.35),step(.88,hash(c+2.))*smoothstep(.13,.09,d)*mid);}
    else{col+=uLight*.16*max(0.,dot(N,uEastDir));glow=max(glow,.34+.30*max(0.,-N.y));}
  }
  // Two suns are baked, a western and an eastern one; every part of the island has its own share of them.

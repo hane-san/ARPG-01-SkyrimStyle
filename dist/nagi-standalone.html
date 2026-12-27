@@ -99,9 +99,13 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
  .book-heading{grid-column:1/-1}
  #book-title{grid-column:1;grid-row:2;font-size:25px;margin-top:0}
  #book-description{grid-column:1;grid-row:3;font-size:12px;margin-bottom:12px}
- .book-controls{grid-column:2;grid-row:2/5;align-self:start;padding:0;border:0}
+ /* The left column packs from the top; whatever the table on the right leaves over goes below it. */
+ #travel-book{grid-template-rows:repeat(6,auto) minmax(min-content,1fr);align-items:start}
+ .book-controls{grid-column:2;grid-row:2/8;align-self:start;padding:0;border:0}
  .book-controls p{font-size:11px}
  .book-preferences{grid-column:1;grid-row:4;margin:0}
+ .book-rides{grid-column:1;grid-row:5}
+ #book-threads{grid-column:1;grid-row:6}
  .book-footnote{grid-column:1/-1;margin:13px 0 10px}
  #resume-journey{grid-column:1/-1;min-height:44px;padding:10px}
  #place{top:calc(var(--safe-top) + 18px)}
@@ -265,15 +269,17 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 #crossing .canvas{fill:#e58a5e}
 #crossing .thin{stroke-width:.9;opacity:.75}
 @keyframes coach{from{transform:translateY(-.5px)}to{transform:translateY(.8px)}}
-/* The two rides share a row from the first island; from a far one the way home has the row to itself. */
-.book-rides{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;margin:12px 0 0}
-#book-threads{display:flex;justify-content:center;gap:9px;margin:13px 0 0}
+/* The three rides share a row from the first island; from a far one the way home has the row to itself. */
+.book-rides{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin:12px 0 0}
+#book-threads{display:flex;justify-content:center;gap:9px;margin:9px 0 0}
+#book-threads:not([hidden])~.book-footnote{margin:6px 0 9px}
 #book-threads[hidden]{display:none}
-#book-threads i{width:17px;height:17px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--dye);opacity:.45}
+#book-threads i{width:15px;height:15px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--dye);opacity:.45}
 #book-threads i.held{background:var(--dye);opacity:1}
-#take-ferry,#take-bus{min-width:0;min-height:46px;padding:6px 4px;line-height:1.55;white-space:pre-line;border:1px solid #4d707d;border-radius:3px;background:linear-gradient(90deg,#e8d3c4,#d3dde3);color:var(--ink);font-size:13px;letter-spacing:.12em}
+#take-ferry,#take-bus,#take-sail{min-width:0;min-height:46px;padding:6px 2px;line-height:1.55;white-space:pre-line;border:1px solid #4d707d;border-radius:3px;background:linear-gradient(90deg,#e8d3c4,#d3dde3);color:var(--ink);font-size:12.5px;letter-spacing:.01em}
+#take-sail{background:linear-gradient(90deg,#f1cfae,#d8cfe4)}
 #take-bus{background:linear-gradient(90deg,#e9e0bd,#cfe0cf)}
-#take-ferry[hidden],#take-bus[hidden]{display:none}
+#take-ferry[hidden],#take-bus[hidden],#take-sail[hidden]{display:none}
 /* The far islands' skies run from cream to night blue: their place names are light, with a soft dusk behind them. */
 .far-island #place{color:#fff8ea;text-shadow:0 0 14px #2a2350b3,0 1px 5px #241d48b3,0 0 2px #241d4899}
 .far-island #compass svg{filter:drop-shadow(0 0 3px #241d48cc)}
@@ -295,7 +301,7 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
  <p id="book-description">急がなくて、だいじょうぶ。<br>立ち止まった景色も、旅のひとつ。</p>
  <div class="book-controls"><h3>歩く・見渡す</h3><p>画面の下半分に指を置き、少し上へ。<br>そのまま保持すると歩き続けます。<br>下で後退、左右で旋回。離すと止まります。</p><p class="keyboard-notes">PC：W A S D で移動 ／ ← → で旋回<br>Shift で走る ／ H でしおり ／ Esc で入力解除</p></div>
  <div class="book-preferences"><button id="sound-toggle" type="button" aria-pressed="false">音を休める</button><button id="subtitles-toggle" type="button" aria-pressed="false">字幕を休める</button></div>
- <div class="book-rides"><button id="take-ferry" type="button" hidden>渡し舟で<br>夕凪の湾へ</button><button id="take-bus" type="button" hidden>古いバスで<br>緑雨の台へ</button><button id="take-sail" type="button" hidden>帆かけ舟で<br>明けもどろの島へ</button></div>
+ <div class="book-rides"><button id="take-ferry" type="button" hidden>渡し舟で<br>夕凪の湾へ</button><button id="take-bus" type="button" hidden>古いバスで<br>緑雨の台へ</button><button id="take-sail" type="button" hidden>帆かけ舟で<br>明けもどろへ</button></div>
  <p id="book-threads" role="img" hidden></p>
  <p id="book-rest" class="book-footnote">しおりを開いている間、歩みと音は止まります。</p>
  <p id="book-credit" class="book-footnote" hidden>湾の海岸線は「国土数値情報（行政区域）」（国土交通省）を加工してつくりました。街並みは想像上の未来です。</p>
@@ -2578,7 +2584,7 @@ if(GRID_MODE){
  bus={...batch(),x:BUS_STOP.x,z:BUS_STOP.z,r:BUS_STOP.r,offset:[BUS_STOP.x,T,BUS_STOP.z]};
 }
 // D031: and a slim plank boat with one brown sail, moored in the shallows between the two. Scenery only, like them.
-const SAIL_BERTH=Object.freeze({i:2,j:0,x:24.6,z:37.6,r:6});
+const SAIL_BERTH=Object.freeze({i:2,j:0,x:30.4,z:33.0,r:6});
 let sail=null;
 if(GRID_MODE){
  const wood=hex('b98d5f'),dark=hex('8d6646'),cloth=[hex('c0603f'),hex('d27c50')],red=hex('d8503c'),n=12,sec=k=>{const t=k/n*2-1,w=.80*Math.max(.03,1-Math.abs(t)**2.6),rise=.62*Math.abs(t)**3+(t<0?.34*t**4:0);return [[t*3.9,rise+.62,-w],[t*3.9,rise+.20,-w*.8],[t*3.9,rise*.72-.12,0],[t*3.9,rise+.20,w*.8],[t*3.9,rise+.62,w]];};
@@ -2915,6 +2921,8 @@ function touchCell(){
 function hintShut(command){
  const turn={forward:0,strafeRight:1,back:2,strafeLeft:3}[command];if(turn===undefined)return;
  const [dx,dz]=HEADINGS[(walker.heading+turn)%4],shut=stage.shutAt(walker.i+dx,walker.j+dz);if(!shut||shut.id===shutSaid&&time-shutAt<9)return;
+ // The walker asked, so the answer goes before whatever the landscape was saying; only a find is left to finish.
+ const said=notices.current(time);if(said&&!String(said.key).startsWith('found:'))notices.clear();
  if(showNotice('scene','shut:'+shut.id,shut.title,shut.words,4.2)){shutSaid=shut.id;shutAt=time;}
 }
 // D029, D030: the far islands. Facing a ferry or the old bus shows where it goes; one more step forward boards it. Their
@@ -6213,7 +6221,7 @@ const dawnResidents=Object.freeze([
  person('kana','機織りのカナ',25,46,'weaver',['かまどの火はね、\nニライカナイから、もらったのよ。','舟に乗る弟に、手ぬぐいを一枚。\n鳥になって、ついて行くから。']),
  person('sanra','三線ひきのサンラー',39,46,'sanshin',['五つの音で、だいたい足りる。\nあとの二つは、海が鳴らすさ。','チャンプルーな曲だって？\nほめ言葉だねえ。']),
  person('nabi','石垣のナビおばあ',25,53,'granny',['道がつきあたったら、右も左も見る。\n石敢當が、わらっているよ。','急がなくていいさあ。\nお日さまも、歩いてのぼる。']),
- person('taru','しおまねきのタルー',14,57,'child',['カニが、手まねきしてる。\n「あっちだよ」だって。','木の足のあいだは、\n魚の子の、学校なんだ。'],PI*.5),
+ person('taru','しおまねきのタルー',15,57,'child',['カニが、手まねきしてる。\n「あっちだよ」だって。','木の足のあいだは、\n魚の子の、学校なんだ。'],PI*.5),
  person('uto','糸うみのウト',10,37,'thread',['五つの穂は、海のむこうから\n白い壺で、流れてきたんだと。','芭蕉は、三年待って一反。\n糸は、つなぐところがいちばん強い。','黄いろは、福木の皮の色。\nお日さまの、うつし身さ。']),
  person('kiji','キジムナー',34,31,'kijimuna',['魚の目玉、もってない？\n左がわのが、いいんだけど。','タコの話は、しないで。\n……いま、しなかった？','アマミチューは、この木へおりた。\nおれ、見てたもん。','根っこの橋、\nおれが、よーく言っといた。']),
  person('gate','城の門番',9,29,'guard',['門は、押しても引いても開かない。\n糸が、ほどけるのさ。','てっぺんの森から、\n根の橋がかかったら、すごいだろうなあ。']),
@@ -6274,7 +6282,7 @@ const dawnRegions=Object.freeze({
  banyan:region('banyan','千の根の森','THE WOOD OF A THOUSAND ROOTS','roots',mood('e2f2bc a4d49a 57a98c 24707a','f8ffd0','f0ffdc','86b092','f0f6bc','7ea898',{sun:.55,banks:.5,west:.55,east:.55,motes:1,power:1,fog:1.0,mist:.55,lamps:.8})),
  castle:region('castle','日の入りの城','THE CASTLE OF THE SETTING SUN','sunset',mood('ffd77a ff9a5a d85f74 6a3f86','fff0a8','ffc98a','a34f72','ffb067','8a628c',{sun:.075,west:1.1,east:0,banks:1,lamps:.7,power:1.12,fog:.6,mist:.3,stars:.15,gain:1.12})),
  stars:region('stars','星の子の野','THE FIELD OF STAR CHILDREN','starsand',mood('4f6fa8 2a4488 141f58 070d30','cfdcff','8aa0d8','27336c','9db6f2','50649f',{sun:.5,stars:1,milky:1,banks:.25,lamps:1,power:.62,fog:.7,mist:.3,motes:.3})),
- cave:region('cave','太陽の穴','THE BURROW OF THE SUN','burrow',mood('56719a 3d5688 2a3c6c 182346','ffd9a0','8fa8c8','2a3450','ffd9b0','8c9bc4',{sun:.4,west:.30,east:.30,cover:1,lamps:1,power:.62,fog:1.3,mist:.5,motes:.45,arc:0,isle:0})),
+ cave:region('cave','太陽の穴','THE BURROW OF THE SUN','burrow',mood('56719a 3d5688 2a3c6c 182346','ffd9a0','a9bedb','4c5a80','ffdcb4','9fb0d6',{sun:.4,west:.42,east:.42,cover:1,lamps:1,power:.92,fog:1.3,mist:.5,motes:.45,arc:0,isle:0})),
  palace:region('palace','龍の宮','THE HALL OF THE DRAGON','ryugu',mood('2f9fb4 1f86ac 15659a 0f4680','e8fff0','bff0ea','2a7f9f','bdf4e6','3f84a4',{sun:.8,cover:.6,deep:1,bubbles:.7,lamps:1,power:.86,fog:2.6,mist:0,arc:0,isle:0,banks:0,gain:1.05})),
  grove:region('grove','しずかな森','THE QUIET GROVE','quiet',mood('eef4dc bfdcc4 86b9b0 4f8f9c','fffce4','fbfff0','9fb8a8','f4f6cc','7f9a92',{sun:.7,banks:.3,power:.9,fog:.9,mist:.5,motes:.5})),
  cape:region('cape','あがりの岬','THE CAPE OF RISING','waiting',mood('f0a08c a9708e 4a4a86 1c2458','ffcfa0','d99aa0','4a4478','c8a8c8','5a5c94',{sun:.02,west:0,east:.7,stars:.7,milky:.25,banks:.8,lamps:.7,power:.62,fog:.6,mist:.5,isle:1})),
@@ -6291,7 +6299,7 @@ const dawnRegionAt=(x,z)=>{const id=dawnZone(round(x/C),round(z/C));return dawnR
 const dawnPlaces=Object.freeze([
  ['はじまりの桟橋','THE FIRST JETTY',32,60,5],['潮どめの石','THE STONE THAT HOLDS THE TIDE',45,59,5],['青の礁','THE BLUE REEF',12,66,6],['かまどの広場','THE THREE-STONE HEARTH',32,50,6],['木の足の水路','THE LEGS OF THE MANGROVES',9,48,6],
  ['糸の段','THE STEPS OF THREAD',12,36,6],['大ガジュマルの根もと','THE FOOT OF THE GREAT BANYAN',32,27,6],['千の根のてっぺん','THE CROWN OF A THOUSAND ROOTS',33,33,8],['日の入りの露台','THE TERRACE OF THE SETTING SUN',4,20,6],['御庭','THE STRIPED COURT',10,24,7],
- ['星砂の浜','THE SHORE OF STAR SAND',18,4,8],['すすきの迷い野','THE FIELD THAT LOSES ITS WAY',30,9,7],['ひかりの池','THE SHINING POOLS',44,17,7],['ねむる日の間','THE ROOM OF THE SLEEPING SUN',60,28,7],['日を待つ端','THE EDGE THAT WAITS FOR THE SUN',65,48,6],
+ ['星砂の浜','THE SHORE OF STAR SAND',18,4,8],['すすきの迷い野','THE FIELD THAT LOSES ITS WAY',29,9,7],['ひかりの池','THE SHINING POOLS',44,17,7],['ねむる日の間','THE ROOM OF THE SLEEPING SUN',60,28,7],['日を待つ端','THE EDGE THAT WAITS FOR THE SUN',65,48,6],
  ['天の浮き島','THE ISLE OF HEAVEN',79,51,8],['庭のまえ','BEFORE THE GARDEN',47,51,6]
 ].map(([name,en,i,j,r])=>Object.freeze([name,en,i*C,j*C,r])));
 const scene=(id,i,j,radius,name,words)=>Object.freeze({id,i,j,radius,name,words});
@@ -7002,7 +7010,7 @@ function buildDawnScenery(state){
   for(const e of [-1,1]){m.mat(PANEL,0,0,e+2).col(hex('6d4433')).lathe(x+e*1.65,y+.3,z,[[.20,0],[.38,.3],[.40,.6],[.2,.92],[.24,1.0]],12);wall(x+e*3.0,z-1.2,x+e*3.0,z+2.4,1.1,.55);}broad(x-2.1,z-4.2,1.25,L.deigo);broad(30*C,51*C,1,L.deigo);
   // A carved stone where a lane runs into a wall: whatever only knows how to go straight stops here.
   for(const [i,j,dx,dz,yaw] of [[27,49,0,-3.55,0],[37,49,0,-3.55,0],[32,55,0,-3.5,0]]){const a=i*C+dx,b=j*C+dz,g=ground(a,b);mesh(a,b).mat(ROCK,0,0,4).col(hex('cfc6b2')).box(a,g-.2,b,.62,1.35,.24,.8);[...'石敢當'].forEach((t,k)=>sign(t,a+.0*yaw,g+.92-k*.31,b+.135,.30,.30,yaw,'plate'));}
-  cloths(26.0*C,46.6*C,24.2*C,46.6*C,2.7,1.9);cloths(38.2*C,53*C,39.6*C-8,53*C+1,2.6,1.7,[P.indigo2,P.white,P.lilac]);
+  cloths(26.0*C,45.55*C,24.0*C,45.55*C,2.9,2.0);cloths(38.2*C,53*C,39.6*C-8,53*C+1,2.6,1.7,[P.indigo2,P.white,P.lilac]);
   for(const [i,j] of [[25,44],[32,45],[39,44],[29,49],[35,49],[32,51],[27,55],[37,55]]){const a=i*C+3.1,b=j*C+3.0;if(planAt(i,j)!=='.'&&planAt(i,j)!=='y')continue;const g=ground(a,b);mesh(a,b,'detail').mat(PAINT,40,20,1).col(P.wood).strut([a,g-.2,b],[a,g+2.1,b],.05);lantern(a,g+2.15,b,i%2?WARM:ROSE);}
  }
 
@@ -7239,7 +7247,7 @@ void main(){
   }else{ // cloud one can stand on: light at the rim, dyed toward the folds
   float n=noise(vP.xz*.16+vP.y*.1)*.6+noise(vP.xz*.6)*.4,st=floor(n*6.)/6.;col=mix(uCloudLit,mix(uCloudShade,uBand1,.4),clamp(mix(n,st,.6)*1.15-.30-.45*N.y,0.,1.)*.62);
    // On top the cloud is combed into rings, like sand round a stone, and every furrow keeps one of the seven dyes.
-   if(N.y>.55){vec2 q=vP.xz-vec2(596.25,393.75);float swirl=length(q)*.42+noise(vP.xz*.11)*5.+noise(vP.xz*.37)*1.3,band=fract(swirl),k=mod(floor(swirl),7.);vec3 dye=mix(thread(k),uCloudLit,.62);float furrow=smoothstep(.02,.20,band)*smoothstep(1.,.62,band);col=mix(mix(dye,uCloudShade,.10),uCloudLit*(.93+.07*noise(vP.xz*2.1)),furrow*.86+.06);col*=.93+.10*grit(vP.xz*3.1);vec2 t=vP.xz*.8,c=floor(t);float h=hash(c+4.),d=length((fract(t)-.5-(vec2(hash(c),hash(c+31.))-.5)*.7)*vec2(1.,1.35));col=mix(col,mix(thread(floor(h*7.)),vec3(1.),.35),step(.88,hash(c+2.))*smoothstep(.13,.09,d)*mid);}
+   if(N.y>.55){vec2 q=vP.xz-vec2(596.25,393.75);float swirl=length(q)*.42+noise(vP.xz*.11)*5.+noise(vP.xz*.37)*1.3,band=fract(swirl),k=mod(floor(swirl),7.);vec3 dye=mix(thread(k),uCloudLit,.62);float furrow=smoothstep(.02,.20,band)*smoothstep(1.,.62,band);col=mix(mix(dye,uCloudShade,.10),uCloudLit*(.93+.07*noise(vP.xz*2.1)),mix(1.,furrow,.40+.60*mid)*.86+.06);col*=.93+.10*grit(vP.xz*3.1);vec2 t=vP.xz*.8,c=floor(t);float h=hash(c+4.),d=length((fract(t)-.5-(vec2(hash(c),hash(c+31.))-.5)*.7)*vec2(1.,1.35));col=mix(col,mix(thread(floor(h*7.)),vec3(1.),.35),step(.88,hash(c+2.))*smoothstep(.13,.09,d)*mid);}
    else{col+=uLight*.16*max(0.,dot(N,uEastDir));glow=max(glow,.34+.30*max(0.,-N.y));}
  }
  // Two suns are baked, a western and an eastern one; every part of the island has its own share of them.
@@ -7480,7 +7488,7 @@ const STAGES={
   note:'番号の棟と十九の公園、12の季節。歩くにつれて空と音楽が変わります。右上の矢印は北。',
   ashore:['終点で、バスを降りて','並木の道は、まっすぐ西へ。\n棟のあいだにも、道はあります。'],fails:['今日は、バスが来ないようです','島に残って、もう少し歩こう。']},
  dawn:{load:loadDawn,build:module=>module.createDawnStage,by:'sail',whole:'島',home:'帆かけ舟で、凪の島へ帰る',
-  note:'白い鳥の輪の下に、糸がひとすじ。糸を見つけるたび、同じ色の結びめがほどけて道がふえます。地図の白い丸が、次の場所。',
+  note:'白い鳥の輪の下に、糸がひとすじ。見つけると、道がふえます。地図の白い丸が、次の場所。',
   ashore:['南の浜に、舟を寄せて','白い鳥が、ひとところを回っている。\nまずは、その下まで。'],fails:['今日は、風が合わないようです','島に残って、もう少し歩こう。']}
 };
 const homeWalker=walker,crossingNode=document.querySelector('#crossing'),BERTH_WORDS={
@@ -7677,7 +7685,7 @@ function openBook(){
  note.textContent=district+here.name+'　／　曲「'+(stage?stage.tracks:TRACKS)[here.track].title+'」';
  // On the first island both ways out are offered; on a far one, the way home by whatever brought you.
  const far=stage&&STAGES[stage.id];
- for(const [id,by,out] of [['#take-ferry','ferry','渡し舟で\n夕凪の湾へ'],['#take-bus','bus','古いバスで\n緑雨の台へ'],['#take-sail','sail','帆かけ舟で\n明けもどろの島へ']]){const b=document.querySelector(id);b.hidden=!GRID_MODE||!!far&&far.by!==by;b.textContent=far?far.home:out;}
+ for(const [id,by,out] of [['#take-ferry','ferry','渡し舟で\n夕凪の湾へ'],['#take-bus','bus','古いバスで\n緑雨の台へ'],['#take-sail','sail','帆かけ舟で\n明けもどろへ']]){const b=document.querySelector(id);b.hidden=!GRID_MODE||!!far&&far.by!==by;b.textContent=far?far.home:out;}
  document.querySelector('#book-credit').hidden=stage?.id!=='bay';document.querySelector('#green-credit').hidden=stage?.id!=='green';document.querySelector('#dawn-credit').hidden=stage?.id!=='dawn';
  {const row=document.querySelector('#book-threads'),p=stage?.progress;row.hidden=!p;if(p){row.replaceChildren(...p.threads.map(t=>{const s=document.createElement('i');s.style.setProperty('--dye',t.colour);s.classList.toggle('held',t.held);return s;}));row.setAttribute('aria-label','見つけた糸　'+p.found+' / '+p.of);}}
  document.querySelector('#book-rest').hidden=!!stage;
