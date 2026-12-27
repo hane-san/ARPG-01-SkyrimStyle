@@ -2,6 +2,7 @@
 // from green-map.js; playgrounds, plants, people and passing things from green-parks.js.
 const {GREEN_CELL:C,GREEN_GROUND:G,GREEN_ROOF:R,GREEN_RIM,GREEN_SIZE,GREEN_GATES,STREAM,greenRandom,planAt,greenSlabs,greenWays,wayAt,isRoof,greenHalls,hallAt,greenProps,greenThickets,seasonAt,rimDistance,pondDepth,isBuilt,groundHeight,greenHeight,greenStep,greenOpen}=await import('./green-map.js'+new URL(import.meta.url).search);
 const {Mesh,hex,blend,tone,PAINT,WINDOWS,GROUND,LEAF,SHINE,PANEL}=await import('./bay-mesh.js'+new URL(import.meta.url).search);
+const {createLanes}=await import('./grid.js'+new URL(import.meta.url).search);
 const {buildGreenParks}=await import('./green-parks.js'+new URL(import.meta.url).search);
 const {sin,cos,abs,min,max,hypot,round,floor,ceil,PI,sqrt,atan2}=Math,key=(i,j)=>i+','+j,clamp=(v,a,b)=>max(a,min(b,v));
 const TERRAZZO=6,STRATA=7;
@@ -52,7 +53,7 @@ export function buildGreenScenery(){
  const sign=(text,x,y,z,w,h,yaw=0,style='paint')=>signs.push({text,x,y,z,w,h,yaw,style});
  const WARM=hex('ffc982'),COOL=hex('a9ead2'),ROSE=hex('ffa6ae');
  const ground=(x,z)=>groundHeight(x/C,z/C);
- const kit={rnd,mesh,single,glow,sign,movers,people,sheer,glass,P,C,G,ground,WARM,COOL,ROSE,TERRAZZO};
+ const kit={rnd,mesh,single,glow,sign,movers,people,sheer,glass,P,C,G,ground,WARM,COOL,ROSE,TERRAZZO,lanes:createLanes({cell:C,open:greenOpen,step:greenStep})};
 
  // ---- Ground ----
  const soil=(i,j)=>{let c=[0,0,0];for(const [a,b] of [[0,0],[.9,0],[-.9,0],[0,.9],[0,-.9]]){const s=SOIL[seasonAt(round(i+a),round(j+b))];c=c.map((v,k)=>v+s[k]/5);}return tone(c,.94+.10*sin(i*.9+sin(j*.7)*1.4)*sin(j*.8+i*.23));};
@@ -250,7 +251,7 @@ export function buildGreenScenery(){
  {
   // North wing and its two arms, three storeys; over the open corridor the south wing carries two more.
   const m=single('solid'),t=single('trim'),wall=hex('eee3cf'),trimC=hex('b9705a'),wing=(i0,i1,j0,j1,y0,y1)=>{const a=(i0-.5)*C+.3,b=(i1+.5)*C-.3,c=(j0-.5)*C+.3,d=(j1+.5)*C-.3;m.mat(WINDOWS,2,80,i0*3+j0).col(wall);const k=[.86,.86,1,1];m.quad([a,y0,d],[b,y0,d],[b,y1,d],[a,y1,d],k);m.quad([b,y0,c],[a,y0,c],[a,y1,c],[b,y1,c],k);m.quad([b,y0,d],[b,y0,c],[b,y1,c],[b,y1,d],k);m.quad([a,y0,c],[a,y0,d],[a,y1,d],[a,y1,c],k);m.mat(PAINT,20,110,1).col(tone(P.concrete,1.02)).box((a+b)/2,y1,(c+d)/2,b-a+.8,.5,d-c+.8,.85);if(y0>2)m.col(tone(wall,.9)).quad([a,y0,c],[b,y0,c],[b,y0,d],[a,y0,d]);};
-  wing(23,31,61,62,G,G+12);wing(23,24,63,64,G,G+12);wing(30,31,63,64,G,G+12);wing(22,31,65,66,G+4,G+12);
+  wing(22,30,61,62,G,G+12);wing(22,23,63,64,G,G+12);wing(29,30,63,64,G,G+12);wing(22,31,65,66,G+4,G+12);
   // Clock tower.
   const x=26.5*C,z=66.5*C-.3;m.mat(PAINT,10,60,2).col(wall).box(x,G+4,z-1.6,8.6,15.4,4.2,.9);m.col(trimC).box(x,G+19.4,z-1.6,9.4,.5,5,.9);m.mat(PAINT,30,30,1).col(P.copper).lathe(x,G+19.9,z-1.6,[[3.4,0],[3.1,.6],[1.6,1.7],[.5,2.6],[.12,3.2],[.1,5.2]],12);m.mat(PANEL,0,0,3).col(P.white);{const l=[];for(let k=0;k<28;k++)l.push([x+cos(k/28*PI*2)*2.1,G+15.6+sin(k/28*PI*2)*2.1,z+.54]);m.fan(l);}m.mat(PAINT).col(trimC).torus(x,G+15.6,z+.54,2.15,.16,28,5,'z');m.col(P.ink);for(let k=0;k<12;k++){const a=k/12*PI*2;m.strut([x+cos(a)*1.7,G+15.6+sin(a)*1.7,z+.58],[x+cos(a)*1.95,G+15.6+sin(a)*1.95,z+.58],.05);}const hand=(a,l,w)=>m.strut([x,G+15.6,z+.62],[x+sin(a)*l,G+15.6+cos(a)*l,z+.62],w);hand(PI*2*(5/12),1.15,.09);hand(0,1.7,.06);glow(x,G+15.6,z+1.2,26,WARM,1);
   m.mat(PAINT).col(trimC);for(let k=0;k<5;k++){const a=k/5*PI*2+PI/2;const l=[];for(let q=0;q<10;q++)l.push([x+cos(a)*.62+cos(q/10*PI*2)*.44,G+11.2+sin(a)*.62+sin(q/10*PI*2)*.44,z+.56]);m.fan(l);}

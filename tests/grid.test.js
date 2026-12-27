@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {height,walkable,landmarks} from '../dist/terrain.js';
 import {CollisionWorld,circleCollider} from '../dist/movement.js';
 import {routes} from '../dist/terrain.js';
-import {GRID_CLEARANCE,EYE_HEIGHT,LOOK_LIMIT_QUARTERS,LOOK_PIXELS_PER_QUARTER,SIDE_STEP_SECONDS,STROLL_STEP_SECONDS,ONE_SHOT,TURN_AROUND_SECONDS,CELL,GRID_ORIGIN,STEP_SECONDS,TURN_SECONDS,HOLD_SECONDS,HEADINGS,headingYaw,nearestHeading,hermite,GridWalker,GridGesture,keyCommand,swipeCommand,automapCells,gridCells,gridRoute} from '../dist/grid.js';
+import {GRID_CLEARANCE,EYE_HEIGHT,LOOK_LIMIT_QUARTERS,LOOK_PIXELS_PER_QUARTER,SIDE_STEP_SECONDS,STROLL_STEP_SECONDS,ONE_SHOT,TURN_AROUND_SECONDS,CELL,GRID_ORIGIN,STEP_SECONDS,TURN_SECONDS,HOLD_SECONDS,HEADINGS,headingYaw,nearestHeading,hermite,GridWalker,GridGesture,keyCommand,swipeCommand,automapCells,gridCells,gridRoute,createLanes} from '../dist/grid.js';
 
 const flat=(obstacles=[],dry=()=>true)=>new CollisionWorld(obstacles,{height:()=>1,walkable:dry});
 const run=(w,seconds)=>{for(let t=0;t<seconds;t+=1/60)w.update(1/60);};
@@ -346,4 +346,15 @@ test('a carved maze is perfect: every cell reachable, exactly one path (cells - 
  assert.equal(seen.size,w*h);
  // The same seed always carves the same maze.
  assert.deepEqual([...carveMaze(0,0,w,h,7349)].sort(),[...walls].sort());
+});
+test('things drawn on the way are put beside the line between two cells, and stay where they are anywhere else',()=>{
+ // Three cells in a row, the middle one also open to the south; nothing leads north.
+ const open=(i,j)=>['0,0','1,0','2,0','1,1'].includes(i+','+j),step=(i,j,a,b)=>open(i,j)&&open(a,b),lanes=createLanes({cell:10,open,step});
+ assert.deepEqual(lanes.off(4,.2,1),[4,1]);assert.deepEqual(lanes.off(4,-.2,1),[4,-1]);assert.equal(lanes.on(4,.2,1),true);
+ assert.deepEqual(lanes.off(4,2,1),[4,2],'beside the line already');assert.equal(lanes.on(4,2,1),false);
+ assert.deepEqual(lanes.off(10.3,4,1),[11,4],'along the way south');assert.deepEqual(lanes.off(10.3,-4,1),[10.3,-4],'no way leads north');
+ assert.deepEqual(lanes.off(-4,.2,1),[-4,.2],'past the last cell');assert.deepEqual(lanes.off(30,.2,1),[30,.2],'a closed cell');
+ // In the middle of a cell the eye stands and turns, so both sides count; the thing goes to the corner.
+ assert.deepEqual(lanes.off(.1,-.3,1),[1,-1]);assert.deepEqual(createLanes({cell:10,origin:[5,7],open,step}).off(9,7.2,1),[9,8]);
+ for(let k=0;k<400;k++){const x=k*.61%26-3,z=k*.37%16-3,[a,b]=lanes.off(x,z,1.2);assert.equal(lanes.on(a,b,1.19),false,`${x},${z} went to ${a},${b}`);}
 });

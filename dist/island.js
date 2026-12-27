@@ -8,7 +8,7 @@ const {REGIONS,HOME_REGIONS,FAR_REGIONS,FAR_ROAD,SHORE_REGION,RegionTracker,wata
 const {WATARI_BRIDGE,WATARI_DECK_ROWS,watariRoutes,onWatariBridge,watariDeckHeight}=await import('./watari.js'+new URL(import.meta.url).search);
 const {buildWatariScenery}=await import('./watari-scenery.js'+new URL(import.meta.url).search);
 const {RegionMusic,TRACKS}=await import('./music.js'+new URL(import.meta.url).search);
-const {ONE_SHOT,TURN_COMMANDS,GRID_CLEARANCE,CELL,GRID_ORIGIN,HEADING_NAMES,HEADINGS,AREA_SIZE,areaOf,areaKey,areaStart,edgeKey,planGates,carveMaze,GridWalker,GridGesture,keyCommand,automapCells,gridRoute,gridCells}=await import('./grid.js'+new URL(import.meta.url).search);
+const {ONE_SHOT,TURN_COMMANDS,GRID_CLEARANCE,CELL,GRID_ORIGIN,HEADING_NAMES,HEADINGS,AREA_SIZE,areaOf,areaKey,areaStart,edgeKey,planGates,carveMaze,GridWalker,GridGesture,keyCommand,automapCells,gridRoute,gridCells,createLanes}=await import('./grid.js'+new URL(import.meta.url).search);
 // Dungeon-crawler travel is the default (producer decision 2026-11-04): the same island, one grid cell at a time.
 // ?grid=0 keeps the earlier free walking for comparison and its regression checks.
 const GRID_MODE=new URLSearchParams(location.search).get('grid')!=='0';
@@ -109,6 +109,9 @@ const cellCentre=(i,j)=>[GRID_ORIGIN[0]+i*CELL,GRID_ORIGIN[1]+j*CELL];
 // Props never take a pinch cell: one whose open neighbours would lose their local connection (judged on the bare
 // terrain within three cells, with already-taken cells counted as blocked). Sandbars and narrow shores stay passable.
 const terrainSteps=GRID_MODE?new GridWalker(new CollisionWorld([],{height,walkable}),{origin:GRID_ORIGIN,cell:CELL}):null;
+// Grid travel looks along the lines between cell centres. What is drawn there and is not solid passes through the eye, so
+// small things that would stand on such a line are put down beside it (#18). Free walking keeps every spot as it was.
+const besideLane=GRID_MODE?createLanes({origin:GRID_ORIGIN,open:(i,j)=>walkable(...cellCentre(i,j)),step:(i,j,a,b)=>terrainSteps.canStep(i,j,a,b)}).off:(x,z)=>[x,z];
 const QUARTERS=[[0,-1],[1,0],[0,1],[-1,0]];
 // A corridor or dead-end cell (two or fewer dry neighbours you can step to) is never taken either: a chain of such cells
 // is how a sandbar or a narrow spit reaches somewhere, and filling it from one end would cut the far end off.
@@ -285,7 +288,7 @@ function mushroom(x,z,s,hue=0){const y=terrainHeight(x,z),c=[pal.purple,pal.pink
 mushroom=gridProp(mushroom);
 function fern(x,z,s){const y=terrainHeight(x,z);for(let i=0;i<4;i++){const a=i*1.5,dx=Math.cos(a),dz=Math.sin(a);let p=[x,y,z];for(let j=1;j<=8;j++){const t=j/8,b=[x+dx*Math.sin(t*2.6)*.8*s,y+t*2.1*s,z+dz*Math.sin(t*2.6)*.8*s];branch(p,b,.035*s,j%2?pal.purple:pal.pink);if(j>2&&j<7)sphere(b[0]+dz*.18*s,b[1],b[2]-dx*.18*s,.21*s,.07*s,.11*s,j%2?pal.blue:pal.pink,6,3);p=b;}sphere(p[0],p[1],p[2],.13*s,.14*s,.13*s,pal.cream,7,4);}}
 for(const [x,z,s,c] of [[-4,24,1.25,0],[-6,23,.65,1],[-3,22,.7,2],[15,21,1.45,1],[17,19,.75,0],[19,22,.5,2],[-14,6,1.6,0],[-16,7,.9,2],[-13,8,.6,1],[9,-4,1.1,0],[10,-7,.65,1],[-24,-10,1.4,2],[-46,22,1.2,1]])if(!reserved(x,z))mushroom(x,z,s,c);
-for(let i=0;i<34;i++){const x=rnd(-28,28),z=rnd(-29,30);if(terrainHeight(x,z)>1&&routeDistance(x,z)>2.4&&!reserved(x,z))fern(x,z,rnd(.45,.9));}
+for(let i=0;i<34;i++){const x=rnd(-28,28),z=rnd(-29,30);if(terrainHeight(x,z)>1&&routeDistance(x,z)>2.4&&!reserved(x,z))fern(...besideLane(x,z,1.2),rnd(.45,.9));}
 // Tiny pastel grass, flowers, and salt-worn pebbles.
 for(let i=0;i<600;i++){const x=rnd(-34,34),z=rnd(-38,38),y=terrainHeight(x,z);if(y<1||routeDistance(x,z)<2)continue;const s=rnd(.12,.35),c=i%5===0?pal.pink:hex('a0b393');tri([x-.09,y,z],[x,y+s,z],[x+.09,y,z],c);tri([x,y,z-.09],[x,y+s,z],[x,y,z+.09],c);if(i%11===0)sphere(x,y+s,z,.07,.06,.07,pal.cream,5,3);}
 // Torii, with a subdued vermilion pigment washed by sea air.
@@ -370,7 +373,7 @@ for(const [x,z] of [[-20,-145],[-2,-192],[-109,-224],[-245,-273],[-270,-416],[-2
 // Grove clusters leave long stretches open so the sea and monuments remain useful bearings.
 for(const [gx,gz,tint] of [[-90,-200,pal.olive],[-170,-265,pal.olive],[-310,-390,pal.purple],[-185,-470,pal.olive],[-140,-620,pal.olive],[-120,-750,pal.blue],[85,-690,pal.olive],[240,-600,pal.olive],[280,-450,pal.olive],[145,-270,pal.purple]]){
  for(let i=0;i<36;i++){const x=gx+rnd(-42,42),z=gz+rnd(-36,36);if(terrainHeight(x,z)>2.8&&routeDistance(x,z)>9)quietTree(x,z,rnd(1.1,2.4),i%5?tint:pal.pink);}
- for(let i=0;i<8;i++){const x=gx+rnd(-40,40),z=gz+rnd(-35,35),y=terrainHeight(x,z);if(y<2||routeDistance(x,z)<7)continue;const h=rnd(.6,1.3);cone(x,y,z,.15,.1,h,pal.cream,5);sphere(x,y+h,z,.55,.2,.55,pal.pink,7,3);}
+ for(let i=0;i<8;i++){const x=gx+rnd(-40,40),z=gz+rnd(-35,35),y=terrainHeight(x,z);if(y<2||routeDistance(x,z)<7)continue;const h=rnd(.6,1.3),[a,b]=besideLane(x,z,1.1),c=terrainHeight(a,b);cone(a,c,b,.15,.1,h,pal.cream,5);sphere(a,c+h,b,.55,.2,.55,pal.pink,7,3);}
  sceneryBatch(gx,gz,70);
 }
 // A hillside harbour town with a long sea-facing lane and pale tiled roofs.
@@ -439,8 +442,9 @@ for(const [cx,cz] of [[557,-477],[589,-470],[562,-546],[604,-551],[626,-527]]){
 shoreHouse(544,-530,7);lantern(579,-488);sceneryBatch(590,-516,90);
 // A sunken water garden: reeds trace actual water pockets and leave the lane open.
 for(let i=0;i<380;i++){
- const x=rnd(676,793),z=rnd(-459,-339),y=terrainHeight(x,z);
- if(y<.2||routeDistance(x,z)<8)continue;
+ const u=rnd(676,793),v=rnd(-459,-339);
+ if(terrainHeight(u,v)<.2||routeDistance(u,v)<8)continue;
+ const [x,z]=besideLane(u,v,.8),y=terrainHeight(x,z);
  const h=rnd(1.2,3),tint=i%3?pal.olive:pal.blue;
  for(const s of [-1,1])tri([x+s*.16,y,z],[x+s*.35,y+h,z+.3],[x,y+h*.45,z],tint);
  if(i%3===0)sphere(x,y+h,z,.09,.34,.09,pal.cream,5,3);
@@ -578,7 +582,8 @@ for(const scene of scenes){
   }
   branch([x-3.8,terrainHeight(x-3.8,z)+3.3,z],[x+3.8,terrainHeight(x+3.8,z)+3.3,z],.016,pal.bark);
   for(let i=0;i<3;i++){
-   const xx=x-2.8+i*2.1,yy=terrainHeight(xx,z)+3.1;
+   // On the grid the way leads under the line, so the sheets hang to either side of its middle.
+   const xx=x+(GRID_MODE?[-3.5,-2,1.5][i]:-2.8+i*2.1),yy=terrainHeight(xx,z)+3.1;
    quad([xx,yy,z],[xx+1.4,yy+.06,z],[xx+1.3,yy-1.8,z+.25],[xx+.05,yy-1.8,z+.15],i===1?pal.blue:pal.cream);
   }
   box(x+2,y,z+1.3,.7,.4,.6,pal.bark);
@@ -999,9 +1004,9 @@ if(GRID_MODE){
   for(let k=0;k<29;k++)branch(point(k*Math.PI/16),point((k+1)*Math.PI/16),.089,k%8?ivory:ink);
   sphere(x+1.53,y-.56,z-.17,.21,.21,.21,amber,9,5);
   sphere(x,y,z,.28,.28,.28,ivory,9,5);
-  // Paired marks on the return lane, away from the centres of the walkable cells.
+  // Paired marks on the return lane, off the lines between the centres of the walkable cells.
   for(const j of [-21,-22,-23,-24]){
-   const [px,pz]=cellCentre(-13,j),sx=px+CELL*.37,sy=height(sx,pz);
+   const [px,centre]=cellCentre(-13,j),sx=px+CELL*.37,pz=centre+CELL/2,sy=height(sx,pz);
    box(sx,sy-.12,pz,.26,1.29,.26,ivory);
    box(sx,sy+.86,pz,.29,.11,.29,ink);
    sphere(sx,sy+1.45,pz,.13,.13,.13,amber,7,4);

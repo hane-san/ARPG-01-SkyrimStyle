@@ -17,13 +17,13 @@ const inline=sources.map(source=>source.split('\n').filter(line=>!/^const \{.*\}
 // Which files belong to which island is in the register, dist/islands.js. The tuning panel (D032) waits in the same way.
 const islandLoader=/^const loadIsland=id=>import\(.*$/m,tuneLoader=/^const loadTune=\(\)=>import\(.*$/m;
 for(const loader of [islandLoader,tuneLoader])if(!loader.test(inline))throw new Error('Missing a loader: '+loader);
-// Already there when the first of them is built: the numbers they all share.
-const GIVEN=['feel.js'];
+// Already there when the first of them is built: the numbers they all share, and where the walker's head passes.
+const GIVEN=['feel.js','grid.js'];
 const sections=async(list,ready)=>(await Promise.all(list.map(async(name,at)=>{
  const source=await read(name),names=exportedNames(source),before=[...ready,...list.slice(0,at)];
  return ' bay['+JSON.stringify(name)+']=(()=>{\n'+source.replace(/await import\('\.\/([\w-]+\.js)'\+new URL\(import\.meta\.url\)\.search\)/g,(_,from)=>{if(!before.includes(from))throw new Error(name+' needs '+from+' first');return 'bay['+JSON.stringify(from)+']';}).replace(/^export /gm,'')+'\nreturn {'+names.join(',')+'};\n })();';
 }))).join('\n');
-const sharedParts='const farParts={"feel.js":{FEEL,FEEL_TABLE,FEEL_KNOBS,setFeel,resetFeel,feelText}};\nfunction sharedParts(){\n const bay=farParts;if(bay["stage.js"])return bay;\n'+await sections(SHARED_FILES,GIVEN)+'\n return bay;\n}\n';
+const sharedParts='const farParts={"feel.js":{FEEL,FEEL_TABLE,FEEL_KNOBS,setFeel,resetFeel,feelText},"grid.js":{createLanes}};\nfunction sharedParts(){\n const bay=farParts;if(bay["stage.js"])return bay;\n'+await sections(SHARED_FILES,GIVEN)+'\n return bay;\n}\n';
 const farLoader=async({id,files})=>' '+id+':async()=>{\n const bay=sharedParts();if(bay['+JSON.stringify(id+'.js')+'])return bay['+JSON.stringify(id+'.js')+'];\n'+await sections(files,[...GIVEN,...SHARED_FILES])+'\n return bay['+JSON.stringify(id+'.js')+'];\n }';
 function exportedNames(source){
  const found=[];

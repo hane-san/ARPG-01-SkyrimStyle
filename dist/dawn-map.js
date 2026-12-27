@@ -281,6 +281,8 @@ let now=null;const current=()=>now||=dawnReach();
 export const dawnEver=(i,j)=>everything.has(key(i,j));
 export const dawnOpen=(i,j)=>everything.has(key(i,j))&&free(i,j,held);
 export const dawnStep=(i,j,a,b)=>dawnOpen(i,j)&&dawnOpen(a,b)&&steppable(i,j,a,b);
+// The same once every thread is found: where anyone may ever walk.
+export const dawnEverStep=(i,j,a,b)=>dawnEver(i,j)&&dawnEver(a,b)&&steppable(i,j,a,b);
 export const dawnWorld=Object.freeze({
  height:dawnHeight,walkable:(x,z)=>dawnOpen(round(x/C),round(z/C)),
  move(x,z,dx,dz){const i=round(x/C),j=round(z/C),a=round((x+dx)/C),b=round((z+dz)/C);return dawnStep(i,j,a,b)?{x:x+dx,z:z+dz}:{x,z};}
