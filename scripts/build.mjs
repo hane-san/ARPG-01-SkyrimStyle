@@ -10,14 +10,15 @@ const loaderBlock=/<script type="module">[\s\S]*?<\/script>/;
 if(!cssBlock.test(html)||!loaderBlock.test(html))throw new Error('Missing expected game bootstrap');
 const moduleBody=island.split('\n').filter(line=>!/^const \{.*\}=await import\(/.test(line)).join('\n');
 const inline=[watari,terrain,movement,journey,grid,regions,music,watariScenery].map(source=>source.split('\n').filter(line=>!/^const \{.*\}=await import\(/.test(line)).join('\n').replace(/export /g,'')).join('\n')+'\n'+moduleBody;
-// The far islands (D029, D030) are fetched only when a ferry or a bus leaves. In the single file each of their modules
-// becomes a small function with its own scope, run in the same order at that moment; what both use is run once.
+// The far islands (D029 to D031) are fetched only when a ferry, a bus or a sail leaves. In the single file each of their modules
+// becomes a small function with its own scope, run in the same order at that moment; what they share is run once.
 const parts={
- shared:['bay-mesh.js','bay-render.js','bay-signs.js','stage.js'],
+ shared:['bay-mesh.js','bay-render.js','bay-signs.js','stage.js','green-look.js','green-music.js'],
  bay:['bay-map.js','bay-landmarks.js','bay-scenery.js','bay-music.js','bay.js'],
- green:['green-map.js','green-parks.js','green-scenery.js','green-look.js','green-music.js','green.js']
+ green:['green-map.js','green-parks.js','green-scenery.js','green.js'],
+ dawn:['dawn-map.js','dawn-land.js','dawn-folk.js','dawn-myth.js','dawn-scenery.js','dawn-look.js','dawn-music.js','dawn.js']
 };
-const loaders={bay:/^const loadBay=\(\)=>import\(.*$/m,green:/^const loadGreen=\(\)=>import\(.*$/m};
+const loaders={bay:/^const loadBay=\(\)=>import\(.*$/m,green:/^const loadGreen=\(\)=>import\(.*$/m,dawn:/^const loadDawn=\(\)=>import\(.*$/m};
 for(const [id,loader] of Object.entries(loaders))if(!loader.test(inline))throw new Error('Missing the loader of the '+id+' island');
 const sections=async(list,ready)=>(await Promise.all(list.map(async(name,at)=>{
  const source=await read(name),names=exportedNames(source),before=[...ready,...list.slice(0,at)];
@@ -43,8 +44,8 @@ function exportedNames(source){
  }
  return found;
 }
-const [bayCode,greenCode]=await Promise.all([farLoader('bay','loadBay'),farLoader('green','loadGreen')]);
-const bundled=inline.replace(loaders.bay,()=>sharedParts+bayCode).replace(loaders.green,()=>greenCode);
+const [bayCode,greenCode,dawnCode]=await Promise.all([farLoader('bay','loadBay'),farLoader('green','loadGreen'),farLoader('dawn','loadDawn')]);
+const bundled=inline.replace(loaders.bay,()=>sharedParts+bayCode).replace(loaders.green,()=>greenCode).replace(loaders.dawn,()=>dawnCode);
 const standalone=html.replace(cssBlock,'<style>\n'+css+'\n</style>').replace(loaderBlock,()=>'<script type="module">\n'+bundled+'\n</script>');
 await writeFile(path.join(dist,'nagi-standalone.html'),standalone);
 await mkdir(path.join(dist,'assets'),{recursive:true});

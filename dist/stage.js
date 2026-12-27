@@ -38,6 +38,10 @@ export function createStage(plan,{GridWalker,visible}){
   // Which way the boat or bus in a cell goes, or null.
   berthAt(i,j){return berths.get(i+','+j)||null;},
   surfaceAt:plan.surfaceAt,open:plan.open,road:plan.road,
+  // The fourth island (D031) opens as it is walked: a cell may hand something over, and a closed way may say what it waits for.
+  touch(i,j){const found=plan.touch?.(i,j)||null;if(found)walker.edges.clear();return found;},
+  shutAt(i,j){return plan.shut?.(i,j)||null;},
+  get progress(){return plan.progress?.()||null;},
   updateRegion(x,z,dt){
    const next=regionAt(x,z);let entered=null;
    if(next===region)candidate=null;else{if(candidate!==next){candidate=next;heldFor=0;}heldFor+=dt;if(heldFor>=.6){region=entered=next;candidate=null;}}
@@ -59,6 +63,7 @@ export function createStage(plan,{GridWalker,visible}){
   drawChart({c,ox,oy,box},arrow,berth){
    const u=box/max(wide,high),x0=ox+(box-wide*u)/2,y0=oy+(box-high*u)/2;c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(chart,x0,y0,wide*u,high*u);
    c.fillStyle='rgba(255,200,132,.92)';const s=max(u*1.15,1.25);for(const k of walker.visited){const [i,j]=k.split(',').map(Number);c.fillRect(x0+(i+.5)*u-s/2,y0+(j+.5)*u-s/2,s,s);}
+   plan.overlay?.(c,(i,j)=>[x0+(i+.5)*u,y0+(j+.5)*u],u,{x0,y0,wide:wide*u,high:high*u});
    for(const k of berths.keys()){const [i,j]=k.split(',').map(Number);berth(c,x0+(i+.5)*u,y0+(j+.5)*u,3);}
    arrow(c,x0+(walker.i+.5)*u,y0+(walker.j+.5)*u,5.2);
   }

@@ -215,3 +215,4 @@ with sync_playwright() as p:
 subprocess.run([sys.executable,str(root/'tests/rename-check.py')],check=True)
 subprocess.run([sys.executable,str(root/'tests/bay-check.py')],check=True)
 subprocess.run([sys.executable,str(root/'tests/green-check.py')],check=True)
+subprocess.run([sys.executable,str(root/'tests/dawn-check.py')],check=True)

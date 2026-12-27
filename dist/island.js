@@ -878,6 +878,18 @@ if(GRID_MODE){
  box(-3.4,0,-1.2,.5,.42,1.9,wood);sphere(-3.6,3.42,2.5,.13,.16,.13,warm,8,5);
  bus={...batch(),x:BUS_STOP.x,z:BUS_STOP.z,r:BUS_STOP.r,offset:[BUS_STOP.x,T,BUS_STOP.z]};
 }
+// D031: and a slim plank boat with one brown sail, moored in the shallows between the two. Scenery only, like them.
+const SAIL_BERTH=Object.freeze({i:2,j:0,x:30.4,z:33.0,r:6});
+let sail=null;
+if(GRID_MODE){
+ const wood=hex('b98d5f'),dark=hex('8d6646'),cloth=[hex('c0603f'),hex('d27c50')],red=hex('d8503c'),n=12,sec=k=>{const t=k/n*2-1,w=.80*Math.max(.03,1-Math.abs(t)**2.6),rise=.62*Math.abs(t)**3+(t<0?.34*t**4:0);return [[t*3.9,rise+.62,-w],[t*3.9,rise+.20,-w*.8],[t*3.9,rise*.72-.12,0],[t*3.9,rise+.20,w*.8],[t*3.9,rise+.62,w]];};
+ for(let k=0;k<n;k++){const a=sec(k),b=sec(k+1);for(let q=0;q<4;q++){quad(a[q],b[q],b[q+1],a[q+1],q===0||q===3?wood:dark);quad(a[q+1],b[q+1],b[q],a[q],dark);}for(const q of [0,4])branch(a[q],b[q],.045,red);}
+ for(const x of [-1.9,.1,1.8])box(x,.42,0,.32,.06,1.25,wood);
+ branch([-.5,.2,0],[-.7,5.4,0],.07,dark);
+ for(let r=0;r<7;r++){const y=1.25+r*.52,p=(u,h)=>[-.62+.05*u-(u-.2)*0,h+u*.30,(u*2.5-.45)*(1-.05*Math.abs(h-2.6))],bend=(u,h)=>{const q=p(u,h);q[0]+=.42*Math.sin(Math.max(0,u)*Math.PI);return q;};for(let e=0;e<4;e++){const u=e/4,v=(e+1)/4;quad(bend(u,y),bend(v,y),bend(v,y+.52),bend(u,y+.52),cloth[(r+e)%2]);quad(bend(u,y+.52),bend(v,y+.52),bend(v,y),bend(u,y),cloth[(r+e)%2]);}branch(bend(0,y),bend(1,y),.022,dark);}
+ for(let k=0;k<7;k++)sphere(-2.55+.10*Math.cos(k*2.4),1.15+.05*k,.10*Math.sin(k*2.4),.07,.07,.07,hex(['e8503f','f08a35','f4c63c','58b45c','2f9fd8','4a5bc4','a566c8'][k]),7,5);
+ sail={...batch(),x:SAIL_BERTH.x,z:SAIL_BERTH.z,r:SAIL_BERTH.r,offset:[SAIL_BERTH.x,.02,SAIL_BERTH.z]};
+}
 for(const [x,z,y] of [[-66,14,30],[-345,-330,65],[1105,-680,85]])seabirds.push({x,z,y,r:65,offset:new Float32Array(3)});
 const RUN_SPEED=CRUISE_SPEED,GREETING_RADIUS=4.8;
 const collisionWorld=new CollisionWorld(obstacles,{height,walkable});
@@ -1062,6 +1074,7 @@ function render(dt=0){
  }
  if(ferry&&visible(ferry,420)){ferry.offset[1]=reduced?.02:.02+.07*Math.sin(time*.9);draw(ferry,ferry.offset,reduced?0:.03*Math.sin(time*.31),0,reduced?0:.022*Math.sin(time*.7));}
  if(bus&&visible(bus,420))draw(bus,bus.offset);
+ if(sail&&visible(sail,420)){sail.offset[1]=reduced?.02:.02+.06*Math.sin(time*.8+1);draw(sail,sail.offset,.62+(reduced?0:.035*Math.sin(time*.37)),0,reduced?0:.03*Math.sin(time*.62+2));}
  for(const npc of npcs){if(!visible(npc,420))continue;draw(npc.mesh,npc.offset,npc.angle);}
 }
 
@@ -1182,34 +1195,57 @@ function gridUpdate(dt){
    if(result==='step'){const [x,z]=walker.center(walker.i,walker.j);footstep(surfaceAt(x,z),CELL/STEP_SECONDS);}
    // Boarding is a choice: a new press or flick does it at once, while a walk held on into the boat only stops there.
    if(result==='blocked'&&command==='forward'&&(fresh||newFlick||berthReady>.35)&&berthAhead())cross(berthAhead());
+   if(result==='blocked'&&stage)hintShut(command);
    if(result==='blocked'){bumpedCommand=command;bumpedAt=where;}else if(result){bumpedCommand=null;}
   }
   if(!held&&!fresh)bumpedCommand=null;
  }
  player.x=walker.x;player.z=walker.z;player.y=walker.y;player.yaw=walker.yaw+lookYaw;
+ if(stage)touchCell();
  {const turn=Math.round(player.yaw*180/Math.PI*2)/2;if(turn!==compassTurn){compassTurn=turn;compassNode.style.transform='rotate('+turn+'deg)';}}player.travelled=walker.travelled;player.actualSpeed=walker.speed;
  drawAutomap();
+}
+// D031: on the island of the dawn flower the heart of each place hands over a thread, and every knot of that colour comes
+// undone. It happens on arriving, whichever way one came; a closed way only says in a word what it is waiting for.
+let found=0,touched=null,shutSaid=null,shutAt=-1e9;
+function touchCell(){
+ const at=walker.i+','+walker.j;if(at===touched)return;const [x,z]=walker.center(walker.i,walker.j);if(Math.hypot(walker.x-x,walker.z-z)>1.6)return;
+ touched=at;const goal=stage.touch(walker.i,walker.j);if(!goal)return;
+ found++;notices.clear();showNotice('scene','found:'+goal.id,goal.title,goal.words,readingSeconds(goal.words)+1);seenScenes.add('found:'+goal.id);foundSound(goal.sound,stage.progress?.found||0);automapKey=null;
+}
+function hintShut(command){
+ const turn={forward:0,strafeRight:1,back:2,strafeLeft:3}[command];if(turn===undefined)return;
+ const [dx,dz]=HEADINGS[(walker.heading+turn)%4],shut=stage.shutAt(walker.i+dx,walker.j+dz);if(!shut||shut.id===shutSaid&&time-shutAt<9)return;
+ // The walker asked, so the answer goes before whatever the landscape was saying; only a find is left to finish.
+ const said=notices.current(time);if(said&&!String(said.key).startsWith('found:'))notices.clear();
+ if(showNotice('scene','shut:'+shut.id,shut.title,shut.words,4.2)){shutSaid=shut.id;shutAt=time;}
 }
 // D029, D030: the far islands. Facing a ferry or the old bus shows where it goes; one more step forward boards it. Their
 // scenery, music and shaders are fetched and built only then, behind a bank of mist, so the first island starts as before.
 const loadBay=()=>import('./bay.js'+new URL(import.meta.url).search);
 const loadGreen=()=>import('./green.js'+new URL(import.meta.url).search);
+const loadDawn=()=>import('./dawn.js'+new URL(import.meta.url).search);
 const STAGES={
  bay:{load:loadBay,build:module=>module.createBayStage,by:'ferry',whole:'湾',home:'渡し舟で、凪の島へ帰る',
   note:'橋から団地まで、13の区域。歩くにつれて空と音楽が変わります。右上の矢印は北。',
   ashore:['桟橋の先で','橋は、あの夕日のほう。\n道は、ふり返ったところから。'],fails:['今日は、舟が出ないようです','島に残って、もう少し歩こう。']},
  green:{load:loadGreen,build:module=>module.createGreenStage,by:'bus',whole:'台地',home:'古いバスで、凪の島へ帰る',
   note:'番号の棟と十九の公園、12の季節。歩くにつれて空と音楽が変わります。右上の矢印は北。',
-  ashore:['終点で、バスを降りて','並木の道は、まっすぐ西へ。\n棟のあいだにも、道はあります。'],fails:['今日は、バスが来ないようです','島に残って、もう少し歩こう。']}
+  ashore:['終点で、バスを降りて','並木の道は、まっすぐ西へ。\n棟のあいだにも、道はあります。'],fails:['今日は、バスが来ないようです','島に残って、もう少し歩こう。']},
+ dawn:{load:loadDawn,build:module=>module.createDawnStage,by:'sail',whole:'島',home:'帆かけ舟で、凪の島へ帰る',
+  note:'白い鳥の輪の下に、糸がひとすじ。見つけると、道がふえます。地図の白い丸が、次の場所。',
+  ashore:['南の浜に、舟を寄せて','白い鳥が、ひとところを回っている。\nまずは、その下まで。'],fails:['今日は、風が合わないようです','島に残って、もう少し歩こう。']}
 };
 const homeWalker=walker,crossingNode=document.querySelector('#crossing'),BERTH_WORDS={
  bay:['銀いろの渡し舟','近い未来の、水びたしの街まで。\nもう一歩、前へ。'],
  green:['古いボンネットバス','雲の上の、なつかしい団地まで。\nもう一歩、前へ。'],
  'bay>island':['銀いろの渡し舟','凪の島へ帰る舟です。\nもう一歩、前へ。'],
  'bay>point':['夕浜の渡し舟','はじめの桟橋まで、ひとまわり。\nもう一歩、前へ。'],
- 'green>island':['古いボンネットバス','凪の島へ帰るバスです。\nもう一歩、前へ。']};
-const CROSSING_WORDS={bay:['夕凪の湾へ','THE BAY OF EVENING CALM'],green:['緑雨の台へ','THE TERRACE OF GREEN RAIN'],island:['凪の島へ','NAGI'],point:['夕凪の突端へ','TOYOSU POINT']};
-const BERTHS=new Map([[FERRY_BERTH.i+','+FERRY_BERTH.j,'bay'],[BUS_STOP.i+','+BUS_STOP.j,'green']]),built={},fetched={};
+ 'green>island':['古いボンネットバス','凪の島へ帰るバスです。\nもう一歩、前へ。'],
+ dawn:['ひとつ帆の舟','南の海の、神さまの島まで。\nもう一歩、前へ。'],
+ 'dawn>island':['ひとつ帆の舟','凪の島へ帰る舟です。\nもう一歩、前へ。']};
+const CROSSING_WORDS={bay:['夕凪の湾へ','THE BAY OF EVENING CALM'],green:['緑雨の台へ','THE TERRACE OF GREEN RAIN'],dawn:['明けもどろの島へ','THE ISLAND OF THE DAWN FLOWER'],island:['凪の島へ','NAGI'],point:['夕凪の突端へ','TOYOSU POINT']};
+const BERTHS=new Map([[FERRY_BERTH.i+','+FERRY_BERTH.j,'bay'],[BUS_STOP.i+','+BUS_STOP.j,'green'],[SAIL_BERTH.i+','+SAIL_BERTH.j,'dawn']]),built={},fetched={};
 let stage=null,crossing=null,berthReady=0,berthHinted=null,ashore=0,strides=0;
 const berthAt=(i,j)=>stage?stage.berthAt(i,j):BERTHS.get(i+','+j)||null;
 function berthAhead(){const [dx,dz]=HEADINGS[walker.heading];return berthAt(walker.i+dx,walker.j+dz);}
@@ -1234,19 +1270,19 @@ function goAshore(next,to){
  document.body.classList.toggle('far-island',!!stage);
  if(stage)walker=stage.arrive(to);
  else{
-  // Off the ferry at the landing, or off the bus on the grass beside its stop.
-  const [i,j]=from==='green'?[BUS_STOP.i-1,BUS_STOP.j]:[0,0];
+  // Off the ferry at the landing, off the bus on the grass beside its stop, or off the little sail on the shore by it.
+  const [i,j]=from==='green'?[BUS_STOP.i-1,BUS_STOP.j]:from==='dawn'?[SAIL_BERTH.i-1,SAIL_BERTH.j]:[0,0];
   walker=homeWalker;Object.assign(walker,{i,j,heading:0,action:null,carry:null,cooldown:0,rest:0,speed:0,yaw:0});[walker.x,walker.z]=walker.center(i,j);walker.y=walker.eyeHeight(walker.x,walker.z);
   regionTracker.current=SHORE_REGION;regionTracker.candidate=null;skyMood.low.set(SHORE_REGION.sky[0]);skyMood.high.set(SHORE_REGION.sky[1]);skyMood.fog=1;skyMood.stars=skyMood.clouds=0;
  }
- activeCommand=bumpedCommand=bumpedAt=null;pendingCommands=[];lookYaw=0;zoomLevel=zoomSpeed=0;viewFov=CAMERA_FOV;berthReady=0;berthHinted=null;automapKey=null;
+ touched=walker.i+','+walker.j;activeCommand=bumpedCommand=bumpedAt=null;pendingCommands=[];lookYaw=0;zoomLevel=zoomSpeed=0;viewFov=CAMERA_FOV;berthReady=0;berthHinted=null;automapKey=null;
  Object.assign(player,{x:walker.x,y:walker.y,z:walker.z,yaw:walker.yaw});resetCameraHistory();
 }
 async function cross(to){
  if(crossing||!walker||contextLost)return;
  crossing=to;resetInput();notices.clear();paintNotices();music?.rest();
  const [title,en]=CROSSING_WORDS[to],pause=ms=>new Promise(done=>setTimeout(done,ms)),since=performance.now();
- crossingNode.querySelector('b').textContent=title;crossingNode.querySelector('small').textContent=en;crossingNode.classList.toggle('by-bus',STAGES[STAGES[to]?to:stage?.id]?.by==='bus');crossingNode.hidden=false;void crossingNode.offsetWidth;crossingNode.classList.add('misty');
+ crossingNode.querySelector('b').textContent=title;crossingNode.querySelector('small').textContent=en;{const by=STAGES[STAGES[to]?to:stage?.id]?.by;for(const kind of ['bus','sail'])crossingNode.classList.toggle('by-'+kind,by===kind);}crossingNode.hidden=false;void crossingNode.offsetWidth;crossingNode.classList.add('misty');
  let failed=false;
  try{
   await pause(reduced?200:950);
@@ -1394,8 +1430,10 @@ function openBook(){
  note.textContent=district+here.name+'　／　曲「'+(stage?stage.tracks:TRACKS)[here.track].title+'」';
  // On the first island both ways out are offered; on a far one, the way home by whatever brought you.
  const far=stage&&STAGES[stage.id];
- for(const [id,by,out] of [['#take-ferry','ferry','渡し舟で\n夕凪の湾へ'],['#take-bus','bus','古いバスで\n緑雨の台へ']]){const b=document.querySelector(id);b.hidden=!GRID_MODE||!!far&&far.by!==by;b.textContent=far?far.home:out;}
- document.querySelector('#book-credit').hidden=stage?.id!=='bay';document.querySelector('#green-credit').hidden=stage?.id!=='green';document.querySelector('#book-rest').hidden=!!stage;
+ for(const [id,by,out] of [['#take-ferry','ferry','渡し舟で\n夕凪の湾へ'],['#take-bus','bus','古いバスで\n緑雨の台へ'],['#take-sail','sail','帆かけ舟で\n明けもどろへ']]){const b=document.querySelector(id);b.hidden=!GRID_MODE||!!far&&far.by!==by;b.textContent=far?far.home:out;}
+ document.querySelector('#book-credit').hidden=stage?.id!=='bay';document.querySelector('#green-credit').hidden=stage?.id!=='green';document.querySelector('#dawn-credit').hidden=stage?.id!=='dawn';
+ {const row=document.querySelector('#book-threads'),p=stage?.progress;row.hidden=!p;if(p){row.replaceChildren(...p.threads.map(t=>{const s=document.createElement('i');s.style.setProperty('--dye',t.colour);s.classList.toggle('held',t.held);return s;}));row.setAttribute('aria-label','見つけた糸　'+p.found+' / '+p.of);}}
+ document.querySelector('#book-rest').hidden=!!stage;
  if(GRID_MODE){
   document.querySelector('.district-note').textContent=far?far.note:DISTRICT_NOTE;
   // Two rows read differently on a far island: a held flick runs there, and the map shows the whole of it.
@@ -1422,7 +1460,7 @@ travelBook.addEventListener('keydown',e=>{
  if(e.shiftKey&&document.activeElement===first){e.preventDefault();lastButton.focus();}
  else if(!e.shiftKey&&document.activeElement===lastButton){e.preventDefault();first.focus();}
 });
-if(GRID_MODE)for(const [id,to] of [['#take-ferry','bay'],['#take-bus','green']]){const button=document.querySelector(id);button.hidden=false;button.addEventListener('click',()=>{closeBook();cross(stage?'island':to);});}
+if(GRID_MODE)for(const [id,to] of [['#take-ferry','bay'],['#take-bus','green'],['#take-sail','dawn']]){const button=document.querySelector(id);button.hidden=false;button.addEventListener('click',()=>{closeBook();cross(stage?'island':to);});}
 document.querySelector('#sound-toggle').addEventListener('click',e=>{
  muted=!muted;e.currentTarget.setAttribute('aria-pressed',String(muted));e.currentTarget.textContent=muted?'音を聴く':'音を休める';
  if(muted)suspendAudio();else resumeAudio();
@@ -1498,6 +1536,15 @@ function updateFootsteps(distance,dt){
 // The press-in is silent (D025): the zoom itself is the cue. A device that can vibrate still gives a faint tap.
 function holdClick(){holdClicks++;try{navigator.vibrate?.(8);}catch{}}
 function chime(){if(!audioCtx||audioCtx.state!=='running')return;for(const [i,f] of [523.25,783.99].entries()){const o=audioCtx.createOscillator(),g=audioCtx.createGain(),t=audioCtx.currentTime+i*.15;o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.035,t+.03);g.gain.exponentialRampToValueAtTime(.0001,t+2);o.connect(g);g.connect(master);o.start(t);o.stop(t+2);}}
+// Something found (D031): plucked notes of the southern scale climbing one step further for every thread, a slow swell of
+// the sea for the stone that holds the tide, and the whole scale at once for the morning.
+const FOUND_NOTES=[293.66,369.99,392,440,554.37,587.33,739.99,783.99,880,1108.73,1174.66];
+function foundSound(kind,count){
+ if(!audioCtx||audioCtx.state!=='running')return;const t0=audioCtx.currentTime,note=(f,t,length,level,type='triangle')=>{const o=audioCtx.createOscillator(),q=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;q.type='sine';o.frequency.value=f;q.frequency.value=f*2.002;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(level,t+Math.min(.02,length*.1));g.gain.exponentialRampToValueAtTime(.0001,t+length);o.connect(g);q.connect(g);g.connect(master);o.start(t);q.start(t);o.stop(t+length+.02);q.stop(t+length+.02);o.onended=()=>{o.disconnect();q.disconnect();g.disconnect();};};
+ if(kind==='tide'){[146.83,220,293.66].forEach((f,k)=>note(f,t0+k*.5,4.5,.05,'sine'));note(587.33,t0+1.6,3,.03);return;}
+ if(kind==='dawn'){FOUND_NOTES.forEach((f,k)=>note(f,t0+k*.13,4.6-k*.1,.030));[146.83,220].forEach(f=>note(f,t0,6,.05,'sine'));return;}
+ for(let k=0;k<=Math.max(2,count+1);k++)note(FOUND_NOTES[k],t0+k*.105,1.9,.036);
+}
 // A small hand-drawn automap of visited cells, as in a dungeon crawler. North is always up.
 const automap=document.querySelector('#automap'),automapCtx=automap?.getContext('2d');
 // Dark glass with pale visited cells, sand-coloured roads, walls where a step is blocked, islanders and a large
@@ -1514,7 +1561,7 @@ function districtGround(i,j){if(stage)return stage.open(i,j);const k=i+','+j;let
 const MAP_HEAD=18;
 function drawAutomap(){
  if(!walker||!automapCtx)return;
- const key=automapMode+','+walker.i+','+walker.j+','+walker.heading+','+Math.round(player.yaw*40)+','+walker.visited.size+','+automapShown+','+innerWidth+'x'+innerHeight;
+ const key=automapMode+','+walker.i+','+walker.j+','+walker.heading+','+Math.round(player.yaw*40)+','+walker.visited.size+','+(stage?.progress?.found??'')+found+','+automapShown+','+innerWidth+'x'+innerHeight;
  if(key===automapKey)return;automapKey=key;
  automap.hidden=!automapShown;if(!automapShown)return;
  const size=automap.clientWidth||148,ratio=Math.min(devicePixelRatio||1,2);
@@ -1524,7 +1571,7 @@ function drawAutomap(){
  const w=size-14,h=size-MAP_HEAD-7,box=Math.min(w,h),frame={c,size,ratio,ox:7+(w-box)/2,oy:MAP_HEAD+(h-box)/2,box};
  if(automapMode==='area'){
   if(!stage){drawDistrict(frame);return;}
-  stage.drawChart(frame,drawArrow,STAGES[stage.id].by==='bus'?drawBus:drawBoat);mapHeader(c,size,stage.name);
+  stage.drawChart(frame,drawArrow,BERTH_MARKS[STAGES[stage.id].by]);mapHeader(c,size,stage.name);
   automap.setAttribute('aria-label','地図（全体）：'+stage.name+'、'+HEADING_NAMES[walker.heading]+'を向いています。タップで近くの地図へ。');return;
  }
  const radius=5,unit=box/(radius*2+1),i0=walker.i-radius,j0=walker.j-radius,n=radius*2+1;
@@ -1551,7 +1598,7 @@ function drawAutomap(){
   let seen=false;for(let dj=-1;dj<=1&&!seen;dj++)for(let di=-1;di<=1;di++)if(walker.visited.has((i+di)+','+(j+dj))){seen=true;break;}
   if(seen){c.beginPath();c.arc(X(i)+unit/2,Y(j)+unit/2,unit*.28,0,Math.PI*2);c.fill();}
  }
- for(let j=j0;j<j0+n;j++)for(let i=i0;i<i0+n;i++){const to=berthAt(i,j);if(to)(STAGES[STAGES[to]?to:stage.id].by==='bus'?drawBus:drawBoat)(c,X(i)+unit/2,Y(j)+unit/2,unit*.42);}
+ for(let j=j0;j<j0+n;j++)for(let i=i0;i<i0+n;i++){const to=berthAt(i,j);if(to)BERTH_MARKS[STAGES[STAGES[to]?to:stage.id].by](c,X(i)+unit/2,Y(j)+unit/2,unit*.42);}
  drawArrow(c,X(walker.i)+unit/2,Y(walker.j)+unit/2,unit*.9);
  mapHeader(c,size,HEADING_NAMES[walker.heading]+'向き · 近く');
  automap.setAttribute('aria-label','地図（近く）：'+HEADING_NAMES[walker.heading]+'を向いています。歩いたマス '+walker.visited.size+'。タップで区画全体の地図へ。');
@@ -1580,6 +1627,12 @@ function drawBus(c,x,y,s){
  c.fillStyle='#8fc7b5';c.fillRect(x-s*1.3,y-s*.9,s*2.6,s*1.5);c.fillStyle='#ffe2a8';c.fillRect(x-s*1.05,y-s*.65,s*2.1,s*.55);
  c.fillStyle='#22343c';for(const e of [-.7,.7]){c.beginPath();c.arc(x+e*s,y+s*.62,s*.34,0,Math.PI*2);c.fill();}
 }
+// A little boat under one brown sail.
+function drawSail(c,x,y,s){
+ c.fillStyle='#f4f1e2';c.beginPath();c.moveTo(x-s*1.3,y+s*.1);c.quadraticCurveTo(x,y+s*1.3,x+s*1.3,y+s*.1);c.closePath();c.fill();
+ c.fillStyle='#e0784f';c.beginPath();c.moveTo(x-s*.2,y-s*1.5);c.quadraticCurveTo(x+s*1.3,y-s*.8,x+s*.9,y-s*.1);c.lineTo(x-s*.2,y-s*.1);c.closePath();c.fill();
+}
+const BERTH_MARKS={ferry:drawBoat,bus:drawBus,sail:drawSail};
 function mapHeader(c,size,label){
  c.font='600 10.5px system-ui,-apple-system,sans-serif';c.textBaseline='middle';c.fillStyle='rgba(243,240,226,.88)';
  c.textAlign='left';c.fillText(label,8,MAP_HEAD/2+1);
@@ -1607,7 +1660,7 @@ function drawDistrict({c,size,ratio,ox,oy,box}){
  // Gates, as small bright marks on the border.
  c.fillStyle='#fff2ce';
  for(const [i,j,ni,nj] of rim){if(!areaGates.has(edgeKey(i,j,ni,nj)))continue;const x=(X(i)+X(ni))/2+unit/2,y=(Y(j)+Y(nj))/2+unit/2;c.beginPath();c.arc(x,y,Math.max(1.8,unit*.36),0,Math.PI*2);c.fill();}
- if(ai===0&&aj===0){drawBoat(c,X(FERRY_BERTH.i)+unit/2,Y(FERRY_BERTH.j)+1.5,3.1);drawBus(c,X(BUS_STOP.i)+unit/2,Y(BUS_STOP.j)+unit/2+1.5,2.9);}
+ if(ai===0&&aj===0){drawBoat(c,X(FERRY_BERTH.i)+unit/2,Y(FERRY_BERTH.j)+1.5,3.1);drawBus(c,X(BUS_STOP.i)+unit/2,Y(BUS_STOP.j)+unit/2+1.5,2.9);drawSail(c,X(SAIL_BERTH.i)+unit/2+1,Y(SAIL_BERTH.j)+unit/2+1,2.9);}
  drawArrow(c,X(walker.i)+unit/2,Y(walker.j)+unit/2,Math.max(unit*1.3,4.6));
  const region=areaRegions.get(ai+','+aj),n=region?.area||areaOrder.indexOf(ai+','+aj)+1;
  mapHeader(c,size,n>0?'第'+n+'区':'区画外');
@@ -1653,7 +1706,7 @@ let ready=false;
 function begin(){if(started||contextLost||!ready)return;started=true;notices.clear();document.body.classList.add('playing');canvas.focus();audio();if(stage){announceRegion(stage.region);ashore=5.2;}}
 const beginButton=document.querySelector('#begin');beginButton.addEventListener('click',begin);
 const allowBegin=()=>{ready=true;if(!contextLost){beginButton.disabled=false;beginButton.removeAttribute('aria-busy');}};
-// ?stage=bay and ?stage=green start on a far island: a direct way back to it, and for its own checks.
+// ?stage=bay, ?stage=green and ?stage=dawn start on a far island: a direct way back to it, and for its own checks.
 const directStage=GRID_MODE&&new URLSearchParams(location.search).get('stage');
 if(directStage&&Object.hasOwn(STAGES,directStage))openStage(directStage).then(next=>{if(!contextLost)goAshore(next,'first');},error=>console.warn('Starting on the first island.',error)).then(allowBegin);
 else allowBegin();

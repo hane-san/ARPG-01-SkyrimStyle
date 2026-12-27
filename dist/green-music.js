@@ -53,7 +53,7 @@ function arrange(track){
  events.sort((a,b)=>a.beat-b.beat);
  return {events,length:single*track.passes.length,melodyBeats:bars.flat().reduce((s,n)=>s+n.beats,0)};
 }
-const piece=t=>{const track={bass:'0:1.5:r 1.5:.5:r 2:1.5:f 3.5:.5:r',air:.30,...t};Object.defineProperty(track,'compose',{value:()=>arrange(track)});return Object.freeze(track);};
+export const piece=t=>{const track={bass:'0:1.5:r 1.5:.5:r 2:1.5:f 3.5:.5:r',air:.30,...t};Object.defineProperty(track,'compose',{value:()=>arrange(track)});return Object.freeze(track);};
 export const GREEN_TRACKS=Object.freeze({
  // The bus has gone. An avenue of gold leaves and a tune that keeps looking up: the theme of the whole terrace.
  lastStop:piece({trim:0.66,title:'終点、相模の台',bpm:92,meter:4,lead:'ocarina',arp:['epiano',2,[0,2,4,3,5,4,3,2],57,.40],drums:{drum:'x.....x.',tick:'..o...o.'},beat:.42,
