@@ -1,12 +1,11 @@
 """One upright picture on every screen (D034): a wide window keeps it in the middle, a phone on its side is asked to stand up while the walk and the music rest, and standing up carries on."""
-from kit import ONCE,launch,root,serve,sync_playwright
-base=serve();source=(root/'dist/island.js').read_text()+ONCE
+from kit import ONCE,add_code,launch,serve,sync_playwright
+base=serve()
 with sync_playwright() as pw:
  browser=launch(pw,'--autoplay-policy=no-user-gesture-required')
  def open_page(query='',size=(390,844),mobile=True):
   context=browser.new_context(viewport={'width':size[0],'height':size[1]},is_mobile=mobile,has_touch=mobile);page=context.new_page();page._errors=[];page.on('pageerror',lambda e:page._errors.append(str(e)))
-  page.route('**/dist/island.js*',lambda r:r.fulfill(status=200,content_type='application/javascript',body=source))
-  page.goto(base+query);page.wait_for_function('!document.querySelector("#begin").disabled',timeout=60000);return page
+  add_code(page,ONCE);page.goto(base+query);page.wait_for_function('!document.querySelector("#begin").disabled',timeout=60000);return page
  def turn(page,width,height):page.set_viewport_size({'width':width,'height':height});page.wait_for_function('([w,h])=>innerWidth===w&&innerHeight===h',arg=[width,height])
  # The page that asks for the phone to stand is one still picture; whatever lies behind it, not a pixel may show through.
  cover=lambda page:page.screenshot(animations='disabled')

@@ -1,6 +1,6 @@
 """Default grid mode (root entrance): grid-aligned roads and props, gliding steps, quarter turns, crab walk, automap."""
 import math,sys,time
-from kit import SPARING,launch,root,serve,side_by_side,sync_playwright
+from kit import SPARING,add_code,launch,root,serve,side_by_side,sync_playwright
 # Two walks that need nothing from one another: by keys on a desktop, by touch on a phone.
 PARTS=('touch','keys')
 if len(sys.argv)<2:sys.exit(side_by_side([('grid '+name,['grid-check.py',name]) for name in PARTS]))
@@ -59,8 +59,7 @@ window._gridQA={
  }
 };
 """
-source=(root/'dist/island.js').read_text()+SPARING+probe
-def install(target):target.route('**/island.js?*',lambda r:r.fulfill(status=200,content_type='application/javascript',body=source))
+def install(page):add_code(page,SPARING+probe)
 
 def settle(page):
  # Software rendering can run the fixed 60 Hz simulation slower than real time: wait until a quiet cell persists, watched

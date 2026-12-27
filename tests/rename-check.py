@@ -1,12 +1,13 @@
 """Local old/current/planned Pages paths; no GitHub mutation or real iOS claims."""
-import html,json,os,subprocess,threading
+import html,json,subprocess,threading
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit,urlunsplit,urljoin
-from playwright.sync_api import sync_playwright
+from kit import SPARING,add_code,launch,sync_playwright
 
 root=Path(__file__).resolve().parents[1]
-prefixes=['/Koitototsukuru/','/ARPG/','/ARPG-01-SkyrimStyle/','/hane-no-ARPG01/']
+# Today's path first: there the game runs exactly as it ships, painting every frame. The others are about paths and names.
+prefixes=['/ARPG-01-SkyrimStyle/','/Koitototsukuru/','/ARPG/','/hane-no-ARPG01/']
 labels=json.loads(subprocess.check_output(['node','--input-type=module','-e',"import {DISPLAY_NAME} from './display-name.js'; console.log(JSON.stringify(DISPLAY_NAME));"],cwd=root,text=True))
 class Handler(SimpleHTTPRequestHandler):
  def __init__(self,*args,**kwargs):super().__init__(*args,directory=str(root),**kwargs)
@@ -21,12 +22,13 @@ thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
 base=f'http://127.0.0.1:{server.server_port}'
 try:
  with sync_playwright() as p:
-  browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),headless=True,args=['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+  browser=launch(p)
   context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
   page=context.new_page();errors=[];bad=[]
   page.on('pageerror',lambda error:errors.append(str(error)))
   page.on('response',lambda r:bad.append(f'{r.status} {r.url}') if r.status>=400 else None)
   for prefix in prefixes:
+   if prefix==prefixes[1]:add_code(page,SPARING)
    response=page.goto(base+prefix,wait_until='networkidle');assert response.ok
    page.wait_for_function('!!window.nagi')
    assert page.url==base+prefix+'dist/index.html',page.url

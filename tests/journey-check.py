@@ -4,7 +4,7 @@ Test access is appended to intercepted local responses, never shipped in assets.
 """
 import json
 
-from kit import SPARING, launch, root, serve, sync_playwright
+from kit import SPARING, add_code, launch, serve, sync_playwright
 
 base = serve() + '?grid=0'
 
@@ -39,8 +39,8 @@ with sync_playwright() as p:
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.add_init_script(roll_probe)
-    source = (root / 'dist/island.js').read_text() + probe
-    page.route('**/island.js?*', lambda route: route.fulfill(status=200, content_type='application/javascript', body=source))
+    # The walk, the words and the layout are looked at here, so the pictures are painted sparingly.
+    add_code(page, SPARING + probe)
     page.goto(base, wait_until='networkidle')
     page.wait_for_function('!!window._journeyQA')
     page.locator('#begin').click()
@@ -112,7 +112,7 @@ with sync_playwright() as p:
     print('journey: pause/focus, audio and quiet mode, non-overlapping notices, encounter recovery and stillness scenes passed', flush=True)
 
     # The actual shader receives changing rotor angles; reduced-motion freezes them.
-    page.evaluate('_journeyQA.look(910,-570,Math.PI);_rolls=[]')
+    page.evaluate('_sparing.rest=0;_journeyQA.look(910,-570,Math.PI);_rolls=[]')
     # Wait for frames rather than a fixed time: software-rendered CI can draw only a few frames per second.
     try:
         page.wait_for_function('new Set(_rolls.map(v=>v.toFixed(4))).size > 5', timeout=15000)
@@ -124,7 +124,8 @@ with sync_playwright() as p:
     page.reload(wait_until='networkidle')
     page.wait_for_function('!!window._journeyQA')
     page.locator('#begin').click()
-    page.evaluate('_journeyQA.look(910,-570,Math.PI);_rolls=[]')
+    page.evaluate('_sparing.rest=0;_journeyQA.look(910,-570,Math.PI);_rolls=[]')
+    page.wait_for_function('_rolls.length>0', timeout=15000)
     page.wait_for_timeout(1200)
     static_rolls = page.evaluate('_rolls')
     assert static_rolls and len({round(v, 4) for v in static_rolls}) <= 2, static_rolls
@@ -135,8 +136,7 @@ with sync_playwright() as p:
     mobile = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
     phone = mobile.new_page()
     phone.on('pageerror', lambda error: errors.append(str(error)))
-    # Layout and touch are looked at here, not the pictures, so those are painted sparingly.
-    phone.route('**/island.js?*', lambda route: route.fulfill(status=200, content_type='application/javascript', body=source+SPARING))
+    add_code(phone, SPARING + probe)
     phone.goto(base, wait_until='networkidle')
     phone.wait_for_function('!!window.nagi')
     phone.locator('#begin').tap()
@@ -195,6 +195,7 @@ with sync_playwright() as p:
     lose = 'window._lose=document.querySelector("#world").getContext("webgl").getExtension("WEBGL_lose_context");_lose.loseContext()'
     lost = browser.new_page(viewport={'width': 390, 'height': 844})
     lost.on('pageerror', lambda error: errors.append(str(error)))
+    add_code(lost, SPARING)
     lost.goto(base, wait_until='networkidle')
     lost.wait_for_function('!!window.nagi')
     lost.locator('#begin').click()

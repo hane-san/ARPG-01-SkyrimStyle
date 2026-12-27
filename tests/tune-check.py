@@ -1,21 +1,23 @@
 """The tuning panel (D032): never there unless asked for; with ?tune it keeps to the upper half, changes the game at once, lives in the address only, and works in the single file."""
-from kit import launch,serve,sync_playwright
+from kit import SPARING,add_code,launch,serve,sync_playwright
 base=serve()
 # The last camera matrix the game sent: the lens lift is part of it, so a changed number shows here without any test access.
 camera="const set=WebGLRenderingContext.prototype.uniformMatrix4fv;WebGLRenderingContext.prototype.uniformMatrix4fv=function(l,t,v){if(v.length===16)window._vp=Array.from(v);return set.call(this,l,t,v);};"
 with sync_playwright() as pw:
  browser=launch(pw)
- def open_page(path,size=(390,844)):
+ def open_page(path,size=(390,844),shipped=False):
   context=browser.new_context(viewport={'width':size[0],'height':size[1]},is_mobile=True,has_touch=True);page=context.new_page();page._errors=[];page._asked=[];page._cdp=context.new_cdp_session(page)
   page.on('pageerror',lambda e:page._errors.append(str(e)));page.on('request',lambda r:page._asked.append(r.url));page.add_init_script(camera)
+  if not shipped:add_code(page,SPARING)
   page.goto(base+path,wait_until='networkidle');page.wait_for_function('!!window._vp&&!document.querySelector("#begin").disabled',timeout=60000);return page
  def start(page):
   page.locator('#begin').tap();page.wait_for_function('getComputedStyle(document.querySelector("#arrival")).visibility==="hidden"')
  def touch(page,kind,x=0,y=0):page._cdp.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[] if kind=='touchEnd' else [{'x':x,'y':y,'id':1}]})
- def lift(page):page.wait_for_timeout(120);return page.evaluate('_vp.slice()')
+ # The numbers of a picture painted after everything that has happened so far.
+ def lift(page):return page.evaluate('async()=>{window._vp=null;window._sparing?.now();while(!window._vp)await new Promise(requestAnimationFrame);return _vp.slice();}')
  def far_apart(a,b):return max(abs(x-y) for x,y in zip(a,b))
  # The game as everybody opens it: no panel, and its file is never asked for.
- plain=open_page('dist/index.html');start(plain)
+ plain=open_page('dist/index.html',shipped=True);start(plain)
  assert plain.locator('#tune').count()==0 and not any('tune.js' in url for url in plain._asked)
  assert any('/dist/feel.js' in url for url in plain._asked) and not plain._errors,plain._errors
  untouched=lift(plain);plain.close()

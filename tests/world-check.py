@@ -1,6 +1,6 @@
 """Walk the production collision geometry; QA access exists only in an intercepted local module."""
 import json,math
-from kit import SPARING,launch,root,serve,sync_playwright
+from kit import SPARING,add_code,launch,root,serve,sync_playwright
 # Inject test access in memory, never into the shipped game or its diagnostic object.
 probe='''
 window._qa={
@@ -76,9 +76,7 @@ with sync_playwright() as p:
  browser=launch(p)
  page=browser.new_page(viewport={'width':1100,'height':760},device_scale_factor=1)
  errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.add_init_script(upload_probe)
- source=(root/'dist/island.js').read_text()+SPARING+probe
- page.route('**/island.js?*',lambda route:route.fulfill(status=200,content_type='application/javascript',body=source))
- page.goto(serve()+'?grid=0',wait_until='networkidle');page.wait_for_function('!!window._qa');page.locator('#begin').click()
+ add_code(page,SPARING+probe);page.goto(serve()+'?grid=0',wait_until='networkidle');page.wait_for_function('!!window._qa');page.locator('#begin').click()
  page.wait_for_function('getComputedStyle(document.querySelector("#arrival")).visibility === "hidden"')
  assert page.evaluate('nagi.worldVertices')<900000
  assert page.evaluate('nagi.islanders')==18

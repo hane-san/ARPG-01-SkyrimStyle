@@ -1,6 +1,6 @@
 """Verify the actual fragment shader, rather than only the matching projection mathematics."""
 import json
-from kit import launch,root,serve,sync_playwright
+from kit import add_code,launch,serve,sync_playwright
 probe='''
 window._skyQA=(yaw)=>{
  player.yaw=yaw;resetCameraHistory();
@@ -14,7 +14,7 @@ window._skyQA=(yaw)=>{
 with sync_playwright() as p:
  browser=launch(p)
  page=browser.new_page(viewport={'width':1000,'height':700});errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
- page.route('**/island.js?*',lambda r:r.fulfill(status=200,content_type='application/javascript',body=(root/'dist/island.js').read_text()+probe))
+ add_code(page,probe)
  page.goto(serve()+'?grid=0',wait_until='networkidle');page.wait_for_function('!!window._skyQA')
  a=page.evaluate('_skyQA(0)');b=page.evaluate('_skyQA(.2)');c=page.evaluate('_skyQA(Math.PI)');d=page.evaluate('_skyQA(Math.PI*2)')
  assert a['count']>30 and b['count']>30,(a,b)

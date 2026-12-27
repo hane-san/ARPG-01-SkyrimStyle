@@ -18,7 +18,15 @@ def serve():
  server=ThreadingHTTPServer(('127.0.0.1',0),Quiet);threading.Thread(target=server.serve_forever,daemon=True).start();atexit.register(server.server_close);atexit.register(server.shutdown)
  return f'http://127.0.0.1:{server.server_port}/'
 def launch(pw,*more):
- return pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),headless=True,args=['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader',*more])
+ """Without a graphics card WebGL is drawn by SwiftShader. --use-angle=swiftshader is left out on purpose: the game is drawn by
+ the same renderer without it, but with it the whole page goes through that renderer too, on every frame (docs/QA.md)."""
+ return pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),headless=True,args=['--no-sandbox','--enable-unsafe-swiftshader',*more])
+def add_code(page,code):
+ """Test access and sparing painters go into this page's responses only: after the game's script, and in the single file, where
+ everything is one script, just before that script ends."""
+ def after(route):response=route.fetch();route.fulfill(response=response,body=response.text()+code)
+ def inside(route):response=route.fetch();text=response.text();cut=text.rindex('</script>');route.fulfill(response=response,body=text[:cut]+code+text[cut:])
+ page.route('**/dist/island.js*',after);page.route('**/dist/nagi-standalone.html*',inside)
 
 def side_by_side(jobs,at_once=None):
  """Runs (name, [script, arguments]) as processes of their own, never more at once than there are processors, and says how
@@ -34,10 +42,11 @@ def side_by_side(jobs,at_once=None):
 
 # A software renderer can need seconds for one picture, and the game's clock moves at most 1/15 s per picture, so waiting
 # times would measure the machine rather than the game. SPARING lets the simulation, the interface and the sound run on
-# every frame and really paints two or three pictures a second: enough to notice a picture that breaks on the way.
+# every frame and really paints one picture every second and a half: enough to notice one that breaks on the way. A window
+# with a new shape is painted at once. _sparing.now() asks for the next frame, and _sparing.rest=0 for every one from now on.
 SPARING="""
-const paintNow=render;let paintAgain=0;
-render=dt=>{if(performance.now()<paintAgain)return;paintNow(dt);paintAgain=performance.now()+400;};
+const paintNow=render;let paintAgain=0;window._sparing={rest:1500,now(){paintAgain=0;}};addEventListener('resize',_sparing.now);
+render=dt=>{if(_sparing.rest&&performance.now()<paintAgain)return;paintNow(dt);paintAgain=performance.now()+_sparing.rest;};
 """
 # ONCE paints one picture for every shape of the window and every island, for a check of what lies over the picture. The
 # browser reports a turned phone with its next frame, so a check that turns it must not keep the painter busy (D034).
@@ -97,10 +106,7 @@ class FarIsland:
  def open_page(self,query='',size=(330,440),path='',mobile=False,block=False):
   context=self.browser.new_context(viewport={'width':size[0],'height':size[1]},has_touch=mobile,is_mobile=mobile);page=context.new_page();page._errors=[];page._asked=[]
   page.on('pageerror',lambda e:page._errors.append(str(e)));page.on('request',lambda r:page._asked.append(r.url))
-  def inject(route):response=route.fetch();route.fulfill(response=response,body=response.text()+self.probe)
-  # The single file has everything in one script, so there the same access goes in just before that script ends.
-  def inject_single(route):response=route.fetch();text=response.text();cut=text.rindex('</script>');route.fulfill(response=response,body=text[:cut]+self.probe+text[cut:])
-  page.route('**/dist/island.js*',inject);page.route('**/dist/nagi-standalone.html*',inject_single)
+  add_code(page,self.probe)
   if block:page.route(f'**/dist/{self.name}.js*',lambda route:route.abort())
   page.goto(self.base+path+query,wait_until='load');page.wait_for_function("document.querySelector('#begin').disabled===false",timeout=60000);return page
  def settled(self,page,condition):page.wait_for_function(condition+'&&!nagi.grid.busy',timeout=30000)
