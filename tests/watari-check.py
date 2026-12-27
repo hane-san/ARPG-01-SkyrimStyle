@@ -68,7 +68,7 @@ def solid(x,z,hx,hz,kind):return {'type':'box','x':x,'z':z,'hx':hx,'hz':hz,'kind
 MOVED_AWAY=[{'type':'circle','x':-7,'z':7.5,'r':.14,'kind':'tree'},solid(-22,3.75,11.25,.11,'greenhouse-sill'),solid(-18.25,-45,.06,3.75,'fence'),solid(-29.5,-41.25,3.75,.06,'fence')]
 HALVES=[solid(-28.4,3.75,4.85,.11,'greenhouse-sill'),solid(-15.6,3.75,4.85,.11,'greenhouse-sill')]
 def before_byways(obs):
- ours=[o for o in obs if o['kind'].startswith('byway')];assert len(ours)==21,ours
+ ours=[o for o in obs if o['kind'].startswith('byway')];assert len(ours)==40,len(ours)
  rest=[o for o in obs if o not in ours]
  for half in HALVES:assert rest.count(half)==1,half;rest.remove(half)
  return rest+MOVED_AWAY
