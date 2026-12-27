@@ -62,10 +62,23 @@ def close(a,b,tolerance=.01):return all(abs(x-y)<tolerance for x,y in zip(a,b))
 def layout_digest(objects):
  return hashlib.sha256('\n'.join(sorted(json.dumps(o,sort_keys=True,separators=(',',':')) for o in objects)).encode()).hexdigest()
 
+# What the byways (D036) changed in the grid's layout, by name: one poplar where the stone passage stands, two fences where
+# the rock stands, and the north sill of the glass house, now in two halves with a door between them.
+def solid(x,z,hx,hz,kind):return {'type':'box','x':x,'z':z,'hx':hx,'hz':hz,'kind':kind}
+MOVED_AWAY=[{'type':'circle','x':-7,'z':7.5,'r':.14,'kind':'tree'},solid(-22,3.75,11.25,.11,'greenhouse-sill'),solid(-18.25,-45,.06,3.75,'fence'),solid(-29.5,-41.25,3.75,.06,'fence')]
+HALVES=[solid(-28.4,3.75,4.85,.11,'greenhouse-sill'),solid(-15.6,3.75,4.85,.11,'greenhouse-sill')]
+def before_byways(obs):
+ ours=[o for o in obs if o['kind'].startswith('byway')];assert len(ours)==21,ours
+ rest=[o for o in obs if o not in ours]
+ for half in HALVES:assert rest.count(half)==1,half;rest.remove(half)
+ return rest+MOVED_AWAY
+
 def original_layout(page,grid):
  # Main dfa8433 snapshots: adding an island must not move any existing prop or inhabitant.
  expected=('b1f70ce24b2622cbe1cbb37a1e147bf03ab6575e412e19c0e835c87c273cffc6','af40e35b46526ae1f8ccfa156776451228cb32377e3cfc7600627ed5998416a4') if grid else ('f41a7a1f25b841f02ef097829011886f3a2789de694f3a0e0237af9792cf82f3','caa0747ad62a386278bca96ad6e0648549575011e4d76d66f944849bd96881c4')
- old=page.evaluate('_watariQA.oldLayout()');actual=(layout_digest(old['obs']),layout_digest(old['npcs']))
+ old=page.evaluate('_watariQA.oldLayout()')
+ if grid:old['obs']=before_byways(old['obs'])
+ actual=(layout_digest(old['obs']),layout_digest(old['npcs']))
  assert actual==expected,('original layout changed',grid,actual,expected)
 
 with sync_playwright() as pw:

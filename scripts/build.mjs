@@ -6,7 +6,7 @@ import {ISLANDS,SHARED_FILES} from '../dist/islands.js';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),dist=path.join(root,'dist');
 const read=name=>readFile(path.join(dist,name),'utf8');
 // The modules of the first island, in the order they need one another; island.js comes last.
-const FIRST=['feel.js','islands.js','sight.js','watari.js','terrain.js','movement.js','journey.js','grid.js','regions.js','music.js','watari-scenery.js','island.js'];
+const FIRST=['feel.js','islands.js','sight.js','watari.js','terrain.js','movement.js','journey.js','grid.js','regions.js','music.js','watari-scenery.js','byways.js','island.js'];
 const [html,css,...sources]=await Promise.all(['index.html','style.css',...FIRST].map(read));
 const cssBlock=/<script>\s*window\.nagiBoot=[\s\S]*?<\/script>/;
 const loaderBlock=/<script type="module">[\s\S]*?<\/script>/;

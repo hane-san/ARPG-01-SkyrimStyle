@@ -20,6 +20,25 @@ window._gridQA={
   for(const [b,layer] of [...scenery.map(b=>[b,'scenery']),[world,'ground']]){const v=_uploads.get(b.buffer);if(v)for(let k=0;k+26<v.length;k+=27)drawn.add([v[k],v[k+1],v[k+2]],[v[k+9],v[k+10],v[k+11]],[v[k+18],v[k+19],v[k+20]],{layer,colour:[6,7,8].map(o=>Math.round(v[k+o]*255))});}
   _uploads.clear();return eyeways(walker,drawn,CAMERA_NEAR);
  },
+ // The byways of the small island (D036): the way through the stone passage and the glass house, the rock that takes only
+ // sides nobody could pass, the floors under the feet, and every piece inside the circle it is culled by.
+ byways(){
+  const both=(a,b)=>walker.canStep(...a,...b)&&walker.canStep(...b,...a),way=[[-1,-3],[-2,-3],[-3,-3],[-4,-3],[-4,-4]],floor=(i,j)=>surfaceAt(...cellCentre(i,j));
+  const outside=scenery.filter(b=>{const v=_uploads.get(b.buffer);for(let k=0;k<v.length;k+=9)if(Math.hypot(v[k]-b.x,v[k+2]-b.z)>b.r)return true;return false;}).length;
+  return {way:way.slice(1).every((c,k)=>both(way[k],c)),rock:BYWAYS.faced.filter(key=>{const [a,b]=key.split('>').map(k=>k.split(',').map(Number));return walker.canStep(...a,...b)||walker.canStep(...b,...a);}),floors:[floor(-1,-3),floor(-2,-3),floor(-4,-3),floor(-4,-4)],hangings:hangings.length,outside};
+ },
+ sounds(){
+  const made=[],delay=audioCtx.createDelay,ring=audioCtx.createOscillator,was=[player.x,player.z],at=(x,z)=>{player.x=x;player.z=z;made.length=0;},out={},step=()=>{footstep(surfaceAt(player.x,player.z),5);return made.length;},wait=()=>{for(let k=0;k<900;k++)updateNearSounds(1/60);return made.length;};
+  audioCtx.createDelay=function(t){made.push(t);return delay.call(this,t);};audioCtx.createOscillator=function(){made.push(0);return ring.call(this);};
+  at(...cellCentre(-1,-3));out.road=step();at(...cellCentre(...BYWAYS.cloister));out.passage=step();at(...cellCentre(0,0));out.away=wait();at(...cellCentre(...BYWAYS.hut));out.hut=wait()>0;
+  delete audioCtx.createDelay;delete audioCtx.createOscillator;[player.x,player.z]=was;return out;
+ },
+ // How much of a picture changes between two eyes, and between two moments.
+ picture(at,then=0){const p=new Uint8Array(canvas.width*canvas.height*4);time+=then;Object.assign(camera,at);paintNow(0);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,p);time-=then;return p;},
+ differs(a,b,far){let n=0,all=0;for(let k=0;k<a.length;k+=4,all++)if(Math.abs(a[k]-b[k])+Math.abs(a[k+1]-b[k+1])+Math.abs(a[k+2]-b[k+2])>far)n++;return n/all;},
+ eye(i,j,h){const [x,z]=walker.center(i,j);return {x,y:walker.eyeHeight(x,z),z,yaw:-h*Math.PI/2};},
+ smeared(i,j,h){const e=this.eye(i,j,h);return this.differs(this.picture(e),this.picture({...e,x:e.x+.06,z:e.z+.06}),40);},
+ stirs(i,j,h){const e=this.eye(i,j,h);return this.differs(this.picture(e),this.picture(e,6),3);},
  go(i,j,h){walker.action=null;walker.i=i;walker.j=j;[walker.x,walker.z]=walker.center(i,j);walker.y=walker.eyeHeight(walker.x,walker.z);if(h!==undefined){walker.heading=h;walker.yaw=-h*Math.PI/2;}},
  corridor(n){
   const seen=new Set(['0,0']),queue=[[0,0]],dirs=[[0,-1],[1,0],[0,1],[-1,0]];
@@ -128,14 +147,24 @@ with sync_playwright() as pw:
   # and every place name, islander greeting and quiet scene can be reached from the landing.
   bad_roads=page.evaluate('_gridQA.roads()');assert bad_roads==[],bad_roads
   reach=page.evaluate('_gridQA.reach()')
-  assert reach['dialReached'] and reach['cells']>=13857,reach
+  assert reach['dialReached'] and reach['cells']>=13861,reach
   assert page.evaluate('_gridQA.dial()')==[25,True,True,True,5,5,9,11]
   assert reach['places']==[] and reach['islanders']==[] and reach['scenes']==[] and reach['islandersOnGrid'],reach
   # No reachable cell off the roads stands with its nose against a rock or a wall (D018).
   assert reach['clearance']>=1.2,reach['clearance']
+  # The byways (D036). The glass house can be entered from the road and left by its north door.
+  byways=page.evaluate('_gridQA.byways()');assert byways=={'way':True,'rock':[],'floors':['sand','stone','stone','grass'],'hangings':6,'outside':0},byways
+  # Where the eye stands exactly on an edge of the sea or the ground, half the picture used to be smeared with its colour.
+  smeared=[page.evaluate('([i,j,h])=>_gridQA.smeared(i,j,h)',at) for at in ([-1,-4,2],[25,-28,2],[1,-52,0])];assert max(smeared)<.05,smeared
+  # The shadows of the clouds drift, and what hangs under the eaves of the hut swings.
+  assert page.evaluate('_gridQA.stirs(2,-12,0)')>.01
   # No post, blade or sheet that is only drawn stands on a way, where it would pass through the eye (#18).
   clear=page.evaluate('_gridQA.clear()');assert clear['cells']==reach['cells'] and clear['triangles']>300000 and clear['looks']>2000000,{**clear,'places':len(clear['places'])}
   assert clear['places']==[],clear['places'][:20]
+  # Under reduced motion the same view stands still.
+  still=browser.new_page(viewport={'width':330,'height':440},reduced_motion='reduce');still.on('pageerror',lambda e:errors.append(str(e)));install(still)
+  still.goto(base,wait_until='networkidle');still.wait_for_function('!!window._gridQA',timeout=30000)
+  assert still.evaluate('_gridQA.stirs(2,-12,0)')==0;still.close()
   print('layout:',reach['cells'],'reachable cells; all roads open; all places, islanders and scenes reachable',flush=True)
   assert 'マス目' in page.locator('.notes p').inner_text()
   page.bring_to_front()
@@ -143,6 +172,9 @@ with sync_playwright() as pw:
   # Keys reach the game only while its canvas has focus; a page that has just been opened beside a closed one can still be
   # settling its focus, so wait for that precondition before pressing (an intermittent lost first press came from this).
   page.wait_for_function("document.hasFocus() && document.activeElement===document.querySelector('#world') && !document.hidden",timeout=15000)
+  # Steps come back twice in the stone passage and nowhere else; the vessels ring only for whoever is near the hut (D036).
+  page.wait_for_function("nagi.audioState==='running'",timeout=15000)
+  assert page.evaluate('_gridQA.sounds()')=={'road':0,'passage':2,'away':0,'hut':True}
   start=page.evaluate('nagi.position');assert cell(page)==(0,0) and start['yaw']==0 and page.evaluate('nagi.grid.road')
   assert page.locator('#automap').is_visible() and page.evaluate('nagi.grid.automap')
   box=page.locator('#automap').bounding_box();assert box['width']>=140,box
