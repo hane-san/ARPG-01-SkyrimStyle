@@ -1,10 +1,6 @@
 """Walk the production collision geometry; QA access exists only in an intercepted local module."""
-import os,atexit,json,math,subprocess,time
-from pathlib import Path
-from playwright.sync_api import sync_playwright
-root=Path(__file__).resolve().parents[1]
-server=subprocess.Popen(['python3','-m','http.server','4174','--bind','127.0.0.1','--directory',str(root)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-atexit.register(server.terminate);time.sleep(.3)
+import json,math
+from kit import SPARING,launch,root,serve,sync_playwright
 # Inject test access in memory, never into the shipped game or its diagnostic object.
 probe='''
 window._qa={
@@ -16,7 +12,9 @@ window._qa={
    if(stuck>15||steps>16000){keys.clear();throw Error('Blocked en route to '+[x,z]+' at '+[player.x,player.z]);}
   }}keys.clear();update(1/60);return {steps,position:{...player}};
  },
- view(yaw){player.yaw=yaw;resetCameraHistory();render();},routes,landmarks,
+ // Paints the view at once and waits until it is on the screen.
+ async view(yaw){player.yaw=yaw;resetCameraHistory();paintNow(0);await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));},
+ routes,landmarks,
  surface:(x,z)=>surfaceAt(x,z),
  // Points just inside both long edges of every drawn road ribbon, halfway along it.
  roadEdges(){return roadSegments.flatMap(({polygon:[a,b,c,d]})=>{const mx=(a[0]+b[0]+c[0]+d[0])/4,mz=(a[1]+b[1]+c[1]+d[1])/4;
@@ -75,12 +73,12 @@ P.bindBuffer=function(target,buffer){if(target===this.ARRAY_BUFFER)bound=buffer;
 P.bufferData=function(target,data,usage){if(target===this.ARRAY_BUFFER&&bound&&data instanceof Float32Array)_uploads.set(bound,data);return upload.call(this,target,data,usage);};
 '''
 with sync_playwright() as p:
- browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),headless=True,args=['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+ browser=launch(p)
  page=browser.new_page(viewport={'width':1100,'height':760},device_scale_factor=1)
  errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.add_init_script(upload_probe)
- source=(root/'dist/island.js').read_text()+probe
+ source=(root/'dist/island.js').read_text()+SPARING+probe
  page.route('**/island.js?*',lambda route:route.fulfill(status=200,content_type='application/javascript',body=source))
- page.goto('http://127.0.0.1:4174/?grid=0',wait_until='networkidle');page.wait_for_function('!!window._qa');page.locator('#begin').click()
+ page.goto(serve()+'?grid=0',wait_until='networkidle');page.wait_for_function('!!window._qa');page.locator('#begin').click()
  page.wait_for_function('getComputedStyle(document.querySelector("#arrival")).visibility === "hidden"')
  assert page.evaluate('nagi.worldVertices')<900000
  assert page.evaluate('nagi.islanders')==18
@@ -126,7 +124,7 @@ with sync_playwright() as p:
        ('return-shrine',[[19,-57],[8,-40],[-10,-34],[-10,-27],[-10,-18],[-9,-6],[-3,1],[0,12],[5,22],[8,30]],.25)]
  for name,points,yaw in legs:
   result=page.evaluate('(points)=>_qa.walk(points)',points)
-  page.evaluate('(yaw)=>_qa.view(yaw)',yaw);page.wait_for_timeout(400)
+  page.evaluate('(yaw)=>_qa.view(yaw)',yaw)
   page.screenshot(path=str(root/(name+'.png')))
   print(name,json.dumps({'position':result['position'],'drawnVertices':page.evaluate('nagi.renderedVertices'),'drawCalls':page.evaluate('nagi.drawCalls')}),flush=True)
  # Issue #18: after the loop, press into every house, quarry wall, gorge rock, library shelf/column and upright sculpture pillar.

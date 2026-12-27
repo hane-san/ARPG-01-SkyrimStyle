@@ -71,13 +71,13 @@ Current detailed design: [movement-core.md](docs/movement-core.md). Earlier rese
 
 - Use Node.js 22+ and Python 3.12 for CI parity. Runtime has no external packages/CDN.
 - `npm run build` regenerates the standalone HTML, dist manifest and icon from existing sources.
-- `npm run check` runs JavaScript syntax and deterministic movement/terrain tests.
+- `npm run check` finds and syntax-checks every script, runs every `tests/*.test.js` and weighs every view of the far islands (`npm run check -- <word>` for some of them).
 - `npm run dev` serves `dist/` at port 4173. To test the production root redirect, use `python3 -m http.server 4173` at the repository root instead; do not run both on the same port.
-- Existing browser checks: `python3 tests/browser-check.py`, `python3 tests/controls-check.py`, `python3 tests/world-check.py`, `python3 tests/sky-check.py`. See QA for Playwright setup, ports and scope.
+- `npm run check:browser` (`tests/all.py`) runs every browser check side by side and says how long each took; add words to run some of them. CI runs `browser-check`, `controls-check`, `world-check`, `sky-check`, `journey-check`, `grid-check` and `watari-check` one after another. What they share is in `tests/kit.py` (D033). See QA for Playwright setup and scope.
 - Smartphone portrait is the primary layout. `python3 tests/journey-check.py` covers the travel book, input recovery, quiet subtitles, safe areas and reduced-motion scenery. Keep gameplay's lower half free of UI.
 - Pages: `https://hane-san.github.io/ARPG-01-SkyrimStyle/`, main / root, with root `index.html` forwarding to `dist/index.html`. The former `/ARPG/` and `/Koitototsukuru/` Pages URLs return 404; use the current URL.
 - `npm run tune -- "<link from the panel>"` writes those numbers into `dist/feel.js` as the new defaults and builds.
-- File roles: `dist/feel.js` the numbers of the feel, `dist/tune.js` the panel that moves them, `dist/islands.js` the register of the far islands, `dist/movement.js` input/movement/collision, `dist/terrain.js` terrain and height cache, `dist/grid.js` grid travel, `dist/island.js` events, rendering, islanders and audio, `dist/stage.js` what the far islands share, `dist/bay*.js` the second island (map rules, meshes, renderer, signs, music), `dist/green*.js` the third island (plan, parks, scenery, look, music), `dist/dawn*.js` the fourth island (map and threads, land, scenery, folk, myth, look, music). Details: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+- File roles: `dist/feel.js` the numbers of the feel, `dist/tune.js` the panel that moves them, `dist/islands.js` the register of the far islands, `dist/sight.js` what the eye can see, `dist/movement.js` input/movement/collision, `dist/terrain.js` terrain and height cache, `dist/grid.js` grid travel, `dist/island.js` events, rendering, islanders and audio, `dist/stage.js` what the far islands share, `dist/bay*.js` the second island (map rules, meshes, renderer, signs, music), `dist/green*.js` the third island (plan, parks, scenery, look, music), `dist/dawn*.js` the fourth island (map and threads, land, scenery, folk, myth, look, music). Details: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## 5. Records and handoff
 

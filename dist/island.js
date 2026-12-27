@@ -1,5 +1,6 @@
 const {FEEL,readFeel}=await import('./feel.js'+new URL(import.meta.url).search);
 const {ISLANDS}=await import('./islands.js'+new URL(import.meta.url).search);
+const {createSight}=await import('./sight.js'+new URL(import.meta.url).search);
 const {useGridTerrain,START_LANDFORMS,terrainHeight,height,walkable,clamp,smooth,routes,landmarks,distanceToRoute,WORLD_BOUNDS,monuments,expeditionRoute,valleyRoute,easternRoute,saltRoute,MOON_DIRECTION}=await import('./terrain.js'+new URL(import.meta.url).search);
 const {CRUISE_SPEED,footStride,nearPlaneMargin,CollisionWorld,circleCollider,boxCollider,GestureInput,createMotionState,resetMotion,stepMotion,readMovementInput}=await import('./movement.js'+new URL(import.meta.url).search);
 const {journeyScenes,landscapeColor,readingSeconds,JourneyNotices}=await import('./journey.js'+new URL(import.meta.url).search);
@@ -1045,15 +1046,10 @@ let stageScale=1;
 function resize(){const d=Math.min(devicePixelRatio||1,1.5)*stageScale,w=Math.round(innerWidth*d),h=Math.round(innerHeight*d);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}addEventListener('resize',resize);resize();
 function vp(){const k=zoomScale(),f=k/Math.tan(CAMERA_FOV*Math.PI/360),aspect=canvas.width/canvas.height,n=CAMERA_NEAR,far=2600,proj=[f/aspect,0,0,0,0,f,0,0,-viewAnchor[0]*(1-k),-(k*portraitShift()+viewAnchor[1]*(1-k)),(far+n)/(n-far),-1,0,0,2*far*n/(n-far),0];const c=Math.cos(camera.yaw),s=Math.sin(camera.yaw),view=[c,0,s,0,0,1,0,0,-s,0,c,0,-c*camera.x+s*camera.z,-camera.y,-s*camera.x-c*camera.z,1],out=new Float32Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++){let v=0;for(let k=0;k<4;k++)v+=proj[k*4+i]*view[j*4+k];out[j*4+i]=v;}return out;}
 const DRAW_ORIGIN=[0,0,0],WORLD_SCENERY_BOUNDS={x:0,z:-25,r:100},CAMERA_AXES=['x','y','z','yaw'];
-let drawnVertices=0,drawCalls=0,viewCos=1,viewSin=0,viewTangent=1,viewPadding=1;
+let drawnVertices=0,drawCalls=0;const {face,visible}=createSight(CAMERA_FOV);
 function draw(b,offset=DRAW_ORIGIN,yaw=0,water=0,roll=0){gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);for(let i=0;i<3;i++){gl.enableVertexAttribArray(attrs[i]);gl.vertexAttribPointer(attrs[i],3,gl.FLOAT,false,36,i*12);}gl.uniform3fv(loc.uOffset,offset);gl.uniform1f(loc.uYaw,yaw);gl.uniform1f(loc.uRoll,roll);gl.uniform1f(loc.uWater,water);gl.drawArrays(gl.TRIANGLES,0,b.count);drawnVertices+=b.count;drawCalls++;}
-function visible(b,range=1450){
- const dx=b.x-camera.x,dz=b.z-camera.z,d=Math.hypot(dx,dz);if(d>=range+b.r)return false;if(d<b.r)return true;
- const forward=-dx*viewSin-dz*viewCos,side=dx*viewCos-dz*viewSin;
- return forward>-b.r&&Math.abs(side)<=Math.max(0,forward)*viewTangent+b.r*viewPadding;
-}
 function render(dt=0){
- viewCos=Math.cos(camera.yaw);viewSin=Math.sin(camera.yaw);viewTangent=Math.tan(CAMERA_FOV*Math.PI/360)*canvas.width/canvas.height;viewPadding=Math.hypot(1,viewTangent);
+ face(camera,canvas.width/canvas.height);
  // The second island draws itself with its own shaders, from the same eye, lens and zoom.
  if(stage){
   const drawn=stage.render({x:camera.x,y:camera.y,z:camera.z,yaw:camera.yaw,zoom:zoomScale(),anchor:viewAnchor,shift:portraitShift(),tangent:Math.tan(CAMERA_FOV*Math.PI/360)},time,canvas.width,canvas.height,dt);

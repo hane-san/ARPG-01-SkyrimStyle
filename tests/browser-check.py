@@ -1,15 +1,13 @@
 """Gameplay regression checks: native touch gestures, motion, sound, and desktop keys."""
-import os,atexit,argparse,json,math,subprocess,sys,time
-from pathlib import Path
-from playwright.sync_api import sync_playwright
-root=Path(__file__).resolve().parents[1]
-parser=argparse.ArgumentParser();parser.add_argument('--url');parser.add_argument('--smoke',action='store_true');parser.add_argument('--greeting-only',action='store_true');args=parser.parse_args()
-base=args.url or 'http://127.0.0.1:4173/'
+import os,argparse,json,math,sys
+from kit import ENTRY,launch,root,serve,side_by_side,sync_playwright
+parser=argparse.ArgumentParser();parser.add_argument('--url');parser.add_argument('--smoke',action='store_true');parser.add_argument('--greeting-only',action='store_true');parser.add_argument('--alone',action='store_true');args=parser.parse_args()
+# This is the entry point CI knows: without --alone it runs this file's own part beside everything that hangs on it (the
+# project-path rehearsal, the tuning panel and the parts of the far islands), each with a server and a browser of its own.
+if not (args.alone or args.smoke or args.greeting_only):sys.exit(side_by_side([('entry',['browser-check.py','--alone',*sys.argv[1:]]),*ENTRY]))
+base=args.url or serve()
 # Free walking is now the ?grid=0 comparison mode; the root forwards the query to dist/.
 free=base+('&' if '?' in base else '?')+'grid=0'
-if not args.url:
- server=subprocess.Popen(['python3','-m','http.server','4173','--bind','127.0.0.1','--directory',str(root)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
- atexit.register(server.terminate);time.sleep(.5)
 
 def distance(a,b):return math.hypot(a['x']-b['x'],a['z']-b['z'])
 def moved(page,start,amount):
@@ -21,7 +19,7 @@ def stopped(page):
 
 audio_probe="""window._footBuffers=[];const AC=window.AudioContext||window.webkitAudioContext;const create=AC.prototype.createBuffer;AC.prototype.createBuffer=function(...args){const buffer=create.apply(this,args);if(buffer.duration<.3)window._footBuffers.push(buffer);return buffer;};"""
 with sync_playwright() as p:
- browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),headless=True,args=['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+ browser=launch(p)
  if args.greeting_only:
   page=browser.new_page(viewport={'width':1440,'height':900});page.goto(free,wait_until='networkidle');page.wait_for_function('!!window.nagi');page.locator('#begin').click();page.keyboard.down('w');page.wait_for_function('nagi.greeted > 0',timeout=45000);page.keyboard.up('w')
   assert page.locator('#speaker').inner_text()=='浜のひと'
@@ -210,11 +208,3 @@ with sync_playwright() as p:
  print('mobile: lower-half origin, slide to run, backward, steering, release/cancel, and silent idle/turn passed',flush=True)
  print('audio buffer peak/RMS:',json.dumps(stats),flush=True)
  browser.close()
-
-# Keep the project-path rehearsal in the existing full browser entrypoint.
-# The tuning panel (D032) is checked beside it: both are light, and each has a server and a browser of its own.
-beside=[subprocess.Popen([sys.executable,str(root/'tests'/name)]) for name in ('rename-check.py','tune-check.py')]
-assert not any([check.wait() for check in beside]),[check.args[-1] for check in beside if check.returncode]
-subprocess.run([sys.executable,str(root/'tests/bay-check.py')],check=True)
-subprocess.run([sys.executable,str(root/'tests/green-check.py')],check=True)
-subprocess.run([sys.executable,str(root/'tests/dawn-check.py')],check=True)

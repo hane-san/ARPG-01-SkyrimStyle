@@ -66,17 +66,15 @@ python3 -m venv /tmp/nagi-qa
 /tmp/nagi-qa/bin/python -m pip install playwright==1.57.0
 /tmp/nagi-qa/bin/python -m playwright install chromium
 export CHROMIUM_PATH="$(/tmp/nagi-qa/bin/python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
-/tmp/nagi-qa/bin/python tests/browser-check.py
-/tmp/nagi-qa/bin/python tests/controls-check.py
-/tmp/nagi-qa/bin/python tests/world-check.py
-/tmp/nagi-qa/bin/python tests/sky-check.py
-/tmp/nagi-qa/bin/python tests/journey-check.py
+/tmp/nagi-qa/bin/python tests/all.py            # 全部を並べて。npm run check:browser と同じ
+/tmp/nagi-qa/bin/python tests/all.py grid dawn  # 名前に合うものだけ
+/tmp/nagi-qa/bin/python tests/journey-check.py  # 1本だけ
 ```
 
 Linuxの共有ライブラリが不足する環境では、Playwrightの `install --with-deps chromium` を使う。
 既存 `/usr/bin/chromium` を使う場合は `CHROMIUM_PATH` を省略できる。
-検査スクリプトはrootを配信するサーバーを自ら起動するため、同じポートでdevを同時起動しない。
-詳しい範囲とポート、実機との違いは [QA.md](QA.md)。
+検査スクリプトはrootを配信するサーバーを、空いているポートで自ら起動する。共通の道具は `tests/kit.py`。
+詳しい範囲と、実機との違いは [QA.md](QA.md)。
 
 ## 実装の境界と引継ぎ
 
