@@ -46,6 +46,9 @@ window._bayQA={
 """
 def inject(route):
  response=route.fetch();route.fulfill(response=response,body=response.text()+probe)
+# The single file has everything in one script, so there the same access goes in just before that script ends.
+def inject_single(route):
+ response=route.fetch();text=response.text();cut=text.rindex('</script>');route.fulfill(response=response,body=text[:cut]+probe+text[cut:])
 checks=[]
 try:
  with sync_playwright() as pw:
@@ -53,7 +56,7 @@ try:
   def open_page(query='',size=(480,360),path='',mobile=False,block=False):
    context=browser.new_context(viewport={'width':size[0],'height':size[1]},has_touch=mobile,is_mobile=mobile);page=context.new_page();page._errors=[];page._asked=[]
    page.on('pageerror',lambda e:page._errors.append(str(e)));page.on('request',lambda r:page._asked.append(r.url))
-   page.route('**/dist/island.js*',inject)
+   page.route('**/dist/island.js*',inject);page.route('**/dist/nagi-standalone.html*',inject_single)
    if block:page.route('**/dist/dawn.js*',lambda route:route.abort())
    page.goto(base+path+query,wait_until='load');page.wait_for_function("document.querySelector('#begin').disabled===false",timeout=60000);return page
   settled=lambda page,cond:page.wait_for_function(cond+'&&!nagi.grid.busy',timeout=30000)
@@ -156,7 +159,8 @@ try:
 
    # 8. The single file carries the island too; free walking ignores the boat; a boat that cannot sail leaves you on the island.
    page=open_page('?stage=dawn',path='dist/nagi-standalone.html');page.locator('#begin').click();assert page.evaluate('[nagi.stage,nagi.region]')==['dawn','lagoon']
-   page.keyboard.press('h');page.locator('#take-sail').click();sail(page,'island')
+   view=page.evaluate('_bayQA.look()');assert view['error']==0 and view['colours']>25 and view['vertices']>20000,view;painted(page)
+   page.keyboard.press('h');page.locator('#take-sail').click();sail(page,'island');painted(page)
    assert not [u for u in page._asked if '/green' in u or '/dawn' in u or '/bay' in u or '/stage' in u];assert not page._errors,page._errors;page.context.close()
    page=open_page('?grid=0&stage=dawn');page.locator('#begin').click();assert page.evaluate("[nagi.stage,document.querySelector('#take-sail').hidden]")==['island',True];page.context.close()
    # All three rides stand in one row of the first island's book on a phone, two lines each, and the closing button still fits (D026).
