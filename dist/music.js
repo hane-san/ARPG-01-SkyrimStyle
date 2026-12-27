@@ -1,3 +1,4 @@
+const {FEEL}=await import('./feel.js'+new URL(import.meta.url).search);
 // Original regional music for the small island (Issue #21). Thirty-four pieces, all written for this game:
 // each has its own meter, tempo, mode, instruments and melody. Oscillators only: no samples, no buffers, no CDN.
 // Melody tokens are "degree:beats" (scale degrees from the tonic, 7 = octave in seven-note modes) or "-:beats" for rests.
@@ -292,7 +293,7 @@ function playVoice(ctx,out,voice,midi,time,seconds,gain=1){
 
 // Plays one track at a time and crossfades on region changes. tick() schedules a short lookahead window from the
 // game loop, so nothing runs while the page is paused, hidden or muted (the context is suspended then).
-export const CROSSFADE_SECONDS=1.6,LOOKAHEAD_SECONDS=.35;
+export const LOOKAHEAD_SECONDS=.35;
 export class RegionMusic {
  constructor(ctx,destination,{level=1}={}){
   this.ctx=ctx;this.bus=ctx.createGain();this.bus.gain.value=level;this.bus.connect(destination);this.playing=null;this.fading=[];this.cache=new Map();this.library=TRACKS;
@@ -307,9 +308,9 @@ export class RegionMusic {
  play(id){
   if(!this.library[id]||this.playing?.id===id)return false;
   const now=this.ctx.currentTime;
-  if(this.playing){const old=this.playing;old.gain.gain.cancelScheduledValues(now);old.gain.gain.setValueAtTime(old.gain.gain.value,now);old.gain.gain.linearRampToValueAtTime(0,now+CROSSFADE_SECONDS);old.until=now+CROSSFADE_SECONDS;this.fading.push(old);}
+  if(this.playing){const old=this.playing;old.gain.gain.cancelScheduledValues(now);old.gain.gain.setValueAtTime(old.gain.gain.value,now);old.gain.gain.linearRampToValueAtTime(0,now+FEEL.sound.fade);old.until=now+FEEL.sound.fade;this.fading.push(old);}
   let data=this.cache.get(id);if(!data){const track=this.library[id];data=track.compose?track.compose():trackEvents(track);this.cache.set(id,data);}
-  const gain=this.ctx.createGain();gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(1,now+CROSSFADE_SECONDS);gain.connect(this.bus);
+  const gain=this.ctx.createGain();gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(1,now+FEEL.sound.fade);gain.connect(this.bus);
   // A piece may ask for more air around it (D030); the echo changes slowly, under the crossfade.
   this.wet.gain.setTargetAtTime?.(this.library[id].air??.19,now,.7);
   this.playing={id,data,gain,beatSeconds:60/this.library[id].bpm,start:now+.12,index:0,loop:0};
@@ -331,7 +332,7 @@ export class RegionMusic {
   }
  }
  // Lets the current piece fade away with nothing after it, for a crossing between islands.
- rest(){if(!this.playing)return;const now=this.ctx.currentTime,old=this.playing;old.gain.gain.cancelScheduledValues(now);old.gain.gain.setValueAtTime(old.gain.gain.value,now);old.gain.gain.linearRampToValueAtTime(0,now+CROSSFADE_SECONDS);old.until=now+CROSSFADE_SECONDS;this.fading.push(old);this.playing=null;}
+ rest(){if(!this.playing)return;const now=this.ctx.currentTime,old=this.playing;old.gain.gain.cancelScheduledValues(now);old.gain.gain.setValueAtTime(old.gain.gain.value,now);old.gain.gain.linearRampToValueAtTime(0,now+FEEL.sound.fade);old.until=now+FEEL.sound.fade;this.fading.push(old);this.playing=null;}
  // After a long suspend, restart the loop from now instead of racing through missed notes.
  resync(){const now=this.ctx.currentTime;for(const t of [this.playing,...this.fading])if(t){t.start=now+.1;t.index=0;t.loop=0;}}
 }

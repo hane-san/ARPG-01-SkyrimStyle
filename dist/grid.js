@@ -1,8 +1,16 @@
+const {FEEL}=await import('./feel.js'+new URL(import.meta.url).search);
 // Grid travel (the default dungeon-crawler mode): one cell per step, quarter turns.
 // No DOM, WebGL or audio. The world supplies walkable(), height() and the swept move() of CollisionWorld.
 // 7.5 m cells. A held walk glides through cells at a constant 18.75 m/s (Shift: about 26 m/s);
 // it eases in from rest and eases out when the finger or key lets go, instead of pausing at every cell.
-export const CELL=7.5,GRID_ORIGIN=Object.freeze([8,30]),STEP_SECONDS=.4,QUICK_STEP_SECONDS=.29,TURN_SECONDS=.7,TURN_AROUND_SECONDS=.95,TURN_REPEAT_PAUSE=.2,TURN_CHAIN=.8,SLOW_STEP_SECONDS=.45,SLOW_REST_SECONDS=.1,STROLL_STEP_SECONDS=.52,SIDE_STEP_SECONDS=.46,BUMP_SECONDS=.26,EYE_HEIGHT=1.63,EYE_SETTLE_SECONDS=.1,EYE_FLOOR=1.4,EYE_SPREAD=2.6;
+// How long everything takes is set in feel.js, and read there at the moment it is used (D032). The names below are the
+// values as shipped, for the checks.
+export const CELL=7.5,GRID_ORIGIN=Object.freeze([8,30]),STROLL_STEP_SECONDS=.52,SIDE_STEP_SECONDS=.46,EYE_SPREAD=2.6;
+// However steep the ground, the eye never comes closer to it than this much under its usual height.
+const EYE_DROP=.23;
+export const {glide:STEP_SECONDS,quick:QUICK_STEP_SECONDS,flick:SLOW_STEP_SECONDS,rest:SLOW_REST_SECONDS,bump:BUMP_SECONDS}=FEEL.walk;
+export const {quarter:TURN_SECONDS,about:TURN_AROUND_SECONDS,pause:TURN_REPEAT_PAUSE,chain:TURN_CHAIN}=FEEL.turn;
+export const {height:EYE_HEIGHT,settle:EYE_SETTLE_SECONDS}=FEEL.eye;
 // Headings are compass quarters: 0 north (-z), 1 east (+x), 2 south (+z), 3 west (-x).
 // A grid cell keeps this much room around the body at its centre, so no step stops with your nose on a rock (D018).
 export const GRID_CLEARANCE=1.2;
@@ -14,9 +22,15 @@ export function nearestHeading(yaw){return ((Math.round(-yaw/(Math.PI/2))%4)+4)%
 // rises continuously from zero, as t^0.8), peaks early and then slows down gently over a long second part, coming to
 // rest with zero speed and zero deceleration. Speed profile t^0.8 (1-t)^2.4 over 0.7 s, integrated into a lookup table:
 // half-way after about 0.23 s (as quick to answer as before), 90% at 0.43 s, then a slow, soft settle.
-export const TURN_PROFILE=((()=>{const n=512,out=new Float64Array(n+1);let sum=0;const v=t=>Math.pow(t,.8)*(1-t)**2.4;
- for(let k=1;k<=n;k++){sum+=(v((k-1)/n)+v(k/n))/2;out[k]=sum;}for(let k=0;k<=n;k++)out[k]/=sum;return out;})());
-const turnEase=t=>{if(t<=0)return 0;if(t>=1)return 1;const f=t*(TURN_PROFILE.length-1),k=Math.floor(f);return TURN_PROFILE[k]+(TURN_PROFILE[k+1]-TURN_PROFILE[k])*(f-k);};
+// The two exponents are turn.rise and turn.settle in feel.js; the table is worked out again only when they change.
+let turnProfile=null,profiledFor=null;
+function profile(){
+ const {rise,settle}=FEEL.turn,key=rise+','+settle;if(key===profiledFor)return turnProfile;
+ const n=512,out=new Float64Array(n+1),v=t=>Math.pow(t,rise)*(1-t)**settle;let sum=0;
+ for(let k=1;k<=n;k++){sum+=(v((k-1)/n)+v(k/n))/2;out[k]=sum;}for(let k=0;k<=n;k++)out[k]/=sum;
+ profiledFor=key;return turnProfile=out;
+}
+const turnEase=t=>{if(t<=0)return 0;if(t>=1)return 1;const p=profile(),f=t*(p.length-1),k=Math.floor(f);return p[k]+(p[k+1]-p[k])*(f-k);};
 // Cubic Hermite from 0 to 1 with start/end slopes m0/m1 (in units of the whole move per duration).
 export function hermite(w,m0,m1){const w2=w*w,w3=w2*w;return (w3-2*w2+w)*m0+(-2*w3+3*w2)+(w3-w2)*m1;}
 export function hermiteSlope(w,m0,m1){return (3*w*w-4*w+1)*m0+(6*w-6*w*w)+(3*w*w-2*w)*m1;}
@@ -40,7 +54,7 @@ export class GridWalker {
  eyeHeight(x,z){
   const h=this.world.height,r=EYE_SPREAD;let sum=h(x,z)*2,weight=2;
   for(const k of [1,.5])for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const w=k===1?.6:1;sum+=h(x+dx*r*k,z+dz*r*k)*w;weight+=w;}
-  return sum/weight+EYE_HEIGHT;
+  return sum/weight+FEEL.eye.height;
  }
  center(i,j){return [this.origin[0]+i*this.cell,this.origin[1]+j*this.cell];}
  cellOf(x,z){return [Math.round((x-this.origin[0])/this.cell),Math.round((z-this.origin[1])/this.cell)];}
@@ -64,13 +78,14 @@ export class GridWalker {
  // Starts a command. Returns 'step', 'turn', 'blocked', or null while a previous action is still playing.
  // hold: the input is still held, so the step leaves its cell at full speed instead of slowing to a stop.
  // slow: one eased cell (a flicked side-step or step back), with a short rest before the next one.
+ // run: a held flick on a far island, once it has broken into a run (D029).
  // stroll: the held-press walk forward, gliding without stops at a gentler pace.
  // look: the current look-around offset (radians); a turn starts from where the view already is and lands on the heading.
  // side: a flicked side-step; held, it glides on sideways like the walk forward, at a calmer pace.
  // chain: a fresh turn asked for during the last part of a turn (TURN_CHAIN) carries straight on from where the view is,
  // instead of waiting for the landing and the pause (D022).
- command(name,{quick=false,hold=false,slow=false,stroll=false,side=false,look=0,chain=false}={}){
-  const chaining=chain&&this.action!==null&&this.action.kind==='turn'&&TURN_COMMANDS.has(name)&&this.action.t>=this.action.duration*TURN_CHAIN;
+ command(name,{quick=false,hold=false,slow=false,run=false,stroll=false,side=false,look=0,chain=false}={}){
+  const chaining=chain&&this.action!==null&&this.action.kind==='turn'&&TURN_COMMANDS.has(name)&&this.action.t>=this.action.duration*FEEL.turn.chain;
   // The pause after a turn only spaces out repeated turns: a step may start straight away.
   if((this.action!==null&&!chaining)||!COMMANDS.includes(name)||(this.cooldown>0&&TURN_COMMANDS.has(name))||(slow&&this.rest>0))return null;
   const carry=this.carry;this.carry=null;
@@ -79,17 +94,17 @@ export class GridWalker {
    // An about-face always turns to the right, through a full half turn.
    // The yaw stays continuous (it may pass beyond ±2π): snapping it back to headingYaw() at the end of a turn
    // jumped a full circle, and the camera, interpolating between frames, drew one frame facing elsewhere.
-   const delta=target-quarters*Math.PI/2-from,base=quarters===2?TURN_AROUND_SECONDS:TURN_SECONDS;
+   const delta=target-quarters*Math.PI/2-from,base=quarters===2?FEEL.turn.about:FEEL.turn.quarter;
    this.heading=(this.heading+quarters+4)%4;this.turns++;this.yaw=from;
    this.action={kind:'turn',t:0,duration:Math.max(.22,base*Math.abs(delta)/(Math.abs(quarters)*Math.PI/2)),fromYaw:from,deltaYaw:delta};return 'turn';
   }
   const [dx,dz]=HEADINGS[(this.heading+MOVE_OFFSET[name])%4],ni=this.i+dx,nj=this.j+dz;
   const [ax,az]=this.center(this.i,this.j),[bx,bz]=this.center(ni,nj);
   if(!this.canStep(this.i,this.j,ni,nj)){
-   this.bumps++;this.action={kind:'bump',t:0,duration:BUMP_SECONDS,ax,az,dx,dz};return 'blocked';
+   this.bumps++;this.action={kind:'bump',t:0,duration:FEEL.walk.bump,ax,az,dx,dz};return 'blocked';
   }
   this.i=ni;this.j=nj;this.visited.add(this.key(ni,nj));this.steps++;
-  const duration=slow?SLOW_STEP_SECONDS:side?SIDE_STEP_SECONDS:stroll?STROLL_STEP_SECONDS:quick?QUICK_STEP_SECONDS:STEP_SECONDS;
+  const {flick,quick:hurry,run:running,glide}=FEEL.walk,duration=slow?flick:side?SIDE_STEP_SECONDS:stroll?STROLL_STEP_SECONDS:quick?hurry:run?running:glide;
   // Arriving speed carries into a step in the same direction, so a held walk never pauses between cells.
   const m0=!slow&&carry&&carry.dx===dx&&carry.dz===dz?Math.min(1.6,carry.speed*duration/this.cell):0;
   this.action={kind:'step',t:0,duration,ax,az,bx,bz,dx,dz,s0:0,m0,m1:hold&&!slow?1:0,slow};
@@ -119,10 +134,10 @@ export class GridWalker {
  // tracked without lagging below it, while the averaging removes the jolts at triangle edges. A floor keeps the eye
  // clear of crests; it is part of the target, so it is eased in rather than snapped.
  followGround(dt){
-  const target=Math.max(this.eyeHeight(this.x,this.z),this.world.height(this.x,this.z)+EYE_FLOOR);
-  const k=1-Math.exp(-dt/EYE_SETTLE_SECONDS),raw=this.groundTarget===undefined?0:(target-this.groundTarget)/dt;this.groundTarget=target;
+  const target=Math.max(this.eyeHeight(this.x,this.z),this.world.height(this.x,this.z)+FEEL.eye.height-EYE_DROP);
+  const settle=FEEL.eye.settle,k=1-Math.exp(-dt/settle),raw=this.groundTarget===undefined?0:(target-this.groundTarget)/dt;this.groundTarget=target;
   this.groundRate=(this.groundRate||0)+(raw-(this.groundRate||0))*k;
-  this.y+=(target+this.groundRate*EYE_SETTLE_SECONDS-this.y)*k;
+  this.y+=(target+this.groundRate*settle-this.y)*k;
  }
  // Advances the current animation. Returns the action kind that finished during this update, if any.
  update(dt){
@@ -138,8 +153,8 @@ export class GridWalker {
   if(a.kind==='step'){this.travelled=Math.hypot(this.x-px,this.z-pz);this.speed=this.travelled/dt;}
   if(a.t<a.duration)return null;
   // Land exactly on the grid: no accumulated drift after hundreds of steps.
-  if(a.kind==='turn'){this.yaw=Math.round((a.fromYaw+a.deltaYaw)/(Math.PI/2))*(Math.PI/2);this.cooldown=TURN_REPEAT_PAUSE;}
-  else{[this.x,this.z]=this.center(this.i,this.j);if(a.slow)this.rest=SLOW_REST_SECONDS;}
+  if(a.kind==='turn'){this.yaw=Math.round((a.fromYaw+a.deltaYaw)/(Math.PI/2))*(Math.PI/2);this.cooldown=FEEL.turn.pause;}
+  else{[this.x,this.z]=this.center(this.i,this.j);if(a.slow)this.rest=FEEL.walk.rest;}
   if(a.kind==='step'&&a.m1>0)this.carry={dx:a.dx,dz:a.dz,speed:(1-a.s0)*a.m1*this.cell/a.duration,spare:Math.max(0,spare),frame:dt};
   this.action=null;return a.kind;
  }
@@ -201,10 +216,10 @@ export function keyCommand(code){return KEY_COMMANDS[code]||null;}
 // - Walking forward and then sliding sideways in the same touch looks too.
 // - Side-steps are not gestures: the page's two faint corner buttons do them.
 // A flick that lands while a step is still playing is kept and acted on next. A short still tap is one step forward.
-export const SWIPE_DISTANCE=22,TAP_DISTANCE=10,HOLD_SECONDS=.12,TAP_SECONDS=HOLD_SECONDS,LOOK_PIXELS_PER_QUARTER=340,LOOK_LIMIT_QUARTERS=.5;
+export const {swipe:SWIPE_DISTANCE,still:TAP_DISTANCE}=FEEL.touch,{hold:HOLD_SECONDS,slide:LOOK_PIXELS_PER_QUARTER,limit:LOOK_LIMIT_QUARTERS}=FEEL.look;
 const FLICK={up:'forward',down:'back',left:'turnLeft',right:'turnRight'},HELD={up:'forward',down:'back',left:'look',right:'look'};
 export function swipeDirection(dx,dy){
- if(Math.hypot(dx,dy)<SWIPE_DISTANCE)return null;
+ if(Math.hypot(dx,dy)<FEEL.touch.swipe)return null;
  return Math.abs(dy)>=Math.abs(dx)?(dy<0?'up':'down'):(dx<0?'left':'right');
 }
 export function swipeCommand(dx,dy,held=false){const d=swipeDirection(dx,dy);return d?(held?HELD:FLICK)[d]:null;}
@@ -218,7 +233,7 @@ export class GridGesture {
  // How far the eyes have turned, in quarters (positive = right), always inside LOOK_LIMIT_QUARTERS either way.
  // A glance, not a turn (D017): it follows the finger one to one at first and then leans softly into the limit, like a
  // head turning as far as is comfortable, so it never reaches the next direction. Only a flick turns.
- get look(){if(!this.glancing)return 0;const q=this.aim+(this.command==='look'?(this.x-this.lookOrigin)/LOOK_PIXELS_PER_QUARTER:0);return LOOK_LIMIT_QUARTERS*Math.tanh(q/LOOK_LIMIT_QUARTERS);}
+ get look(){if(!this.glancing)return 0;const q=this.aim+(this.command==='look'?(this.x-this.lookOrigin)/FEEL.look.slide:0),limit=FEEL.look.limit;return limit*Math.tanh(q/limit);}
  // A glance is under way from the press-in click (still, or sliding sideways) until the finger lifts or starts to walk.
  get glancing(){return this.held&&(this.command==='look'||(this.armed&&this.command===null));}
  reset(){const id=this.clearOwner();this.contacts.clear();this.blocked=false;return id;}
@@ -238,17 +253,17 @@ export class GridGesture {
  // A still press that has lasted HOLD_SECONDS arms the held mode. Returns true once, when it arms (time to click).
  // aim: where the finger rests, as a look in quarters (the page measures it), so the glance leans toward that spot.
  arm(now,aim=0){
-  if(!this.held||this.armed||this.moved||this.command||now-this.started<HOLD_SECONDS)return false;
+  if(!this.held||this.armed||this.moved||this.command||now-this.started<FEEL.look.hold)return false;
   this.armed=true;this.aim=aim;this.lookOrigin=this.x;return true;
  }
  move(e,now){
   if(e.pointerId!==this.id)return false;
   if(e.pointerType==='mouse'&&(e.buttons&1)===0){this.end(e,now);return false;}
   const dx=e.clientX-this.origin.x,dy=e.clientY-this.origin.y;
-  if(Math.hypot(dx,dy)>TAP_DISTANCE)this.moved=true;
+  if(Math.hypot(dx,dy)>FEEL.touch.still)this.moved=true;
   const direction=swipeDirection(dx,dy);
   // Each new slide direction decides once, on the events' own times: early is a flick, after HOLD_SECONDS it is held.
-  if(direction!==this.segment){this.segment=direction;this.careful=!!direction&&now-this.started>=HOLD_SECONDS;}
+  if(direction!==this.segment){this.segment=direction;this.careful=!!direction&&now-this.started>=FEEL.look.hold;}
   const sideways=direction==='left'||direction==='right';
   // A sideways slide after a press-in looks (a quick one turns, below). From a still start the look is measured from the
   // touch origin, after a walk from where the finger is then, so the view never jumps.
@@ -268,7 +283,7 @@ export class GridGesture {
   this.contacts.delete(e.pointerId);if(!this.contacts.size)this.blocked=false;
   if(e.pointerId!==this.id)return false;
   // A quick sideways flick turns, decided only now that the finger has lifted.
-  const tap=!this.lookOnly&&!this.moved&&!this.command&&now-this.started<TAP_SECONDS,unacted=this.command&&this.command!=='look'&&!this.acted?this.command:null;
+  const tap=!this.lookOnly&&!this.moved&&!this.command&&now-this.started<FEEL.look.hold,unacted=this.command&&this.command!=='look'&&!this.acted?this.command:null;
   this.clearOwner();return tap?'tap':unacted||true;
  }
 }

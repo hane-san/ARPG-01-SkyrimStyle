@@ -212,7 +212,9 @@ with sync_playwright() as p:
  browser.close()
 
 # Keep the project-path rehearsal in the existing full browser entrypoint.
-subprocess.run([sys.executable,str(root/'tests/rename-check.py')],check=True)
+# The tuning panel (D032) is checked beside it: both are light, and each has a server and a browser of its own.
+beside=[subprocess.Popen([sys.executable,str(root/'tests'/name)]) for name in ('rename-check.py','tune-check.py')]
+assert not any([check.wait() for check in beside]),[check.args[-1] for check in beside if check.returncode]
 subprocess.run([sys.executable,str(root/'tests/bay-check.py')],check=True)
 subprocess.run([sys.executable,str(root/'tests/green-check.py')],check=True)
 subprocess.run([sys.executable,str(root/'tests/dawn-check.py')],check=True)

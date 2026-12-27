@@ -6,6 +6,7 @@ import {GREEN_TRACKS,readBars,chordLine} from '../dist/green-music.js';
 import {TRACKS,RegionMusic} from '../dist/music.js';
 import {BAY_TRACKS} from '../dist/bay-music.js';
 import {GridWalker} from '../dist/grid.js';
+import {ISLANDS} from '../dist/islands.js';
 
 const seen=greenReach(),cells=[...seen.keys()].map(k=>k.split(',').map(Number)),has=(i,j)=>seen.has(i+','+j),SIDES=[[1,0],[-1,0],[0,1],[0,-1]];
 const near=(x,z,r)=>cells.some(([i,j])=>Math.hypot(i*GREEN_CELL-x,j*GREEN_CELL-z)<=r);
@@ -90,9 +91,9 @@ test('the pieces play through the same player as the others, and the way home ke
 });
 
 test('the terrace is only fetched by the bus, says where its map comes from, and travels in the single file',async()=>{
- const source=name=>readFile(new URL('../dist/'+name,import.meta.url),'utf8'),[island,single,html]=await Promise.all(['island.js','nagi-standalone.html','index.html'].map(source));
+ const source=name=>readFile(new URL('../dist/'+name,import.meta.url),'utf8'),[island,single]=await Promise.all(['island.js','nagi-standalone.html'].map(source)),shown=ISLANDS.find(i=>i.id==='green').book.credit[1];
  assert.ok(island.split('\n').filter(l=>/^const \{.*\}=await import\(/.test(l)).every(l=>!/green|stage/.test(l)));
- assert.equal(island.match(/import\('\.\/green\.js'/g).length,1);assert.ok(!single.includes("import('./green"));assert.ok(!single.includes("import('./stage"));
+ assert.equal(island.match(/import\('\.\/'\+id\+'\.js'/g).length,1);assert.ok(!single.includes("import('./green"));assert.ok(!single.includes("import('./stage"));
  for(const name of ['stage.js','green-map.js','green-parks.js','green-scenery.js','green-look.js','green-music.js','green.js'])assert.equal(single.split(' bay['+JSON.stringify(name)+']=').length,2,name+' once');
- for(const credit of ['© OpenStreetMap contributors','ODbL','Overture Maps','標高データ'])assert.ok(html.includes(credit),credit);
+ for(const credit of ['© OpenStreetMap contributors','ODbL','Overture Maps','標高データ'])assert.ok(shown.includes(credit),credit);assert.ok(single.includes(shown));
 });

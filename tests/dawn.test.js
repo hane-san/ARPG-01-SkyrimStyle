@@ -8,6 +8,7 @@ import {readBars,chordLine,GREEN_TRACKS} from '../dist/green-music.js';
 import {TRACKS,RegionMusic} from '../dist/music.js';
 import {BAY_TRACKS} from '../dist/bay-music.js';
 import {GridWalker} from '../dist/grid.js';
+import {ISLANDS} from '../dist/islands.js';
 
 const SIDES=[[1,0],[-1,0],[0,1],[0,-1]],key=(i,j)=>i+','+j,ALL=dawnGoals.map(g=>g.id),seen=dawnReach(new Set(ALL)),cells=[...seen].map(k=>k.split(',').map(Number)),has=(i,j)=>seen.has(key(i,j));
 const near=(x,z,r)=>cells.some(([i,j])=>Math.hypot(i*DAWN_CELL-x,j*DAWN_CELL-z)<=r);
@@ -124,9 +125,9 @@ test('the pieces play through the same player as the others, and the way home ke
 });
 
 test('the island is only fetched by the plank boat, says it is imagined, stores nothing, and travels in the single file',async()=>{
- const source=name=>readFile(new URL('../dist/'+name,import.meta.url),'utf8'),names=['dawn-map.js','dawn-land.js','dawn-folk.js','dawn-myth.js','dawn-scenery.js','dawn-look.js','dawn-music.js','dawn.js'],[island,single,html,...parts]=await Promise.all(['island.js','nagi-standalone.html','index.html',...names].map(source));
+ const source=name=>readFile(new URL('../dist/'+name,import.meta.url),'utf8'),names=['dawn-map.js','dawn-land.js','dawn-folk.js','dawn-myth.js','dawn-scenery.js','dawn-look.js','dawn-music.js','dawn.js'],[island,single,...parts]=await Promise.all(['island.js','nagi-standalone.html',...names].map(source)),shown=ISLANDS.find(i=>i.id==='dawn').book.credit[1];
  assert.ok(island.split('\n').filter(l=>/^const \{.*\}=await import\(/.test(l)).every(l=>!/dawn|stage/.test(l)));
- assert.equal(island.match(/import\('\.\/dawn\.js'/g).length,1);assert.ok(!single.includes("import('./dawn"));
+ assert.equal(island.match(/import\('\.\/'\+id\+'\.js'/g).length,1);assert.ok(!single.includes("import('./dawn"));
  for(const [k,name] of names.entries()){assert.equal(single.split(' bay['+JSON.stringify(name)+']=').length,2,name+' once');assert.ok(!/localStorage|sessionStorage|document\.cookie|fetch\(/.test(parts[k]),name);}
- assert.ok(html.includes('琉球の神話')&&html.includes('架空の島')&&html.includes('実在の聖地'));
+ assert.ok(shown.includes('琉球の神話')&&shown.includes('架空の島')&&shown.includes('実在の聖地'));assert.ok(single.includes(shown));
 });
