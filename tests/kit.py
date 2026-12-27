@@ -21,9 +21,13 @@ def launch(pw,*more):
  """Without a graphics card WebGL is drawn by SwiftShader. --use-angle=swiftshader is left out on purpose: the game is drawn by
  the same renderer without it, but with it the whole page goes through that renderer too, on every frame (docs/QA.md)."""
  return pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),headless=True,args=['--no-sandbox','--enable-unsafe-swiftshader',*more])
+# How long a click or a wait may take on a machine that is busy with three other browsers. It says when to give up, not how
+# fast the game has to be: what a check expects of the game's own times is written where it is checked.
+PATIENCE=60000
 def add_code(page,code):
  """Test access and sparing painters go into this page's responses only: after the game's script, and in the single file, where
  everything is one script, just before that script ends."""
+ page.set_default_timeout(PATIENCE)
  def after(route):response=route.fetch();route.fulfill(response=response,body=response.text()+code)
  def inside(route):response=route.fetch();text=response.text();cut=text.rindex('</script>');route.fulfill(response=response,body=text[:cut]+code+text[cut:])
  page.route('**/dist/island.js*',after);page.route('**/dist/nagi-standalone.html*',inside)
@@ -44,9 +48,16 @@ def side_by_side(jobs,at_once=None):
 # times would measure the machine rather than the game. SPARING lets the simulation, the interface and the sound run on
 # every frame and really paints one picture every second and a half: enough to notice one that breaks on the way. A window
 # with a new shape is painted at once. _sparing.now() asks for the next frame, and _sparing.rest=0 for every one from now on.
+# A slow machine can need longer than that for one picture. Orders for the next one then piled up behind it, and a press of a
+# button waited for all of them. So it reads one pixel back, which waits until the picture is really there, and rests four
+# times as long as the picture took (ten seconds at most).
 SPARING="""
 const paintNow=render;let paintAgain=0;window._sparing={rest:1500,now(){paintAgain=0;}};addEventListener('resize',_sparing.now);
-render=dt=>{if(_sparing.rest&&performance.now()<paintAgain)return;paintNow(dt);paintAgain=performance.now()+_sparing.rest;};
+render=dt=>{
+ if(!_sparing.rest)return paintNow(dt);if(performance.now()<paintAgain)return;
+ const since=performance.now();paintNow(dt);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
+ const done=performance.now();paintAgain=done+Math.max(_sparing.rest,Math.min(10000,4*(done-since)));
+};
 """
 # ONCE paints one picture for every shape of the window and every island, for a check of what lies over the picture. The
 # browser reports a turned phone with its next frame, so a check that turns it must not keep the painter busy (D034).
