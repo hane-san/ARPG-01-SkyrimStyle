@@ -1,6 +1,6 @@
 // The ground of the island of the dawn flower (D031): sand, terraces, coral-stone walls with rounded corners, a hollow
 // mountain, a sea floor, a crown of roots and an isle of cloud. Geometry only; dawn-map.js has the plan.
-const {DAWN_CELL:C,HEAVEN,planAt,levelAt,bedAt,gridAt,dawnGround,dawnZone}=await import('./dawn-map.js'+new URL(import.meta.url).search);
+const {DAWN_CELL:C,HEAVEN,planAt,levelAt,standAt,bedAt,gridAt,dawnGround,dawnZone}=await import('./dawn-map.js'+new URL(import.meta.url).search);
 const {hex,blend,tone,PAINT,GROUND,LEAF}=await import('./bay-mesh.js'+new URL(import.meta.url).search);
 const {sin,cos,abs,min,max,hypot,round,floor,ceil,PI,sqrt}=Math,W=84,H=72,clamp=(v,a,b)=>max(a,min(b,v)),step=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
 export const STONE=1,TILE=6,ROCK=7,CLOTH=8,CLOUD=9;
@@ -48,26 +48,31 @@ export function bakeDawnMap(casts){
 
 // ---- Colours of the ground ----
 const SOIL=Object.fromEntries(Object.entries({sand:'f4e7c6',village:'9fbf62',wood:'78a44e',mangrove:'8f8a62',basho:'a9b45a',banyan:'6f9a4a',castle:'cdbf9c',stars:'7fa06c',star:'fff4de',cave:'c2b49c',sea:'e9e2c4',cape:'a7c863',grove:'9cba6a',hill:'86a95a'}).map(([k,v])=>[k,hex(v)]));
-function soil(i,j){const c=planAt(i,j),z=dawnZone(i,j);if('sbdUJ~q'.includes(c)&&c!==' ')return SOIL.sand;if(c==='S')return SOIL.star;if(c==='m')return SOIL.mangrove;if('aAL'.includes(c))return SOIL.sea;if('olx'.includes(c))return SOIL.cave;if('cHCOg'.includes(c)&&z==='castle')return SOIL.castle;return SOIL[z]||SOIL.wood;}
+// The lower ledges of the stair of light lie under the sea like everything around them.
+const sunk=(i,j)=>planAt(i,j)==='i'&&standAt(i,j)<-1.5;
+function soil(i,j){const c=planAt(i,j),z=dawnZone(i,j);if('sbdUJ~q'.includes(c)&&c!==' ')return SOIL.sand;if(c==='S')return SOIL.star;if(c==='m')return SOIL.mangrove;if('aAL'.includes(c)||sunk(i,j))return SOIL.sea;if('olx'.includes(c))return SOIL.cave;if('cHCOg'.includes(c)&&z==='castle')return SOIL.castle;return SOIL[z]||SOIL.wood;}
 const FLOOR_OF={s:1,b:1,d:1,U:1,q:1,'~':1,j:1,S:9,J:9,m:4,w:4,B:4,c:3,'/':3,O:3,H:3,C:0,o:6,l:6,x:6,a:7,V:7,A:7,L:7,k:8,p:8,Y:8,f:5,u:5,K:5};
-const floorOf=(i,j)=>{const c=planAt(i,j),z=dawnZone(i,j);if(FLOOR_OF[c]!==undefined)return FLOOR_OF[c];if(z==='village'||z==='grove')return 2;if(z==='basho')return 8;if(z==='banyan')return 5;if(z==='mangrove')return 4;return 0;};
+const floorOf=(i,j)=>{const c=planAt(i,j),z=dawnZone(i,j);if(FLOOR_OF[c]!==undefined)return FLOOR_OF[c];if(sunk(i,j))return 7;if(z==='village'||z==='grove')return 2;if(z==='basho')return 8;if(z==='banyan')return 5;if(z==='mangrove')return 4;return 0;};
 
 export function buildDawnLand(kit){
  const {mesh,single,rnd,P}=kit;
  // ---- Floors ----
+ // Under the stair of light the rock is cut away: it starts deeper than the ledges it climbs to.
+ const stairBed=(i,j)=>{const land=gridAt(i,j);return gridAt(i,j,true).map((h,k)=>min(land[k],h-.6));};
  // A cell that is part of a wall still has ground where the wall's corner has been rounded away.
- const near=(i,j,a,b)=>{let s=0,n=0;for(const [x,y] of [[i,j],[i+a,j],[i,j+b],[i+a,j+b]])if(flat(x,y)){const g=gridAt(x,y),u=(a+1)/2-(x-i)+0,q=(b>0===(y===j))?2:0,r=(a>0===(x===i))?2:0;void u;s+=g[q*3+r];n++;}return n?s/n:null;};
+ const near=(i,j,a,b)=>{let s=0,n=0;for(const [x,y] of [[i,j],[i+a,j],[i,j+b],[i+a,j+b]])if(flat(x,y)){const g=planAt(x,y)==='i'?stairBed(x,y):gridAt(x,y),u=(a+1)/2-(x-i)+0,q=(b>0===(y===j))?2:0,r=(a>0===(x===i))?2:0;void u;s+=g[q*3+r];n++;}return n?s/n:null;};
  const cellGrid=(i,j)=>{if(flat(i,j))return gridAt(i,j);const c=[near(i,j,-1,-1),near(i,j,1,-1),near(i,j,-1,1),near(i,j,1,1)],have=c.filter(v=>v!==null);if(!have.length)return null;const m=have.reduce((s,v)=>s+v,0)/have.length,[a,b,d,e]=c.map(v=>v??m);return [a,(a+b)/2,b,(a+d)/2,m,(b+e)/2,d,(d+e)/2,e];};
  const slope=(x,z)=>{const e=1.6,h=dawnGround(x,z),d=(a,b)=>{const v=dawnGround(x+a,z+b)-h;return abs(v)>1.5?0:v;};return [-(d(e,0)-d(-e,0)),2*e,-(d(0,e)-d(0,-e))];};
  for(let j=0;j<H;j++)for(let i=0;i<W;i++){
-  const c=planAt(i,j);if(c===' '||c==='A'&&!cellGrid(i,j))continue;const g=cellGrid(i,j);if(!g)continue;
+  const c=planAt(i,j);if(c===' '||c==='A'&&!cellGrid(i,j))continue;const land=cellGrid(i,j);if(!land)continue;
+  const g=c==='i'?stairBed(i,j):land;
   const x=i*C,z=j*C,m=mesh(x,z,levelAt(i,j)<-3?'deep':'ground').mat(GROUND,0,floorOf(i,j)),tint=.95+.09*sin(i*.9+sin(j*.7)*1.4)*sin(j*.8+i*.23),own=soil(i,j),sea=c==='~';
   const p=(a,b)=>{const X=x+(a-1)*C/2,Z=z+(b-1)*C/2;return [X,g[b*3+a]-(sea?.9*step(.35,.75,noise(X*.06,Z*.06,5)):0),Z];},shade=(a,b)=>{let q=[0,0,0],n=0;for(const [u,v] of [[0,0],[a-1,0],[0,b-1],[a-1,b-1]]){const s=planAt(i+u,j+v)===' '?own:soil(i+u,j+v);q=q.map((e,k)=>e+s[k]);n++;}return tone(q.map(e=>e/n),tint);};
   for(let b=0;b<2;b++)for(let a=0;a<2;a++){const q=[[a,b],[a,b+1],[a+1,b+1],[a+1,b]],t=(a+b)%2?[0,1,2,0,2,3]:[1,2,3,1,3,0];for(const k of t){const [u,v]=q[k],pt=p(u,v);m.put(pt,slope(pt[0]+(1-u)*.2,pt[2]+(1-v)*.2),1,shade(u,v));}}
   // Where a neighbour lies lower the edge is faced with stone, and at the reef's end it goes down into the blue.
   if(!flat(i,j))continue;
   for(const [a,b,e] of [[1,0,[[2,2],[2,1],[2,0]]],[-1,0,[[0,0],[0,1],[0,2]]],[0,1,[[0,2],[1,2],[2,2]]],[0,-1,[[2,0],[1,0],[0,0]]]]){
-   const d=planAt(i+a,j+b);if(MASS[d])continue;const o=d===' '?null:gridAt(i+a,j+b),at=([u,v])=>o?o[(b?2-v:v)*3+(a?2-u:u)]:-8;if(!e.some(q=>g[q[1]*3+q[0]]-at(q)>.03))continue;
+   const d=planAt(i+a,j+b);if(MASS[d])continue;const o=d===' '?null:d==='i'?stairBed(i+a,j+b):gridAt(i+a,j+b),at=([u,v])=>o?o[(b?2-v:v)*3+(a?2-u:u)]:-8;if(!e.some(q=>g[q[1]*3+q[0]]-at(q)>.03))continue;
    const terraces='kpY'.includes(c)||dawnZone(i,j)==='basho'&&c!=='~',cut=dawnZone(i,j)==='castle',f=mesh(x,z,'solid').mat(terraces||cut?STONE:ROCK,terraces?0:cut?1:0,terraces?120:60,i*7+j).col(terraces?hex('c9bd9e'):cut?hex('e2d6b8'):hex('d8cdb0'));
    for(let k=0;k<2;k++){const A=p(...e[k]),B=p(...e[k+1]),la=at(e[k]),lb=at(e[k+1]),rows=max(1,ceil(max(A[1]-la,B[1]-lb)/2.6)),pt=(Q,l,s)=>{const y=Q[1]+(l-Q[1])*s,out=(Q[1]-y)*(terraces?.05:cut?.08:.16)+(terraces||cut||s===0?0:(noise(Q[0]*.3,y*.4,Q[2]*.3)-.3)*1.0);return [Q[0]+a*out,y,Q[2]+b*out];};
     for(let r=0;r<rows;r++)f.quad(pt(A,la,(r+1)/rows),pt(B,lb,(r+1)/rows),pt(B,lb,r/rows),pt(A,la,r/rows),r===rows-1?[.78,.78,1,1]:1);
@@ -95,7 +100,7 @@ export function buildDawnLand(kit){
     let [a,b]=[cuts[t][0],cuts[t+1][0]];if(cuts[t][1])[a,b]=[b,a];const dx=b[0]-a[0],dz=b[1]-a[1],l=hypot(dx,dz);if(l<1e-4)continue;let nx=-dz/l,nz=dx/l;const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];
     // Outward is the side where the cell is not part of the mass.
     if(planAt(round((mid[0]+nx*1.9)/C),round((mid[1]+nz*1.9)/C))===id){nx=-nx;nz=-nz;}
-    const na=outward(a),nb=outward(b),beside=(q,n)=>[round((q[0]+n[0]*2.4)/C),round((q[1]+n[1]*2.4)/C)],[oi,oj]=beside(mid,[nx,nz]),foot=(q,n)=>{const [i,j]=beside(q,n),o=planAt(i,j);return (o===' '?-8:MASS[o]?massTop(o,...q):levelAt(i,j))-(rough?1.4:.9);},damp=(q,n)=>id==='x'&&'ol'.includes(planAt(...beside(q,n)))?1.7:2.4;
+    const na=outward(a),nb=outward(b),beside=(q,n)=>[round((q[0]+n[0]*2.4)/C),round((q[1]+n[1]*2.4)/C)],[oi,oj]=beside(mid,[nx,nz]),foot=(q,n)=>{const [i,j]=beside(q,n),o=planAt(i,j);return (o===' '?-8:MASS[o]?massTop(o,...q):o==='i'?min(...stairBed(i,j)):levelAt(i,j))-(rough?1.4:.9);},damp=(q,n)=>id==='x'&&'ol'.includes(planAt(...beside(q,n)))?1.7:2.4;
     const ya=y(...a),yb=y(...b),fa=min(foot(a,na),ya-.4),fb=min(foot(b,nb),yb-.4),inCave=id==='x'&&'ol'.includes(planAt(oi,oj)),rows=id==='x'?5:id==='C'?3:3;
     const s=mesh(cx,cz,layer).mat(id==='C'?STONE:ROCK,id==='C'?(planAt(oi,oj)==='T'||planAt(oi,oj)==='S'?2:1):inCave?210:0,id==='C'?70:0,round(mid[0]+mid[1]*3)).col(id==='C'?hex('e6dabd'):id==='A'?blend(hex('e8a594'),hex('b7c9b0'),noise(mid[0]*.08,mid[1]*.08,2)):inCave?hex('c9b79c'):hex('dbd0b6'));
     const pt=(q,n,top,low,r)=>{const yy=top+(low-top)*r,out=(rough?(noise(q[0]*.22,yy*.3,q[1]*.22)-.55)*damp(q,n)*(r===0?.2:1):(1-(1-r)**2)*(top-low)*.055+(r===0?.10:0));return [q[0]+n[0]*out,yy,q[1]+n[1]*out];};
@@ -121,7 +126,7 @@ export function buildDawnLand(kit){
   const f=outline((i,j)=>planAt(i,j)==='n',3),m0=[79.2*C,52.6*C];
   across(f,(poly,cuts)=>{const [cx,cz]=poly[0],m=mesh(cx,cz,'heaven').mat(CLOUD,0,0,1).col([1,1,1]);for(let t=2;t<poly.length;t++)for(const [x,z] of [poly[0],poly[t],poly[t-1]])m.put([x,HEAVEN+.04*sin(x*.9)*cos(z*.7),z],[.12*sin(x*.5),1,.12*cos(z*.6)]);void cuts;});
   const edge=[];across(f,(_,cuts)=>{for(let t=0;t+1<cuts.length;t+=2)edge.push([(cuts[t][0][0]+cuts[t+1][0][0])/2,(cuts[t][0][1]+cuts[t+1][0][1])/2]);});
-  edge.forEach(([x,z],k)=>{const dx=x-m0[0],dz=z-m0[1],l=hypot(dx,dz)||1,r=2.3+2.0*chance(k,3),way=abs(z-48*C)<5&&x<76*C||abs(x-79*C)<6&&z>56*C;mesh(x,z,'heaven').mat(CLOUD,0,0,k).ball(x+dx/l*r*.3,HEAVEN-r*(way?1.02:.62),z+dz/l*r*.3,r*1.25,r,r*1.25,9,6);if(k%3===0)mesh(x,z,'heaven').ball(x-dx/l*3,HEAVEN-4.6-2*chance(k,7),z-dz/l*3,4.2,3.4,4.2,9,5);});
+  edge.forEach(([x,z],k)=>{const dx=x-m0[0],dz=z-m0[1],l=hypot(dx,dz)||1,r=2.3+2.0*chance(k,3),way=abs(z-48*C)<5&&x<78.6*C||abs(x-79*C)<6&&z>56*C;mesh(x,z,'heaven').mat(CLOUD,0,0,k).ball(x+dx/l*r*.3,HEAVEN-r*(way?1.02:.62),z+dz/l*r*.3,r*1.25,r,r*1.25,9,6);if(k%3===0)mesh(x,z,'heaven').ball(x-dx/l*3,HEAVEN-4.6-2*chance(k,7),z-dz/l*3,4.2,3.4,4.2,9,5);});
   for(let k=0;k<26;k++){const a=k*2.4,q=sqrt((k+.5)/26);mesh(m0[0],m0[1],'heaven').mat(CLOUD,0,0,k).ball(m0[0]+cos(a)*q*24,HEAVEN-10-8*(1-q)-2*rnd(),m0[1]+sin(a)*q*28,7+3*rnd(),5+2*rnd(),7+3*rnd(),10,6);}
  }
  // ---- Water ----

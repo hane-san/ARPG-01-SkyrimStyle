@@ -5,7 +5,7 @@ const {Mesh,hex,blend,tone,PAINT,GROUND,LEAF,SHINE,PANEL}=await import('./bay-me
 const {sin,cos,abs,min,max,hypot,round,floor,PI,sqrt,atan2,exp}=Math,TAU=PI*2,clamp=(v,a,b)=>max(a,min(b,v)),STONE=1,ROCK=7,CLOTH=8,CLOUD=9,IKAT=10,ONE=[1,0,0,0,1,0,0,0,1];
 const turn=(a,s=1,h=s)=>[cos(a)*s,0,-sin(a)*s,0,h,0,sin(a)*s,0,cos(a)*s];
 export function buildDawnFolk(kit){
- const {rnd,mesh,glow,movers,people,P,WARM,COOL,ROSE,STAR,state,shisa,adan,palm,pick,cast}=kit,colourOf=id=>hex(dawnGoals.find(g=>g.id===id).colour),new1=(n=512)=>{const m=new Mesh(n);m.sprays=true;return m;};
+ const {rnd,mesh,glow,movers,people,P,WARM,COOL,ROSE,STAR,state,shisa,adan,palm,pick,cast,lanes:{off}}=kit,colourOf=id=>hex(dawnGoals.find(g=>g.id===id).colour),new1=(n=512)=>{const m=new Mesh(n);m.sprays=true;return m;};
  const move=(m,x,y,z,r,range,place,mirror=false)=>movers.push({...m.done(),x,y,z,r,range,mirror,place});
 
  Object.assign(kit,{move,new1,turn});
@@ -15,7 +15,7 @@ export function buildDawnFolk(kit){
   move(m,x,y+1.5,z,4,420,(t,dr)=>{const a=state.amount(g.needs,t,.2,2.6);if(a>=1)return;const s=1-a,drop=1-.7*a*a,breath=.03*sin(t*1.1+i);for(const e of [1,-1]){const o=-W*a*e;dr([x+(g.yaw?0:o),y,z+(g.yaw?-o:0)],g.yaw?[0,0,-e*s,0,drop+breath,0,1,0,0]:[e*s,0,0,0,drop+breath,0,0,0,1]);}});
   const k=new1();k.mat(SHINE,40,0,5);for(let q=0;q<5;q++){const a=q/5*TAU+PI/2,p=(u,r)=>[cos(a+u)*r,sin(a+u)*r,.02*q];k.col(tone(c,q%2?1:.88),.5);let prev=[0,0,0];for(let e=1;e<=8;e++){const v=(e/8-.5)*1.15,n=e===8?[0,0,0]:p(v,.52*sin(e/8*PI)**.6);k.strut(prev,n,.045);prev=n;}}k.col(P.white,.5).ball(0,0,0,.12,.12,.08,8,5);for(const e of [-1,1])k.strut([e*.05,-.1,0],[e*.22,-.85,.03],.03);
   move(k,x,y+1.6,z,4,420,(t,dr)=>{const a=state.amount(g.needs,t,0,2);if(a>=1)return;const s=1-a,w=yaw+a*7+.12*sin(t*.9);dr([x,y+1.58+a*2.2,z],turn(w,s*(1+.05*sin(t*2)),s));});
-  if(!arch){const n=mesh(x,z);for(const e of [-1,1]){const a=x+(g.yaw?0:e*W),b=z+(g.yaw?e*W:0),gy=dawnGround(a,b);n.mat(STONE,1,60,e+4).col(P.coral).lathe(a,gy-.4,b,[[.52,0],[.42,.5],[.34,3.0],[.46,3.15],[.44,3.4],[0,3.5]],10);n.mat(CLOTH,40,60,7).col(c).lathe(a,gy+1.9,b,[[.40,0],[.41,.5]],10);n.mat(PANEL,0,160,2).col(P.shell).ball(a,gy+3.3,b,.26,.22,.26,9,6);glow(a,gy+3.4,b,12,c,1);}}
+  if(!arch){const n=mesh(x,z);for(const e of [-1,1]){const [a,b]=off(x+(g.yaw?0:e*W),z+(g.yaw?e*W:0),1.05),gy=dawnGround(a,b);n.mat(STONE,1,60,e+4).col(P.coral).lathe(a,gy-.4,b,[[.52,0],[.42,.5],[.34,3.0],[.46,3.15],[.44,3.4],[0,3.5]],10);n.mat(CLOTH,40,60,7).col(c).lathe(a,gy+1.9,b,[[.40,0],[.41,.5]],10);n.mat(PANEL,0,160,2).col(P.shell).ball(a,gy+3.3,b,.26,.22,.26,9,6);glow(a,gy+3.4,b,12,c,1);}}
  }
 
  // ---- The sandbar that comes up out of the sea ----

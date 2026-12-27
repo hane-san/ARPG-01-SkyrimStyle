@@ -48,6 +48,16 @@ npm run check
 
 遠い島で守ること：歩けるマスへは必ず行けて、どの一歩も戻れる。重さは、どのマスからどちらを向いても、縦持ちのスマホで175万頂点まで、いちばん広い絵（横3:縦4。タブレットとパソコン）で190万まで。どちらも `npm run check` が全マスで見ている。重さで落ちたときは、いちばん重い場所のマスと向きが出るので、`?stage=<id>` でそこに立って奥の飾りを減らす。
 
+どの島でも守ること：**歩く人の目の通り道に、描くだけの物を立てない**。グリッドでは、マスの真ん中どうしを結ぶ線の上を目が通る。細い柱や草でも、その線の上にあると、目の前で切れて中が見える。
+
+- 置く前に `off(x,z,r)` に通す。線の上なら、`r` メートル脇の点が返る。そうでなければ、もとの点のまま。`r` は物の半分の幅に0.4 mほど足した値で、3.4 mまで。
+- 遠い島では部品に渡る `kit.lanes`、はじめの島では `besideLane`。どちらも `dist/grid.js` の `createLanes` でできている。
+- 乱数は、よける前に引き終える。引く数や順番が変わると、島じゅうの草木の並びが変わる。
+- `mesh.at(x,y,z,…)` の中では、真ん中からのずれで描く。木や街灯のように自分の場所を持っている部品をそこで呼ぶと、2倍遠くに立つ（緑雨の台の `outside` が見本）。
+- 通り抜けてよいのは、光（`sheer`・`glass`）と、動いて自分でよける物だけ。
+
+どれも `npm run check` と `tests/grid-check.py` が全部の一歩で見ていて、落ちたときはマスと向きと色が出る。
+
 ## 3. 新しい島を足す
 
 島は `dist/islands.js` の **台帳に1件** と、自分のファイルでできている。
@@ -55,7 +65,7 @@ npm run check
 1. **ファイル**：`dist/<id>-*.js` と、まとめ役の `dist/<id>.js`。まとめ役は `create…Stage({gl,reduced,GridWalker,visible})` を1つ書き出し、`createStage(plan,…)`（`dist/stage.js`）の結果を返す。見本は `dist/green.js`（道が開かない島）と `dist/dawn.js`（道が開く島）。
 2. **台帳**：`dist/islands.js` に1件足す。ファイルの並び、乗り物の言葉、着いたときの言葉、しおりのボタンと出典を書く。これで、読込・しおり・霧の画面・単体HTMLまでつながる。
 3. **乗り物**：`dist/island.js` に、岸に置く形（`FERRY_BERTH` などの並び）と `RIDES` の1行、地図の印を足す。霧の画面の絵を変えるなら、`dist/index.html` の `#crossing` に絵を、`dist/style.css` に `.by-<乗り物>` を足す。
-4. **検査**：`tests/<id>.test.js`（歩ける・戻れる・言葉・曲）、`tests/weight-<id>.test.js`（`holds('<id>')` の2行）、`tests/<id>-check.py`（往復・区域の絵・単体HTML）。最後の1本は `tests/kit.py` の `FarIsland` を使い、分けた部分の名前を `FAR` に1行足すと、CIでも手元でも並んで走る。見本は `tests/green-check.py`。
+4. **検査**：`tests/<id>.test.js`（歩ける・戻れる・言葉・曲）、`tests/weight-<id>.test.js`（`holds('<id>')` の2行）、`tests/clear-<id>.test.js`（`staysClear('<id>')` の2行）、`tests/<id>-check.py`（往復・区域の絵・単体HTML）。最後の1本は `tests/kit.py` の `FarIsland` を使い、分けた部分の名前を `FAR` に1行足すと、CIでも手元でも並んで走る。見本は `tests/green-check.py`。
 5. **文書**：`docs/<name>.md` に設計と、確かめたこと・創作の区別を書く。README・DESIGN・QA・ROADMAPから案内する。
 
 台帳にないファイルや、足りない言葉は `tests/feel.test.js` が落とす。

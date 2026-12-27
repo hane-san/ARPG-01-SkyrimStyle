@@ -238,6 +238,9 @@ prop('truck',77,46);prop('truck',95,40);prop('truck',38,80);prop('robot',47,60,{
  }
 }
 
+// The concrete blocks that hold the great bridge's cables: nobody walks through one (#18).
+for(const j of [14,15])for(const i of [23,26])baySolid.set(key(i,j),{kind:'anchorage'});
+
 // ---- Residents: caretaking machines and the few people who stayed ----
 export const bayResidents=Object.freeze([
  {id:'ferryman',i:54,j:41,name:'渡し守',look:'ferry',lines:['舟は、呼べば来るよ。\n急ぐ人が、いなくなったからね。','西をごらん。橋の向こうに日が沈む。\nここでは、ずっと沈みかけなんだ。']},

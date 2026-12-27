@@ -17,11 +17,11 @@ function paper(){
  const own={canvas:sheet,measureText:()=>({width:20}),createImageData:pixels,getImageData:pixels};
  sheet.getContext=()=>new Proxy(own,{get:(o,name)=>name in o?o[name]:/^create/.test(String(name))?()=>({addColorStop(){}}):()=>undefined});return sheet;
 }
+export async function onPaper(work){const had=globalThis.document;globalThis.document={createElement:paper};try{return await work();}finally{globalThis.document=had;}}
 // Every open cell, looking eight ways round. `ready(map)` may change the island first (open all of its ways, say).
 // Returns the heaviest view: its vertices, how many of them are the mirror's, and where to stand to see it.
 export async function weigh(id,{ready,aspect=PHONE,ways=8}={}){
- const had=globalThis.document;globalThis.document={createElement:paper};
- try{
+ return onPaper(async()=>{
   const island=ISLANDS.find(i=>i.id===id),map=await import('../dist/'+id+'-map.js'),module=await import('../dist/'+id+'.js');if(ready)ready(map);
   const size=map[id.toUpperCase()+'_SIZE'],sight=createSight(68),stage=module[island.create]({gl:standInCard(),reduced:false,GridWalker,visible:sight.visible}),tangent=Math.tan(34*Math.PI/180),cell=stage.walker.cell;
   let worst={vertices:0},views=0,time=1000;
@@ -34,7 +34,7 @@ export async function weigh(id,{ready,aspect=PHONE,ways=8}={}){
    }
   }
   return {...worst,views};
- }finally{globalThis.document=had;}
+ });
 }
 // The whole of a tests/weight-<island>.test.js. Each island is a file of its own because node runs files side by side.
 export function holds(id,states={'as it is':()=>{}}){

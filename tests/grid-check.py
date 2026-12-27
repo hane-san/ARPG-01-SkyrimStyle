@@ -5,11 +5,21 @@ from kit import SPARING,add_code,launch,root,serve,side_by_side,sync_playwright
 PARTS=('touch','keys')
 if len(sys.argv)<2:sys.exit(side_by_side([('grid '+name,['grid-check.py',name]) for name in PARTS]))
 part=sys.argv[1];assert part in PARTS,part
+# What the first island uploads to the graphics card, kept so that the walk through every cell can look at it (#18).
+KEEP='''window._uploads=new Map();{const P=WebGLRenderingContext.prototype,bind=P.bindBuffer,upload=P.bufferData;let bound=null;
+P.bindBuffer=function(t,b){if(t===this.ARRAY_BUFFER)bound=b;return bind.call(this,t,b);};
+P.bufferData=function(t,d,u){if(t===this.ARRAY_BUFFER&&bound&&d instanceof Float32Array)_uploads.set(bound,d);return upload.call(this,t,d,u);};}'''
 base=serve()
 # Test-only access is appended to the local response, never shipped in the game.
 probe="""
 window._gridQA={
  canStep:(i,j,ni,nj)=>walker.canStep(i,j,ni,nj),
+ // Nothing drawn stands in the walker's eye, on any step (#18, tests/eyeway.js).
+ async clear(){
+  const {Drawn,eyeways}=await import('/tests/eyeway.js'),drawn=new Drawn();
+  for(const [b,layer] of [...scenery.map(b=>[b,'scenery']),[world,'ground']]){const v=_uploads.get(b.buffer);if(v)for(let k=0;k+26<v.length;k+=27)drawn.add([v[k],v[k+1],v[k+2]],[v[k+9],v[k+10],v[k+11]],[v[k+18],v[k+19],v[k+20]],{layer,colour:[6,7,8].map(o=>Math.round(v[k+o]*255))});}
+  _uploads.clear();return eyeways(walker,drawn,CAMERA_NEAR);
+ },
  go(i,j,h){walker.action=null;walker.i=i;walker.j=j;[walker.x,walker.z]=walker.center(i,j);walker.y=walker.eyeHeight(walker.x,walker.z);if(h!==undefined){walker.heading=h;walker.yaw=-h*Math.PI/2;}},
  corridor(n){
   const seen=new Set(['0,0']),queue=[[0,0]],dirs=[[0,-1],[1,0],[0,1],[-1,0]];
@@ -111,7 +121,7 @@ with sync_playwright() as pw:
   page.locator('#begin').click();page.wait_for_timeout(300);assert not page.locator('#automap').is_visible()
   page.close()
 
-  page=browser.new_page(viewport={'width':1280,'height':800});page.on('pageerror',lambda e:errors.append(str(e)));install(page)
+  page=browser.new_page(viewport={'width':1280,'height':800});page.on('pageerror',lambda e:errors.append(str(e)));install(page);page.add_init_script(KEEP)
   page.goto(base,wait_until='networkidle');page.wait_for_function('!!window.nagi && !!nagi.grid && !!window._gridQA',timeout=30000)
   assert page.evaluate('nagi.grid.cell')==7.5
   # Layout: every road cell can be walked both ways (no prop on a road), islanders sit on free cells,
@@ -123,6 +133,9 @@ with sync_playwright() as pw:
   assert reach['places']==[] and reach['islanders']==[] and reach['scenes']==[] and reach['islandersOnGrid'],reach
   # No reachable cell off the roads stands with its nose against a rock or a wall (D018).
   assert reach['clearance']>=1.2,reach['clearance']
+  # No post, blade or sheet that is only drawn stands on a way, where it would pass through the eye (#18).
+  clear=page.evaluate('_gridQA.clear()');assert clear['cells']==reach['cells'] and clear['triangles']>300000 and clear['looks']>2000000,{**clear,'places':len(clear['places'])}
+  assert clear['places']==[],clear['places'][:20]
   print('layout:',reach['cells'],'reachable cells; all roads open; all places, islanders and scenes reachable',flush=True)
   assert 'マス目' in page.locator('.notes p').inner_text()
   page.bring_to_front()

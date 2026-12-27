@@ -2,6 +2,7 @@
 // the monuments, small things and people from bay-landmarks.js.
 const {BAY_CELL:C,BAY_GROUND:G,BAY_COASTS,BAY_SIZE,BRIDGE,bayDecks,bayRoads,baySolid,bayFloors,bayLots,bayHalls,bayProps,bayArcade,bayRandom,shoreDistance,groundHeight,beachAmount,deckAt,deckHeight,bayOpen,bayStep}=await import('./bay-map.js'+new URL(import.meta.url).search);
 const {Mesh,hex,blend,tone,PAINT,WINDOWS,GROUND,LEAF,SHINE,PANEL,MOSAIC}=await import('./bay-mesh.js'+new URL(import.meta.url).search);
+const {createLanes}=await import('./grid.js'+new URL(import.meta.url).search);
 const {buildBayLandmarks}=await import('./bay-landmarks.js'+new URL(import.meta.url).search);
 const {sin,cos,hypot,PI,max,min,abs,floor,ceil,round,sqrt}=Math;
 const key=(i,j)=>i+','+j,clamp=(v,a,b)=>max(a,min(b,v));
@@ -51,7 +52,7 @@ export function buildBayScenery(){
  // Light kinds: 0 steady, 1 breathing, 2 blinking, 3 adrift.
  const glow=(x,y,z,size,colour,kind=0)=>glows.push(x,y,z,size,colour[0],colour[1],colour[2],kind/4);
  const sign=(text,x,y,z,w,h,yaw=0,style='paint')=>signs.push({text,x,y,z,w,h,yaw,style});
- const kit={rnd,mesh,single,glow,sign,movers,people,sheer,P,C,G,ground:(x,z)=>groundHeight(x/C,z/C)};
+ const kit={rnd,mesh,single,glow,sign,movers,people,sheer,P,C,G,ground:(x,z)=>groundHeight(x/C,z/C),lanes:createLanes({cell:C,open:bayOpen,step:bayStep})};const {on,off}=kit.lanes;
  const WARM=hex('ffc27a'),COOL=hex('a8e4d8'),ROSE=hex('ff9d9a');kit.WARM=WARM;kit.COOL=COOL;kit.ROSE=ROSE;
 
  // ---- Ground and quay walls ----
@@ -87,7 +88,9 @@ export function buildBayScenery(){
    const [ax,az]=p[e],[bx,bz]=p[(e+1)%p.length],len=hypot(bx-ax,bz-az)*C,steps=round(len/3.7),nx=-(bz-az)/len*C,nz=(bx-ax)/len*C;
    for(let s=0;s<steps;s++){const pos=t=>{let i=ax+(bx-ax)*t,j=az+(bz-az)*t;const w=shoreDistance(i+nx*.09,j+nz*.09)>0?1:-1;return [i+nx*.09*w,j+nz*.09*w];},[i,j]=pos((s+.5)/steps);
     if(i<9||i>100||j<2||j>93||beachAmount(i,j)>.02||rnd()<.3)continue;if(bayDecks.some(d=>d.points.some(([u,v])=>hypot(u-i,v-j)<2.2)))continue;
-    const [u0,v0]=pos(s/steps),[u1,v1]=pos((s+1)/steps),lean=(rnd()-.5)*.25,m=mesh(i*C,j*C,'detail').mat(PAINT,190,30,s).col(rnd()<.5?P.teal:P.pale),a=[u0*C,groundHeight(u0,v0),v0*C],b=[u1*C,groundHeight(u1,v1),v1*C];
+    const [u0,v0]=pos(s/steps),[u1,v1]=pos((s+1)/steps),lean=(rnd()-.5)*.25,
+     // Where a way leads over the railing it is gone: those lengths are bent into a sheet nobody draws.
+     gone=[0,.1,.2,.3,.4,.5,.6,.7,.8,.9,1].some(t=>on((u0+(u1-u0)*t)*C,(v0+(v1-v0)*t)*C,.45)),m=(gone?new Mesh(256):mesh(i*C,j*C,'detail')).mat(PAINT,190,30,s).col(rnd()<.5?P.teal:P.pale),a=[u0*C,groundHeight(u0,v0),v0*C],b=[u1*C,groundHeight(u1,v1),v1*C];
     m.strut(a,[a[0]+lean,a[1]+1.08,a[2]],.045);for(const h of [.55,1.05])m.strut([a[0]+lean*h,a[1]+h,a[2]],[b[0],b[1]+h-(rnd()<.15?.4:0),b[2]],.03);}
   }
  }
@@ -106,10 +109,12 @@ export function buildBayScenery(){
    mesh(x,z,'trim').mat(LEAF,0,0,rnd()*255).leaves(rnd,px,py,pz,r*size*1.04,r*size*(kind==='pine'?.36:.66),r*size*1.04,round((kind==='pine'?26:34)*(.55+.5*size)),(kind==='cherry'?.34:.42)*size**.45,LEAVES[kind]);}
  }
  kit.tree=tree;kit.LEAVES=LEAVES;
+ // Pampas stands as high as the eye: blades that would cross the walker's way part a little to its side.
+ const parted=(x,z)=>{const [a,b]=off(x,z,.62);return [a-x,b-z];};
  function clump(x,z,kind,y=groundHeight(x/C,z/C)){
   const m=mesh(x,z,'near').mat(LEAF,0,0,rnd()*255),plume=kind==='susuki',n=plume?11:6;
   for(let k=0;k<n;k++){
-   const a=rnd()*PI*2,h=(plume?1.5:.45)*(.6+.7*rnd()),s=(plume?.5:.32)*(.4+rnd()),bx=x+cos(a)*s*.4,bz=z+sin(a)*s*.4,tx=x+cos(a)*s*1.7,tz=z+sin(a)*s*1.7,w=plume?.045:.055,c=plume?blend(P.straw,P.leaf2,rnd()*.5):blend(P.leaf2,P.straw,rnd());
+   const a=rnd()*PI*2,h=(plume?1.5:.45)*(.6+.7*rnd()),s=(plume?.5:.32)*(.4+rnd()),[ox,oz]=plume?parted(x+cos(a)*s*1.7,z+sin(a)*s*1.7):[0,0],bx=x+cos(a)*s*.4+ox,bz=z+sin(a)*s*.4+oz,tx=x+cos(a)*s*1.7+ox,tz=z+sin(a)*s*1.7+oz,w=plume?.045:.055,c=plume?blend(P.straw,P.leaf2,rnd()*.5):blend(P.leaf2,P.straw,rnd());
    m.col(c).tri([bx-w*sin(a),y-.05,bz+w*cos(a)],[bx+w*sin(a),y-.05,bz-w*cos(a)],[tx,y+h,tz],[.6,.6,1.08],[0,0,plume?1:.5]);
    if(plume&&k%2===0){m.col(blend(P.plume,P.pink,rnd()*.35));for(const o of [-.035,.035])m.tri([tx-o,y+h*.74,tz],[tx+o*1.3,y+h*.96,tz+o],[tx+cos(a)*.26,y+h*1.16,tz+sin(a)*.26],[.92,1.02,1.1],[.7,.9,1]);}
   }

@@ -41,6 +41,23 @@ export const ONE_SHOT=Object.freeze(new Set(['back','turnLeft','turnRight','turn
 // Movement direction relative to the current heading, in quarter turns.
 const MOVE_OFFSET={forward:0,strafeRight:1,back:2,strafeLeft:3};
 
+// Where the walker's head passes: the straight lines between the middles of cells that can be stepped between. Something
+// drawn there that is not solid goes right through the eye (#18), so every maker of scenery asks here first.
+//   on(x,z,r)    does a line pass within r of this point?
+//   off(x,z,r)   the point itself, or the one beside the line at r from it, on the side where it stood
+// `r` is the thing's own half width and about 0.4 m more. Good up to 3.4 m, a little less than half a cell.
+export function createLanes({cell=CELL,origin=[0,0],open,step}){
+ const near=(x,z,r)=>{
+  const i=Math.round((x-origin[0])/cell),j=Math.round((z-origin[1])/cell),u=x-origin[0]-i*cell,v=z-origin[1]-j*cell;if(!open(i,j))return null;
+  const eastWest=Math.abs(v)<r&&(Math.abs(u)<r||step(i,j,i+(u<0?-1:1),j)),northSouth=Math.abs(u)<r&&(Math.abs(v)<r||step(i,j,i,j+(v<0?-1:1)));
+  return eastWest||northSouth?{i,j,u,v,eastWest,northSouth}:null;
+ };
+ return {
+  on:(x,z,r)=>near(x,z,r)!==null,
+  off(x,z,r){const n=near(x,z,r);return n?[origin[0]+n.i*cell+(n.northSouth?(n.u<0?-r:r):n.u),origin[1]+n.j*cell+(n.eastWest?(n.v<0?-r:r):n.v)]:[x,z];}
+ };
+}
+
 export class GridWalker {
  constructor(world,{origin=GRID_ORIGIN,cell=CELL,i=0,j=0,heading=0,clearance=0,exempt=null,barrier=null}={}){
   this.world=world;this.clearance=clearance;this.exempt=exempt;this.barrier=barrier;this.origin=origin;this.cell=cell;this.i=i;this.j=j;this.heading=(heading%4+4)%4;
