@@ -34,8 +34,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm run build
-      # Playwright brings its own Chromium: 1.65.3 has 159, which paints these pictures much faster than the 143 of 1.57.0
-      # (QA.md). The same version stands in .claude/hooks/session-start.sh and docs/DEVELOPMENT.md.
+      # Playwright brings its own Chromium: 1.65.3 has 159. The same version stands in .claude/hooks/session-start.sh and
+      # docs/DEVELOPMENT.md.
       - run: python -m pip install playwright==1.65.3
       - run: python -m playwright install --with-deps chromium
       - name: Select Playwright Chromium
