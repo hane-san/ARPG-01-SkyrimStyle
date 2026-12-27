@@ -28,7 +28,8 @@ window._bayQA={
  eye:()=>walker.y,
  pixel(x,y){paint(0);const p=new Uint8Array(4);gl.readPixels(canvas.width*x|0,canvas.height*y|0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);return [...p];},
  async signs(){const at=n=>import(new URL('dist/'+n,location.origin+'/').href),[s,p,m]=await Promise.all(['green-scenery.js','bay-signs.js','green-map.js'].map(at)),built=s.buildGreenScenery(),out=p.paintBaySigns(built.signs,built.lightDirection,m.greenWorld.height,true);return [out.dropped,out.count];},
- go(i,j,h){walker.action=null;walker.i=i;walker.j=j;[walker.x,walker.z]=walker.center(i,j);walker.y=walker.eyeHeight(walker.x,walker.z);walker.heading=h;walker.yaw=-h*Math.PI/2;},
+ // The eyes go along at once, as on arrival: a look() straight after must not show the place just left.
+ go(i,j,h){walker.action=null;walker.i=i;walker.j=j;[walker.x,walker.z]=walker.center(i,j);walker.y=walker.eyeHeight(walker.x,walker.z);walker.heading=h;walker.yaw=-h*Math.PI/2;Object.assign(player,{x:walker.x,y:walker.y,z:walker.z,yaw:walker.yaw});resetCameraHistory();},
  // What is on the screen: how many different colours a grid of pixels has, and whether WebGL is content.
  look(){paint(0);const w=canvas.width,h=canvas.height,p=new Uint8Array(4),seen=new Set();for(let a=1;a<12;a++)for(let b=1;b<12;b++){gl.readPixels(w*a/12|0,h*b/12|0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);seen.add((p[0]>>3)+','+(p[1]>>3)+','+(p[2]>>3));}return {colours:seen.size,error:gl.getError(),vertices:drawnVertices,calls:drawCalls};},
  async peaks(){
@@ -44,6 +45,9 @@ window._bayQA={
 """
 def inject(route):
  response=route.fetch();route.fulfill(response=response,body=response.text()+probe)
+# The single file has everything in one script, so there the same access goes in just before that script ends.
+def inject_single(route):
+ response=route.fetch();text=response.text();cut=text.rindex('</script>');route.fulfill(response=response,body=text[:cut]+probe+text[cut:])
 checks=[]
 try:
  with sync_playwright() as pw:
@@ -51,7 +55,7 @@ try:
   def open_page(query='',size=(480,360),path='',mobile=False,block=False):
    context=browser.new_context(viewport={'width':size[0],'height':size[1]},has_touch=mobile,is_mobile=mobile);page=context.new_page();page._errors=[];page._asked=[]
    page.on('pageerror',lambda e:page._errors.append(str(e)));page.on('request',lambda r:page._asked.append(r.url))
-   page.route('**/dist/island.js*',inject)
+   page.route('**/dist/island.js*',inject);page.route('**/dist/nagi-standalone.html*',inject_single)
    if block:page.route('**/dist/green.js*',lambda route:route.abort())
    page.goto(base+path+query,wait_until='load');page.wait_for_function("document.querySelector('#begin').disabled===false",timeout=60000);return page
   settled=lambda page,cond:page.wait_for_function(cond+'&&!nagi.grid.busy',timeout=30000)
@@ -139,6 +143,7 @@ try:
 
    # 8. The single file carries both far islands; free walking ignores the bus; a bus that cannot come leaves you on the island.
    page=open_page('?stage=green',path='dist/nagi-standalone.html');page.locator('#begin').click();assert page.evaluate('[nagi.stage,nagi.region]')==['green','terminus']
+   view=page.evaluate('_bayQA.look()');assert view['error']==0 and view['colours']>25 and view['vertices']>20000,view;painted(page)
    page.keyboard.press('h');page.locator('#take-bus').click();sail(page,'island');page.keyboard.press('h');page.locator('#take-ferry').click();sail(page,'bay')
    assert not [u for u in page._asked if '/green' in u or '/bay' in u or '/stage' in u];assert not page._errors,page._errors;page.context.close()
    page=open_page('?grid=0&stage=green');page.locator('#begin').click();assert page.evaluate("[nagi.stage,document.querySelector('#take-bus').hidden]")==['island',True];page.context.close()

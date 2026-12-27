@@ -6850,7 +6850,7 @@ const P=DAWN_PAL;
 
 function buildDawnScenery(state){
  const rnd=dawnRandom(1713),chunks=[],buckets=new Map(),glows=[],signs=[],movers=[],people=[],casts=[],sheer=new Mesh(2048),SPAN=8*C;
- const LAYERS={solid:{range:900,mirror:true},wood:{range:900,mirror:80},stem:{range:235,mirror:false},detail:{range:125,mirror:false},trim:{range:165,mirror:false},near:{range:85,mirror:false},far:{range:4000,mirror:true},ground:{range:900,mirror:false},deep:{range:330,mirror:false},heaven:{range:4000,mirror:false}};
+ const LAYERS={solid:{range:900,mirror:130},wood:{range:900,mirror:48},stem:{range:180,mirror:false},detail:{range:125,mirror:false},trim:{range:128,mirror:false},near:{range:78,mirror:false},far:{range:4000,mirror:true},ground:{range:900,mirror:false},deep:{range:330,mirror:false},heaven:{range:4000,mirror:false}};
  const mesh=(x,z,layer='solid')=>{const k=layer+':'+floor(x/SPAN)+','+floor(z/SPAN);let m=buckets.get(k);if(!m){m=new Mesh();m.sprays=true;m.layer=layer;buckets.set(k,m);}m.sway=0;return m;};
  const single=(layer='solid')=>{const m=new Mesh();m.sprays=true;m.layer=layer;buckets.set(layer+':own'+buckets.size,m);return m;};
  const glow=(x,y,z,size,colour,kind=0)=>glows.push(x,y,z,size,colour[0],colour[1],colour[2],kind/4);
