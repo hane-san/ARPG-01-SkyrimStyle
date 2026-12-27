@@ -1,7 +1,7 @@
 # 検証手順と限界
 
 対象SHA、環境、コマンド、成功/失敗/未実行と理由、実際の観測をPRへ残す。
-実行方法は [DEVELOPMENT.md](DEVELOPMENT.md)。ゲームソースと検証コードを区別し、テスト用アクセスを本番配布しない。
+実行方法は [DEVELOPMENT.md](DEVELOPMENT.md)。変えたあとに実際に歩いて確かめる手順は [/verify](../.claude/skills/verify/SKILL.md)（Claude Code用。ほかのAIや人も同じ手順で使える）。ゲームソースと検証コードを区別し、テスト用アクセスを本番配布しない。
 
 ## 現行チェック
 
