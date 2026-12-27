@@ -156,11 +156,13 @@ with sync_playwright() as p:
     if phone.locator('#travel-book').evaluate('(e)=>e.open'):
         phone.locator('#close-book').tap()
     captions = phone.evaluate('_journeyQA.captions')
-    layouts = [(320,480,20,0,0),(320,568,44,34,0),(390,844,44,34,0),(430,932,59,34,0),(667,375,0,21,44),(844,390,0,21,44)]
+    layouts = [(320,480,20,0,0),(320,568,44,34,0),(390,844,44,34,0),(430,932,59,34,0),(768,1024,24,20,0),(1024,768,24,20,0)]
     for width, height, top, bottom, side in layouts:
         phone.set_viewport_size({'width':width,'height':height})
         phone.evaluate('([t,b,s])=>{for(const [k,v] of Object.entries({top:t,bottom:b,left:s,right:s}))document.documentElement.style.setProperty("--safe-"+k,v+"px");}', [top,bottom,side])
-        if height > width:
+        frame = min(width, height*.75)
+        left = (width-frame)/2
+        if width < 700:
             bottoms = phone.evaluate('_journeyQA.captionBottoms()')
             assert len(bottoms) == len(captions) and all(shown and tall > 30 for _, _, tall, shown in bottoms), bottoms[:3]
             for words, lowest, _, _ in bottoms:
@@ -169,7 +171,7 @@ with sync_playwright() as p:
         phone.locator('#open-book').tap()
         box = phone.locator('#travel-book').bounding_box()
         assert phone.locator('#travel-book').evaluate('(e)=>e.scrollTop') == 0, 'book opened below its heading'
-        assert box['x'] >= side and box['x'] + box['width'] <= width-side+1, (width,height,box)
+        assert box['x'] >= left+side and box['x'] + box['width'] <= left+frame-side+1, (width,height,box)
         assert box['y'] >= top and box['y'] + box['height'] <= height-bottom+1, (width,height,box)
         for selector in ['#close-book','#sound-toggle','#subtitles-toggle','#resume-journey']:
             rect = phone.evaluate('''selector=>{const n=document.querySelector(selector);n.scrollIntoView({block:'nearest'});

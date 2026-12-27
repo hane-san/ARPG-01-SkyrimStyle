@@ -47,14 +47,14 @@ with sync_playwright() as pw:
  page.get_by_role('button',name='ぜんぶ戻す').tap();page.wait_for_function('location.search==="?probe=kept&tune=1"',timeout=5000);assert page.locator('#tune .changed').count()==0
  assert page.evaluate('Object.keys(localStorage).length+Object.keys(sessionStorage).length')==0 and not page._errors,page._errors
  page.close()
- # A link carries its numbers, also into the single file; on its side a phone keeps the panel at the edge.
- single=open_page('dist/nagi-standalone.html?tune=eye.lift:0,turn.quarter:0.9',(844,390));start(single);single.get_by_role('button',name='調整',exact=True).tap()
+ # A link carries its numbers, also into the single file; a wide window keeps the panel inside the upright picture.
+ single=open_page('dist/nagi-standalone.html?tune=eye.lift:0,turn.quarter:0.9',(1024,768));start(single);single.get_by_role('button',name='調整',exact=True).tap()
  single.locator('#tune select').select_option('turn');assert single.locator('[data-knob="turn.quarter"] output').inner_text()=='0.9 秒（もと 0.7）'
- b=single.locator('#tune .sheet').bounding_box();assert b['x']+b['width']<=844/2,b
+ b=single.locator('#tune .sheet').bounding_box();assert b['x']>=(1024-576)/2 and b['x']+b['width']<=(1024+576)/2 and b['y']+b['height']<=768/2,b
  for bar in ('#side-left','#open-book','#step-back','#automap','#side-right'):
   o=single.locator(bar).bounding_box();assert o and (b['y']+b['height']<=o['y'] or b['x']+b['width']<=o['x']),(bar,o,b)
  single.set_viewport_size({'width':390,'height':844});single.wait_for_timeout(400);flat=lift(single);single.locator('#tune select').select_option('eye')
  up=single.locator('[data-knob="eye.lift"]').get_by_role('button',name='を上げる');up.scroll_into_view_if_needed();up.tap();up.tap();assert far_apart(lift(single),flat)>.01,'the single file reads the same numbers'
  assert not single._errors,single._errors
  browser.close()
-print('tuning panel: absent by default; upper half only, live values, address only, scrolling, walking on, travel book, reset, single file and landscape passed',flush=True)
+print('tuning panel: absent by default; upper half only, live values, address only, scrolling, walking on, travel book, reset, single file and a wide window passed',flush=True)

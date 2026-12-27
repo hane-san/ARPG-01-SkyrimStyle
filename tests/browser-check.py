@@ -54,21 +54,26 @@ with sync_playwright() as p:
  assert page.evaluate('nagi.release')=='2026-10-18-movement-core'
  page.wait_for_function('!!window._nagiVP')
  assert abs(page.evaluate('2*Math.atan(1/_nagiVP[5])*180/Math.PI')-68)<.001
- # Portrait, compact phones, tablet, and notched landscape: no overlap, clipping, or scrolling.
- for width,height,top,bottom,side in [(320,568,0,0,0),(320,568,44,34,0),(360,640,0,0,0),(390,844,44,34,0),(430,932,44,34,0),(768,1024,24,20,0),(667,375,0,21,44),(844,390,0,21,44)]:
+ # Compact phones, tablets either way round, and wide windows that keep the picture upright in the middle (D034): no
+ # overlap, clipping, or scrolling.
+ for width,height,top,bottom,side in [(320,568,0,0,0),(320,568,44,34,0),(360,640,0,0,0),(390,844,44,34,0),(430,932,44,34,0),(768,1024,24,20,0),(1024,768,24,20,0),(800,480,0,0,0),(1440,900,0,0,0)]:
   page.set_viewport_size({'width':width,'height':height})
   page.evaluate('([t,b,s])=>{const e=document.documentElement;for(const [k,v] of Object.entries({top:t,bottom:b,left:s,right:s}))e.style.setProperty("--safe-"+k,v+"px");}',[top,bottom,side])
   boxes=page.evaluate('Object.fromEntries(["#begin",".notes",".folio",".edition"].map(q=>{const r=document.querySelector(q).getBoundingClientRect();return [q,{x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height}]}))')
-  for name,r in boxes.items():assert r['x']>=-1 and r['y']>=-1 and r['right']<=width+1 and r['bottom']<=height-bottom+1,(width,height,name,r)
+  frame=min(width,height*.75);left=(width-frame)/2
+  for name,r in boxes.items():assert r['x']>=left-1 and r['y']>=-1 and r['right']<=left+frame+1 and r['bottom']<=height-bottom+1,(width,height,name,r)
   button,notes=boxes['#begin'],boxes['.notes']
   overlap=min(button['right'],notes['right'])-max(button['x'],notes['x'])>1 and min(button['bottom'],notes['bottom'])-max(button['y'],notes['y'])>1
   assert not overlap,(width,height,boxes)
   assert button['height']>=44
   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth && document.documentElement.scrollHeight<=innerHeight')
   if width==390:page.screenshot(path=str(root/'mobile-safe-title.png'))
-  if width==667:page.screenshot(path=str(root/'mobile-landscape-title.png'))
+  if width==1024:page.screenshot(path=str(root/'tablet-wide-title.png'))
+ # A phone on its side shows the page that asks for it to stand (the rest of that is in upright-check.py).
+ for width,height in [(667,375),(844,390)]:
+  page.set_viewport_size({'width':width,'height':height});assert page.locator('#upright').is_visible() and not page.locator('#begin').is_visible()
  page.set_viewport_size({'width':1440,'height':900});page.evaluate('document.documentElement.removeAttribute("style")')
- print('title: compact portrait, safe areas, landscape and tablet layouts passed',flush=True)
+ print('title: compact portrait, safe areas, tablet and wide layouts, and a phone on its side passed',flush=True)
  page.screenshot(path=str(root/'arrival.png'))
  page.locator('#begin').click()
  page.wait_for_function("getComputedStyle(document.querySelector('#arrival')).visibility === 'hidden'",timeout=15000)
