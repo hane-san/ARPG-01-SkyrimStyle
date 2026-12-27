@@ -31,6 +31,9 @@ window._gridQA={
   const made=[],delay=audioCtx.createDelay,ring=audioCtx.createOscillator,was=[player.x,player.z],at=(x,z)=>{player.x=x;player.z=z;made.length=0;},out={},step=()=>{footstep(surfaceAt(player.x,player.z),5);return made.length;},wait=()=>{for(let k=0;k<900;k++)updateNearSounds(1/60);return made.length;};
   audioCtx.createDelay=function(t){made.push(t);return delay.call(this,t);};audioCtx.createOscillator=function(){made.push(0);return ring.call(this);};
   at(...cellCentre(-1,-3));out.road=step();at(...cellCentre(...BYWAYS.cloister));out.passage=step();at(...cellCentre(0,0));out.away=wait();at(...cellCentre(...BYWAYS.hut));out.hut=wait()>0;
+  // Running water and the sails of the pinwheels are heard beside them and not from the landing; the paddles knock as the wheel turns (D037).
+  const heard=(i,j)=>{at(...cellCentre(i,j));wait();return [nearLevels.water,nearLevels.sails];},[farWater,farSails]=heard(0,0),[wheel]=heard(6,-13),[,sails]=heard(-4,-7);out.loops=[farWater===0,farSails===0,wheel>.4,sails>.1];
+  at(...cellCentre(6,-13));const before=knocks,then=time;for(let k=0;k<240;k++){time+=1/60;updateNearSounds(1/60);}time=then;out.knocks=knocks-before>=2&&knocks-before<=5;
   delete audioCtx.createDelay;delete audioCtx.createOscillator;[player.x,player.z]=was;return out;
  },
  // How much of a picture changes between two eyes, and between two moments.
@@ -153,18 +156,20 @@ with sync_playwright() as pw:
   # No reachable cell off the roads stands with its nose against a rock or a wall (D018).
   assert reach['clearance']>=1.2,reach['clearance']
   # The byways (D036). The glass house can be entered from the road and left by its north door.
-  byways=page.evaluate('_gridQA.byways()');assert byways=={'way':True,'rock':[],'floors':['sand','stone','stone','grass'],'hangings':6,'outside':0},byways
+  byways=page.evaluate('_gridQA.byways()');assert byways=={'way':True,'rock':[],'floors':['sand','stone','stone','grass'],'hangings':18,'outside':0},byways
   # Where the eye stands exactly on an edge of the sea or the ground, half the picture used to be smeared with its colour.
   smeared=[page.evaluate('([i,j,h])=>_gridQA.smeared(i,j,h)',at) for at in ([-1,-4,2],[25,-28,2],[1,-52,0])];assert max(smeared)<.05,smeared
   # The shadows of the clouds drift, and what hangs under the eaves of the hut swings.
   assert page.evaluate('_gridQA.stirs(2,-12,0)')>.01
+  # So do the wheel at the end of the channel and the washing in the back lane (D037).
+  moving=[page.evaluate('([i,j,h])=>_gridQA.stirs(i,j,h)',at) for at in ([6,-14,2],[-1,-6,1])];assert min(moving)>.01,moving
   # No post, blade or sheet that is only drawn stands on a way, where it would pass through the eye (#18).
   clear=page.evaluate('_gridQA.clear()');assert clear['cells']==reach['cells'] and clear['triangles']>300000 and clear['looks']>2000000,{**clear,'places':len(clear['places'])}
   assert clear['places']==[],clear['places'][:20]
   # Under reduced motion the same view stands still.
   still=browser.new_page(viewport={'width':330,'height':440},reduced_motion='reduce');still.on('pageerror',lambda e:errors.append(str(e)));install(still)
   still.goto(base,wait_until='networkidle');still.wait_for_function('!!window._gridQA',timeout=30000)
-  assert still.evaluate('_gridQA.stirs(2,-12,0)')==0;still.close()
+  assert [still.evaluate('([i,j,h])=>_gridQA.stirs(i,j,h)',at) for at in ([2,-12,0],[6,-14,2],[-1,-6,1])]==[0,0,0];still.close()
   print('layout:',reach['cells'],'reachable cells; all roads open; all places, islanders and scenes reachable',flush=True)
   assert 'マス目' in page.locator('.notes p').inner_text()
   page.bring_to_front()
@@ -174,7 +179,7 @@ with sync_playwright() as pw:
   page.wait_for_function("document.hasFocus() && document.activeElement===document.querySelector('#world') && !document.hidden",timeout=15000)
   # Steps come back twice in the stone passage and nowhere else; the vessels ring only for whoever is near the hut (D036).
   page.wait_for_function("nagi.audioState==='running'",timeout=15000)
-  assert page.evaluate('_gridQA.sounds()')=={'road':0,'passage':2,'away':0,'hut':True}
+  assert page.evaluate('_gridQA.sounds()')=={'road':0,'passage':2,'away':0,'hut':True,'loops':[True]*4,'knocks':True}
   start=page.evaluate('nagi.position');assert cell(page)==(0,0) and start['yaw']==0 and page.evaluate('nagi.grid.road')
   assert page.locator('#automap').is_visible() and page.evaluate('nagi.grid.automap')
   box=page.locator('#automap').bounding_box();assert box['width']>=140,box

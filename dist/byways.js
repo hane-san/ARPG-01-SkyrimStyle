@@ -1,4 +1,4 @@
-// Byways of the small first island (Issue #21, D036): eight places where one step, one turn or a roof overhead changes what
+// Byways of the small first island (Issue #21, D036, D037): places where one step, one turn or a roof overhead changes what
 // is seen. Grid travel only. Everything stands on cells that were taken already, on the borders between cells or overhead,
 // so no step that was possible is lost. Own seed: the older seeded layout keeps every position.
 // The light comes from the south-west, so what is drawn as a shadow lies to the north-east.
@@ -8,8 +8,13 @@ export const BYWAYS=Object.freeze({cloister:[-2,-3],glasshouse:[-4,-3],tree:[-2,
  frames:[[-2.5,-1],[-4.5,-1],[-7.65,-1]],
  // The bend cut into the pinwheel hill, as the lines its rock faces follow (in cells; the rock lies to the left).
  cutting:[[[-4.5,-8.45],[-4.5,-9.5],[-5.55,-9.5]],[[-5.6,-10.5],[-3.5,-10.5],[-3.5,-9.5],[-2.45,-9.5]]],
+ // The water of the terraces: corners the aqueduct stands on (in cells), the wheel at the end of the channel and, further off,
+ // the bowl on four legs, the row of columns and the back lane of the hamlet.
+ aqueduct:[[.5,-15.5],[1.5,-15.5],[2.5,-15.5],[2.5,-14.5],[2.5,-13.68]],wheel:[5.46,-12.74],bowl:[1,-10],columns:-17.5,lane:[0,-6],
  // Sides of road cells the rock takes, so no fence is set there.
  faced:['-4,-10>-3,-10','-4,-10>-4,-11','-4,-9>-5,-9','-5,-10>-5,-9','-5,-10>-5,-11','-3,-9>-3,-10']});
+// How fast the wheel at the end of the channel turns, in radians a second.
+export const WHEEL_RATE=.32;
 // The shadow of the clouds at a spot of the ground, 0 to 1: broad patches about fifty metres wide that drift with the wind.
 // With reduced motion the clock stands still, and so do they.
 export const cloudShade=`float cloudShade(vec2 at,float clock){
@@ -17,7 +22,12 @@ export const cloudShade=`float cloudShade(vec2 at,float clock){
  float c=sin(w.x+1.3*sin(w.y*.83+.4))+sin(w.y*1.21-.9*sin(w.x*.61))+.45*sin((w.x+w.y)*2.1);
  return smoothstep(.35,1.45,c);
 }`;
-export function buildByways({box,cone,sphere,branch,quad,tri,height,hex,sceneryBatch,addBox,addCircle,cellCentre,CELL:C,hang}){
+// The one shade that stays: under the great bowl, thrown to the north-east over road, sand and bench alike. Only what lies
+// lower than the bowl is in it.
+export const bowlShade=(x,z)=>`float bowlShade(vec3 p){
+ return p.y<3.4?1.-smoothstep(3.1,4.5,length(p.xz-vec2(${(x+SHADOW[0]*2.4).toFixed(2)},${(z+SHADOW[1]*2.4).toFixed(2)}))):0.;
+}`;
+export function buildByways({box,cone,sphere,branch,quad,tri,height,hex,sceneryBatch,addBox,addCircle,cellCentre,CELL:C,hang,turn,fall}){
  let seed=771203;const rnd=(a,b)=>{seed=(1664525*seed+1013904223)>>>0;return a+(b-a)*seed/4294967296;};
  const {sin,cos,PI,min,max,hypot,abs}=Math,blend=(a,b,t)=>a.map((v,k)=>v+(b[k]-v)*t),tone=(c,t)=>c.map(v=>min(1,v*t));
  const LIME=hex('d5d0bf'),OLD=hex('b3b2a4'),SHADE=hex('6d7573'),MOSS=hex('93a285'),WOOD=hex('8c7b66'),PALE=hex('b9ab92'),CREAM=hex('ece4d0'),LEAF=[hex('7f9d78'),hex('93ae83'),hex('a9bd8b'),hex('6f8f77')],BRASS=hex('c3a56c');
@@ -167,5 +177,131 @@ export function buildByways({box,cone,sphere,branch,quad,tri,height,hex,sceneryB
    for(const s of [-1,1]){const d=[.93,s*.36],p=(u,h)=>[x+.1+d[0]*u*1.75,y+h,z+s*(W+.1)+d[1]*u*1.75];quad(p(0,.65),p(1,.65),p(1,3.05),p(0,3.05),blue);for(let k=0;k<9;k++)quad(p(.1,.85+k*.24),p(.9,.85+k*.24),p(.9,.93+k*.24),p(.1,.93+k*.24).map((v,q)=>q===0?v+.01:v),hex('b9cdd2'));}
    {const q=z-1.1,h=y+.64;cone(x,h,q,.1,.15,.22,hex('c58f86'),9);spray(x,h+.24,q,7,.34,.07,.9);sphere(x,h+.55,q,.07,.07,.07,CREAM,6,4);}
    sceneryBatch(x,z,7);}
+ }
+
+ // Water that lies on the ground as a ribbon, a little above it, and the stones that hold it.
+ const WATER=hex('a8c8c9'),FOAM=hex('e2ece8'),WET=hex('8f9c97'),ribbon=(pts,w,lift=.07,c=WATER)=>{for(let k=1;k<pts.length;k++){const [a,b]=[pts[k-1],pts[k]],l=hypot(b[0]-a[0],b[1]-a[1]),nx=-(b[1]-a[1])/l*w/2,nz=(b[0]-a[0])/l*w/2,n=max(1,Math.round(l/.7));for(let q=0;q<n;q++){const u=[0,1].map(t=>{const e=(q+t)/n,x=a[0]+(b[0]-a[0])*e,z=a[1]+(b[1]-a[1])*e;return [ground(x+nx,z+nz,lift),ground(x-nx,z-nz,lift)];});quad(u[0][0],u[0][1],u[1][1],u[1][0],c);}}};
+ // Falling water: a still sheet, and light streaks that slide down before it. A streak that leaves the foot goes on under the ground.
+ const cascade=(x,z,top,foot,w,r,alongX=true,speed=2.1)=>{const at=(u,y,o)=>alongX?[x+u,y,z+o]:[x+o,y,z+u];for(const o of [-.03,.03])quad(at(-w/2,top,o),at(w/2,top,o),at(w*.42,foot,o),at(-w*.42,foot,o),o>0?WATER:tone(WATER,1.04));
+  sceneryBatch(x,z,r);const P=.52,rows=Math.ceil((top-foot)/P),streaks=[0,1,2,3].map(q=>[(-.38+q*.25+rnd(-.05,.05))*w,((q*7)%4)*P/4,rnd(.16,.3)]);for(let k=0;k<=rows;k++)for(const [u,late,h] of streaks){const y=-k*P-late;for(const o of [-.06,.06])quad(alongX?[u,y,o]:[o,y,u],alongX?[u+.045,y,o]:[o,y,u+.045],alongX?[u+.03,y-h,o]:[o,y-h,u+.03],alongX?[u+.01,y-h,o]:[o,y-h,u+.01],FOAM);}
+  fall(x,top,z,P,speed,rows*P+1);};
+
+ // 05. The water of the terraces comes from a spring under the old tree on the headland, high over the road on five piers. The
+ // road goes under it twice, first southwards and then to the east, and there it drips.
+ {
+  const at=BYWAYS.aqueduct.map(([i,j])=>cellCentre(i,j)),BED=[8.72,8.58,8.44,8.3,8.16],H=.5,T=.52,rise=2.15,N=12,stone=[LIME,tone(LIME,.95),OLD,tone(LIME,1.03)];
+  for(let k=0;k<at.length;k++){
+   const [x,z]=at[k],y=height(x,z),spring=BED[k]-.62-rise;
+   // A pier: a broad foot, four courses that grow narrower, a ledge where the arches begin.
+   box(x,y-.7,z,1.5,1.05,1.5,OLD);const h=max(.3,spring-y-.35),rows=max(1,Math.round(h/.95));for(let q=0;q<rows;q++)box(x,y+.35+h*q/rows,z,1.04-.0*q,h/rows-.05,1.04,stone[(q+k)%4]),box(x,y+.35+h*(q+1)/rows-.05,z,.98,.05,.98,SHADE);
+   box(x,spring,z,1.3,.17,1.3,CREAM);box(x,spring+.17,z,1.04,BED[k]-spring-.17,1.04,stone[k%4]);addBox(x,z,.52,.52,'byway-aqueduct');
+   for(let q=0;q<4;q++){const a=rnd(0,PI*2);spray(x+cos(a)*.78,y+rnd(.0,.12)+.3,z+sin(a)*.78,5,rnd(.35,.6),.07,.7);}
+  }
+  sceneryBatch(...at[2],18);
+  for(let k=0;k+1<at.length;k++){
+   const [a,b]=[at[k],at[k+1]],l=hypot(b[0]-a[0],b[1]-a[1]),dx=(b[0]-a[0])/l,dz=(b[1]-a[1])/l,bed=u=>BED[k]+(BED[k+1]-BED[k])*u/l,P=(u,y,v)=>[a[0]+dx*u-dz*v,y,a[1]+dz*u+dx*v],w=l/2-H;
+   const arc=(t,g=0)=>{const q=t/N*PI;return [l/2-cos(q)*(w+g),bed(l/2)-.62-rise+sin(q)*(rise+g)];};
+   for(let t=0;t<N;t++){const [u,p]=arc(t),[v,q]=arc(t+1);quad(P(u,p,-T),P(v,q,-T),P(v,q,T),P(u,p,T),tone(SHADE,1.16+.14*sin(t/N*PI)));
+    for(const s of [-1,1]){quad(P(u,p,s*T),P(v,q,s*T),P(v,bed(v),s*T),P(u,bed(u),s*T),stone[(t*3+k+(s>0?1:0))%4]);const [u2,p2]=arc(t,.34),[v2,q2]=arc(t+1,.34),o=s*(T+.05);quad(P(u,p,o),P(v,q,o),P(v2,q2,o),P(u2,p2,o),t%2?CREAM:OLD);quad(P(u,p,s*T),P(v,q,s*T),P(v,q,o),P(u,p,o),tone(CREAM,.86));}}
+   // The channel on top: a ledge, two low walls and the water between them.
+   const strip=(v0,v1,lo,hi,c)=>{const n=6;for(let q=0;q<n;q++){const u=l*q/n,v=l*(q+1)/n;for(const s of [v0,v1])quad(P(u,bed(u)+lo,s),P(v,bed(v)+lo,s),P(v,bed(v)+hi,s),P(u,bed(u)+hi,s),tone(c,q%2?1:.96));quad(P(u,bed(u)+hi,v0),P(v,bed(v)+hi,v0),P(v,bed(v)+hi,v1),P(u,bed(u)+hi,v1),c);quad(P(u,bed(u)+lo,v0),P(v,bed(v)+lo,v0),P(v,bed(v)+lo,v1),P(u,bed(u)+lo,v1),tone(c,.8));}};
+   strip(-T-.14,T+.14,0,.13,CREAM);for(const s of [-1,1])strip(s*T-(s>0?.2:0),s*T+(s<0?.2:0),.13,.52,LIME);quad(P(0,bed(0)+.34,-T+.2),P(l,bed(l)+.34,-T+.2),P(l,bed(l)+.34,T-.2),P(0,bed(0)+.34,T-.2),WATER);
+   // Where it leaks the stone is dark and small ferns have taken hold.
+   for(const [u,s,h] of [[l*.24,1,1.5],[l*.79,-1,1.9],[l*.63,1,.9]]){const o=s*(T+.012),foot=arc(N*(u-H)/(l-2*H))[1]+.4,y=bed(u);quad(P(u-.16,y,o),P(u+.2,y,o),P(u+.09,max(foot,y-h),o),P(u-.03,max(foot,y-h),o),WET);const e=P(u,y+.05,s*(T+.16));spray(...e,6,.42,.06,.1);}
+   for(let q=0;q<7;q++){const e=P(rnd(.6,l-.6),bed(l/2)+.5,(q%2?1:-1)*(T-.08));spray(...e,4,rnd(.2,.42),.05,.9);}
+   sceneryBatch((a[0]+b[0])/2,(a[1]+b[1])/2,l/2+5);
+   // Drops: they gather on the ledge beside the way under the arch and let go, one after another.
+   if(k===1||k===2)for(const [u,s] of [[l*.24,1],[l*.79,-1]]){const [x,,z]=P(u,0,s*(T+.17)),g=1.15,n=Math.ceil((bed(u)-height(x,z))/g);for(let q=0;q<=n;q++){const y=-q*g-(q%2)*.4;for(const [p,o] of [[.018,0],[0,.018]])tri([-p,y-.13,-o],[p,y-.13,o],[0,y,0],FOAM);}fall(x,bed(u),z,2*g,3.1,n*g+2);for(let q=0;q<7;q++){const c=q/7*PI*2,e=(q+1)/7*PI*2;tri(ground(x,z,.03),ground(x+cos(c)*.36,z+sin(c)*.3,.03),ground(x+cos(e)*.36,z+sin(e)*.3,.03),blend(WATER,WET,.35));}sceneryBatch(x,z,1,true);}
+  }
+  // At the turn the water rests in a stone box.
+  {const [x,z]=at[2],y=BED[2];box(x,y+.02,z,1.72,.62,1.72,LIME);box(x,y+.64,z,1.5,.03,1.5,WATER);for(const s of [-1,1]){box(x+s*.8,y+.6,z,.2,.18,1.8,CREAM);box(x,y+.6,z+s*.8,1.8,.18,.2,CREAM);}sceneryBatch(x,z,3);}
+  // The spring: mossy boulders, and water that wells up between them.
+  {const [x,z]=at[0],sx=x-2.3,sz=z-1.15,y=height(sx,sz);for(const [a,b,h,q] of [[-.7,-.5,.75,.8],[.35,-.8,.6,.75],[-.55,.55,.55,.7],[.1,.1,.85,.62],[.75,.5,.3,.55]])sphere(sx+a,y+h*.55,sz+b,q,h*.8,q*.9,blend(OLD,MOSS,.25+.1*q),7,4);
+   branch([sx+.2,BED[0]+.42,sz+.1],[x-.4,BED[0]+.36,z-.1],.3,LIME);quad([sx+.1,BED[0]+.74,sz-.1],[sx+.2,BED[0]+.74,sz+.35],[x-.3,BED[0]+.67,z+.1],[x-.35,BED[0]+.67,z-.3],WATER);for(let q=0;q<6;q++)spray(sx+rnd(-.9,.7),y+rnd(.5,1),sz+rnd(-.7,.7),5,rnd(.35,.6),.06,.7);sceneryBatch(x-1,z-.6,4);}
+  // The end: it falls into a trough, and a stone gutter takes it over the crest of the road to the old channel.
+  {const [x,z]=at[4],y=height(x,z),bz=z+1.15,top=5.92,W=.62;box(x,BED[4]+.13,z+.72,.72,.12,.5,CREAM);quad([x-.25,BED[4]+.34,z],[x+.25,BED[4]+.34,z],[x+.25,BED[4]+.3,z+1.0],[x-.25,BED[4]+.3,z+1.0],WATER);
+   box(x,y-.5,bz,1.5,top-y+.32,1.2,OLD);quad([x-.6,top-.1,bz-.45],[x+.6,top-.1,bz-.45],[x+.6,top-.1,bz+.45],[x-.6,top-.1,bz+.45],WATER);for(const s of [-1,1]){box(x+s*.68,top-.2,bz,.16,.26,1.24,CREAM);box(x,top-.2,bz+s*.54,1.5,.26,.16,CREAM);}
+   for(let q=0;q<5;q++)spray(x+rnd(-.9,.9),height(x,bz)+.2,bz+(q%2?.75:-.75),6,rnd(.4,.7),.07,.6);
+   addBox(x,bz,.75,.62,'byway-trough');cascade(x,z+1.02,BED[4]+.3,top-.12,.5,4);
+   // The gutter: level, so it stands clear of the slope at both ends and lies flush where the road goes over it.
+   const g=(e)=>max(5.62-.1*(e-bz)/6,0),z1=z+7.35;for(let q=0;q<10;q++){const a=bz+.5+(z1-bz-.5)*q/10,b=bz+.5+(z1-bz-.5)*(q+1)/10,m=(a+b)/2,h=max(g(m),...[a,m,b].map(e=>height(x,e)+.05));for(const s of [-1,1])box(x+s*W*.42,h-.75,m,.16,.79,b-a,q%2?LIME:tone(LIME,.94));box(x,h-.75,m,W*.68,.75,b-a,WATER);}
+   sceneryBatch(x,z+4,6.5);}
+ }
+
+ // 14. Where the channel leaves the terraces it turns a wheel. A plank leads over the race beside it to a washing place.
+ {
+  const [x,z]=cellCentre(...BYWAYS.wheel),R=1.42,y=height(x,z)+R+.1,W=.46,wood=hex('9a8468'),dark=hex('7c6a55'),race=[[46.9,-65.73],[48.4,-65.6],[50.4,-65.3],[52,-64.6],[53.6,-64.1],[55,-62.4],[55.5,-60.3],[55.6,-56.2]];
+  ribbon(race,.72);sceneryBatch(51,-61.5,9,true);
+  for(let k=1;k<race.length-1;k++)for(const s of [-1,1]){const [a,b]=[race[k],race[k+1]],l=hypot(b[0]-a[0],b[1]-a[1]),nx=-(b[1]-a[1])/l,nz=(b[0]-a[0])/l;for(let q=0;q<3;q++){const t=(q+.5)/3,X=a[0]+(b[0]-a[0])*t+nx*s*rnd(.46,.6),Z=a[1]+(b[1]-a[1])*t+nz*s*rnd(.46,.6);if(abs(X-53)<1.1)continue;sphere(X,height(X,Z)+.05,Z,rnd(.2,.32),.15,rnd(.18,.28),[OLD,LIME,hex('a6aca3')][(q+k)%3],6,3);if(q===1&&k%2)spray(X+nx*s*.3,height(X,Z),Z+nz*s*.3,6,rnd(.4,.7),.06,.9);}}
+  // Frame, axle and the stones it rests on.
+  for(const s of [-1,1]){const Z=z+s*(W+.34);for(const e of [-1,1])branch([x+e*1.05,height(x+e*1.05,Z)-.3,Z],[x,y+.1,Z],.085,wood);branch([x-.62,y-.62,Z],[x+.62,y-.62,Z],.06,wood);box(x,y-.02,Z,.34,.24,.22,dark);box(x,height(x,Z)-.4,Z,2.6,.52,.4,OLD);}
+  addBox(x,z,1.3,W+.5,'byway-wheel');
+  branch([x,y+.1,z-W-.6],[x,y+.1,z+W+.6],.075,dark);
+  // The washing place: flat stones at the water, a tub, a folded cloth and one hung over the rail.
+  {const bx=51.1,bz=-62.9,q=height(bx,bz);for(const [a,b,w,d] of [[0,0,1.5,.9],[-1.2,.35,.8,.8],[1.0,.7,.7,.75]])box(bx+a,height(bx+a,bz+b)-.25,bz+b,w,.36,d,LIME);cone(bx+.3,q+.11,bz,.34,.4,.34,wood,11);cone(bx+.3,q+.36,bz,.35,.35,.02,WATER,11);cone(bx+.3,q+.2,bz,.385,.395,.05,dark,11);box(bx-.4,q+.11,bz+.05,.46,.1,.32,CREAM);box(bx-.4,q+.21,bz+.05,.42,.08,.28,hex('9db2b8'));
+   for(const e of [-1,1])branch([bx+e*1.25-.2,height(bx+e*1.25-.2,bz+1.25)-.2,bz+1.25],[bx+e*1.25-.2,q+1.25,bz+1.25],.05,wood);branch([bx-1.6,q+1.2,bz+1.25],[bx+1.2,q+1.2,bz+1.25],.035,wood);for(const [u,w,h,c] of [[-1.0,.62,.72,hex('d3a9a1')],[-.1,.8,.6,CREAM]])for(const o of [-.05,.05])quad([bx+u,q+1.23,bz+1.25],[bx+u+w,q+1.23,bz+1.25],[bx+u+w-.03,q+1.23-h,bz+1.25+o*1.6],[bx+u+.02,q+1.23-h+.05,bz+1.25+o*1.6],c);}
+  // The plank bridge on the way along the shore.
+  {const pz=-64.28,h=max(...[-1,0,1].map(e=>height(53,pz+e)))+.09;for(let q=0;q<5;q++)box(52.25+q*.375,h-.05,pz,.34,.09,2.5,tone(wood,1.05+.06*(q%2)));for(const e of [-1,1])box(53,h-.3,pz+e*1.05,1.95,.26,.22,OLD);}
+  sceneryBatch(51,-62,9.5);
+  // The wheel itself: two rims, eight arms, sixteen paddles.
+  const K=16,p=(k,r)=>[cos(k/K*PI*2)*r,sin(k/K*PI*2)*r];
+  for(const s of [-1,1]){for(let k=0;k<K;k++){const [a,b]=p(k,R-.06),[c,d]=p(k+1,R-.06),[e,f]=p(k,R-.27),[g,h]=p(k+1,R-.27);quad([a,b,s*W],[c,d,s*W],[g,h,s*W],[e,f,s*W],k%2?wood:tone(wood,1.08));}for(let k=0;k<K;k+=2){const [a,b]=p(k,R-.2);branch([0,0,s*W],[a,b,s*W],.045,wood);}}
+  for(let k=0;k<K;k++){const [a,b]=p(k+.5,R),[c,d]=p(k+.5,R-.42);for(const o of [0,.03])quad([a+o,b,-W],[a+o,b,W],[c+o,d,W],[c+o,d,-W],tone(dark,1.1));}
+  for(const s of [-1,1])for(let k=0;k<8;k++){const [a,b]=p(k*2,.22),[c,d]=p(k*2+2,.22);tri([0,0,s*(W+.05)],[a,b,s*(W+.05)],[c,d,s*(W+.05)],dark);}
+  turn(x,y+.1,z,2,WHEEL_RATE);
+ }
+
+ // 17. A bowl on four legs, wide as a room. From the terraces it is a white line above the shore; on the shore road one walks
+ // between its legs, under blue rings, and there is a bench with the sea behind it.
+ {
+  const [x,z]=cellCentre(...BYWAYS.bowl),R=4.3,low=3.86,rim=5.42,glaze=hex('dfe8e4'),blue=hex('7f9cb0'),deep=hex('5f7f98'),S=26,prof=[[0,0],[.16,.004],[.34,.05],[.52,.16],[.68,.32],[.82,.54],[.93,.8],[1,1]],Y=h=>low+(rim-low)*h,ring=(k,r)=>[x+cos(k/S*PI*2)*r*R,z+sin(k/S*PI*2)*r*R];
+  const paint=(q,k)=>q===0?deep:q===2?blue:q===4?(k%2?blue:glaze):q===6?deep:glaze;
+  for(let q=0;q+1<prof.length;q++)for(let k=0;k<S;k++){const [r,h]=prof[q],[t,g]=prof[q+1],a=ring(k,r),b=ring(k+1,r),c=ring(k+1,t),d=ring(k,t);quad([a[0],Y(h),a[1]],[b[0],Y(h),b[1]],[c[0],Y(g),c[1]],[d[0],Y(g),d[1]],tone(paint(q,k),.96));if(q>4)quad([a[0],Y(h)+.14,a[1]],[b[0],Y(h)+.14,b[1]],[c[0],Y(g)+.02,c[1]],[d[0],Y(g)+.02,d[1]],tone(glaze,1.03));}
+  // The lip, once broken and mended with brass.
+  for(let k=0;k<S;k++){const a=ring(k,1),b=ring(k+1,1),c=ring(k+1,.955),d=ring(k,.955);quad([a[0],rim+.03,a[1]],[b[0],rim+.03,b[1]],[c[0],rim+.03,c[1]],[d[0],rim+.03,d[1]],k===6||k===7?BRASS:CREAM);}
+  {let last=null;for(const [q,k] of [[7,6.6],[6,6.9],[5,6.4],[4,7.1],[3,6.8]]){const [r,h]=prof[q],a=k/S*PI*2,e=[x+cos(a)*r*(R+.03),Y(h)-.03,z+sin(a)*r*(R+.03)];if(last)branch(last,e,.035,BRASS);last=e;}}
+  // Rain stands in it, the colour of the sky.
+  {const r=.86,y=Y(.66)+.12;for(let k=0;k<S;k++){const a=ring(k,r),b=ring(k+1,r);tri([x,y,z],[a[0],y,a[1]],[b[0],y,b[1]],k%5===1?hex('d3e2e4'):hex('bdd6da'));}}
+  for(const a of [-1,1])for(const b of [-1,1]){const X=x+a*C/2,Z=z+b*C/2,g=height(X,Z),top=[x+a*2.25,Y(.44),z+b*2.25];branch([X,g-.4,Z],[X-a*.55,g+(top[1]-g)*.55,Z-b*.55],.2,glaze);branch([X-a*.55,g+(top[1]-g)*.55,Z-b*.55],top,.16,glaze);branch([X-a*.2,g+(top[1]-g)*.2,Z-b*.2],[X-a*.29,g+(top[1]-g)*.29,Z-b*.29],.225,deep);sphere(X,g+.03,Z,.5,.2,.46,OLD,8,3);addCircle(X,Z,.4,'byway-bowl');}
+  // The bench between the seaward legs.
+  {const X=x+3.05,g=height(X,z);box(X,g+.4,z,.62,.1,3.0,PALE);for(const s of [-1,1])box(X,g-.5,z+s*1.05,.46,.92,.3,LIME);}
+  sceneryBatch(x,z,8);
+ }
+
+ // 03. A row of columns before the headland. From the road the far snow is seen in slices; one step on, it stands whole.
+ {
+  const Z=cellCentre(0,BYWAYS.columns)[1],H=4.7,row=[[-2.75,1],[-.55,1],[1.65,1],[3.85,1],[12.15,.62],[14.35,.34]],stone=[LIME,blend(LIME,CREAM,.6),blend(LIME,OLD,.55)],base=height(1,Z);
+  row.forEach(([x,s],k)=>{const y=height(x,Z),h=(base+H-y)*s,D=5;box(x,y-.5,Z,1.0,.72,1.0,OLD);box(x,y+.22,Z,.82,.14,.82,CREAM);const n=Math.ceil(D*s);for(let q=0;q<n;q++){const a=.36+(h-.36)*q/n,b=.36+(h-.36)*(q+1)/n,r=.345-.055*(q/D);cone(x+(s<1&&q>1?.03:0),y+a,Z,r,r-.01,b-a-.02,tone(stone[(q+k)%3],1.0),11);}
+   if(s===1){cone(x,y+h,Z,.3,.46,.2,CREAM,11);box(x,y+h+.2,Z,.96,.16,.96,LIME);}else for(let q=0;q<4;q++)spray(x+rnd(-.2,.2),y+h-.02,Z+rnd(-.2,.2),4,.4,.05,.9);addCircle(x,Z,.42,'byway-column');});
+  // What is left of the beam they carried.
+  box(.55,base+H+.36,Z,7.5,.5,.78,LIME);box(.55,base+H+.86,Z,7.8,.16,.98,CREAM);for(let k=0;k<11;k++)box(-2.85+k*.68,base+H+.44,Z+.4,.3,.3,.06,k%2?hex('b9c7c6'):hex('cfb6ab'));
+  // A drum that fell lies in the grass.
+  {const x=13.6,z=Z+1.5,y=height(x,z);branch([x-.55,y+.3,z],[x+.5,y+.32,z+.25],.34,OLD);}
+  for(let k=0;k<12;k++){const x=-3.6+rnd(0,8.6);spray(x,height(x,Z)+.03,Z+rnd(-.75,.75),5,rnd(.3,.55),.05,1);}
+  sceneryBatch(5.5,Z,12);
+ }
+
+ // 16. The back lane of the hamlet: doors, pots and shelves, and washing on lines from eave to eave, high enough to walk under.
+ {
+  const [cx,cz]=cellCentre(...BYWAYS.lane),x0=cx-C/2,x1=cx+C/2,g=height(cx,cz),linen=[CREAM,hex('d3a9a1'),hex('a9bfca'),hex('b9c7a4'),hex('e3d3a8')],poles=[[x0,cz-C/2],[x0,cz+C/2]];
+  for(const [x,z] of poles){const y=height(x,z);branch([x,y-.4,z],[x,g+4.05,z],.085,WOOD);branch([x,g+3.8,z-.45],[x,g+3.8,z+.45],.05,WOOD);addCircle(x,z,.09,'byway-pole');}
+  // The lines sag a little; what hangs on them swings in the wind.
+  const line=(a,b,sag,things)=>{const p=t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t-sag*4*t*(1-t),a[2]+(b[2]-a[2])*t];for(let q=0;q<8;q++)branch(p(q/8),p((q+1)/8),.012,WOOD);return things.map(([t,w,h,k])=>[p(t),w,h,linen[k],Math.atan2(b[2]-a[2],b[0]-a[0])]);};
+  const washing=[...line([x0,g+3.85,cz-C/2],[x0,g+3.85,cz+C/2],.16,[[.2,.95,1.0,0],[.36,.7,.85,2],[.5,1.0,.75,1],[.65,.62,.9,0],[.8,.9,.95,3]]),...line([x0,g+3.8,cz-C/2],[x1+1.7,g+3.7,cz-1.66],.22,[[.24,1.0,.95,4],[.41,.8,.7,0],[.58,.9,.9,2],[.76,.7,.8,1]]),...line([x0,g+3.8,cz+C/2],[x1+1.7,g+3.6,cz+1.66],.2,[[.3,.85,.85,3],[.47,1.0,.95,0],[.66,.75,.8,4]])];
+  // The back of the first house: a door, a window, an awning, a shelf and what stands on it.
+  {const w=x1+1.64,y=height(w,cz),door=cz+.62;box(w-.03,y-.2,door,.1,2.25,1.05,hex('8fa7aa'));box(w-.07,y+.95,door+.32,.06,.12,.12,BRASS);box(w-.3,y-.35,door,.7,.45,1.4,OLD);
+   for(const s of [-1,1])branch([w-1.0,y+2.35,door+s*.85],[w,y+2.05,door+s*.85],.035,WOOD);for(let k=0;k<6;k++)quad([w-1.05,y+2.36,door-.95+k*.317],[w-1.05,y+2.36,door-.95+(k+1)*.317],[w,y+2.8,door-.95+(k+1)*.317],[w,y+2.8,door-.95+k*.317],k%2?CREAM:hex('d3a9a1'));
+   box(w-.02,y+1.0,cz-.85,.09,1.1,.9,hex('5f7478'));for(const s of [-1,1])box(w-.06,y+.98,cz-.85+s*.62,.07,1.14,.32,hex('9db2b8'));box(w-.12,y+.86,cz-.85,.34,.14,1.1,WOOD);for(let k=0;k<6;k++)spray(w-.16,y+1.0,cz-1.27+k*.17,4,.24,.05,.8);
+   for(const [a,h,r,c] of [[-1.62,.42,.24,hex('b98778')],[-1.15,.3,.2,hex('c9b79a')],[1.62,.55,.3,hex('8fa9ad')]]){cone(w-.42,y-.05,cz+a,r*.8,r,h,c,10);if(a<0)spray(w-.42,y+h-.08,cz+a,8,.5,.08,.9);else cone(w-.42,y+h-.07,cz+a,r*.96,r*.96,.03,WATER,10);}
+   box(w-.35,y+.02,cz-.32,.28,.34,.5,PALE);cone(w-.35,y+.36,cz-.42,.06,.05,.2,hex('9fc0c4'),8);cone(w-.35,y+.36,cz-.22,.05,.04,.15,CREAM,8);}
+  // The second house shows its kitchen side: a shutter, a rack of plates and a row of drying persimmons under the eave.
+  {const w=cz+C-1.5,x=cx,y=height(x,w);box(x-.75,y+.95,w,.95,1.0,.08,hex('5f7478'));for(const s of [-1,1])box(x-.75+s*.7,y+.93,w-.03,.4,1.04,.07,hex('c9b79a'));for(let q=0;q<2;q++){box(x+.95,y+.9+q*.48,w-.14,1.3,.06,.3,WOOD);for(let k=0;k<5;k++)for(const o of [-.02,.02])for(let e=0;e<8;e++){const a=e/8*PI*2,b=(e+1)/8*PI*2,X=x+.45+k*.25,Y=y+1.13+q*.48;tri([X,Y,w-.16+o],[X+cos(a)*.11,Y+sin(a)*.16,w-.16+o],[X+cos(b)*.11,Y+sin(b)*.16,w-.16+o],(k+q)%2?CREAM:hex('b7c9d0'));}}
+   branch([x-1.7,y+2.2,w-.22],[x+1.7,y+2.2,w-.22],.018,WOOD);for(let k=0;k<11;k++){const X=x-1.55+k*.31;branch([X,y+2.2,w-.22],[X,y+1.73,w-.22],.006,PALE);for(let q=0;q<2;q++)sphere(X,y+1.96-q*.2,w-.22,.06,.075,.06,hex('cf8f5f'),6,4);}
+   box(x-.75,y-.1,w-.42,1.5,.42,.42,PALE);for(let k=0;k<5;k++)spray(x-1.3+k*.28,y+.3,w-.42,5,.3,.06,.8);}
+  sceneryBatch(cx+1,cz,9);
+  for(const [[x,y,z],w,h,c,a] of washing){for(const o of [0,.02])quad([o,0,-w/2],[o,0,w/2],[o,-h,w*.47],[o,-h+.05,-w*.48],o?tone(c,.93):c);for(const s of [-.4,.4])box(0,-.05,s*w,.04,.1,.04,PALE);hang(x,y+.02,z,x*.7+z*.9,PI/2-a,1.7);}
+  // Flat stones lead in from the road.
+  for(let k=0;k<13;k++){const x=x0-C+1.2+k*1.02,z=cz+.28*sin(k*2.1),r=.36+.07*sin(k*1.7);for(let q=0;q<7;q++){const a=q/7*PI*2,b=(q+1)/7*PI*2;tri(ground(x,z),ground(x+cos(a)*r,z+sin(a)*r*.82),ground(x+cos(b)*r,z+sin(b)*r*.82),[LIME,OLD,CREAM][k%3]);}}
+  sceneryBatch(cx-3,cz,9,true);
  }
 }

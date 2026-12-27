@@ -7,7 +7,7 @@ const {journeyScenes,landscapeColor,readingSeconds,JourneyNotices}=await import(
 const {REGIONS,HOME_REGIONS,FAR_REGIONS,FAR_ROAD,SHORE_REGION,RegionTracker,watariRegionAt}=await import('./regions.js'+new URL(import.meta.url).search);
 const {WATARI_BRIDGE,WATARI_DECK_ROWS,watariRoutes,onWatariBridge,watariDeckHeight}=await import('./watari.js'+new URL(import.meta.url).search);
 const {buildWatariScenery}=await import('./watari-scenery.js'+new URL(import.meta.url).search);
-const {BYWAYS,buildByways,cloudShade}=await import('./byways.js'+new URL(import.meta.url).search);
+const {BYWAYS,WHEEL_RATE,buildByways,cloudShade,bowlShade}=await import('./byways.js'+new URL(import.meta.url).search);
 const {RegionMusic,TRACKS}=await import('./music.js'+new URL(import.meta.url).search);
 const {ONE_SHOT,TURN_COMMANDS,GRID_CLEARANCE,CELL,GRID_ORIGIN,HEADING_NAMES,HEADINGS,AREA_SIZE,areaOf,areaKey,areaStart,edgeKey,planGates,carveMaze,GridWalker,GridGesture,keyCommand,automapCells,gridRoute,gridCells,createLanes}=await import('./grid.js'+new URL(import.meta.url).search);
 // Dungeon-crawler travel is the default (producer decision 2026-11-04): the same island, one grid cell at a time.
@@ -25,6 +25,7 @@ const fs=`precision highp float;
 varying vec3 vC,vN,vP;varying float vD;
 uniform float uTime,uWater,uFogScale,uShade;uniform vec3 uFog,uEye,uMoon,uZenith;
 ${cloudShade}
+${bowlShade(...BYWAYS.bowl.map((n,k)=>GRID_ORIGIN[k]+n*CELL))}
 void main(){
  float facing=abs(dot(normalize(vN),normalize(vec3(-.4,.85,.3))));
  vec3 col=vC*(.71+.29*facing);
@@ -44,7 +45,7 @@ void main(){
  }else{
   col+=mix((uZenith-vec3(.42,.42,.36))*.078,vec3(.016,.012,.005),facing);
  }
- if(uShade>0.)col*=1.-uShade*cloudShade(vP.xz,uTime);
+ if(uShade>0.)col*=1.-uShade*max(cloudShade(vP.xz,uTime),1.5*bowlShade(vP));
  float d=vD*uFogScale;
  float fog=1.-exp(-d*.00135);
  fog+=.085*smoothstep(26.,205.,d)*(1.-fog);
@@ -796,8 +797,10 @@ if(GRID_MODE){
  sceneryBatch((minX+maxX)/2,z,43);
 }
 // The byways of the small island (D036): where one step or one turn changes what is seen. Grid travel only.
-const hangings=[];
-if(GRID_MODE)buildByways({box,cone,sphere,branch,quad,tri,height:terrainHeight,hex,sceneryBatch,addBox,addCircle,cellCentre,CELL,hang:(x,y,z,phase)=>hangings.push({...batch(),x,z,r:2,offset:new Float32Array([x,y,z]),phase})});
+const hangings=[],falls=[];
+if(GRID_MODE)buildByways({box,cone,sphere,branch,quad,tri,height:terrainHeight,hex,sceneryBatch,addBox,addCircle,cellCentre,CELL,hang:(x,y,z,phase,yaw=0,swing=1)=>hangings.push({...batch(),x,z,r:2,offset:new Float32Array([x,y,z]),phase,yaw,swing}),
+ turn:(x,y,z,r,rate)=>movingSails.push({...batch(),x,z,r,offset:new Float32Array([x,y,z]),phase:0,rate}),
+ fall:(x,y,z,period,speed,r)=>falls.push({...batch(),x,z,r,offset:new Float32Array([x,y,z]),top:y,period,speed})});
 buildWatariScenery({box,cone,sphere,branch,torus,quad,tri,height,hex,sceneryBatch,addBox,addCircle,WALL_MARGIN,claimCell:GRID_MODE?claimCell:null,routeDistance:watariRouteDistance});
 
 // Low wooden fences run along stretches of the grid roads, so a road reads as a path to follow. They stand on the cell
@@ -1071,6 +1074,7 @@ function vp(){const ex=camera.x+EYE_ASIDE[0],ez=camera.z+EYE_ASIDE[1];const k=zo
 const DRAW_ORIGIN=[0,0,0],CLOUD_SHADE=.15,WORLD_SCENERY_BOUNDS={x:0,z:-25,r:100},CAMERA_AXES=['x','y','z','yaw'];
 let drawnVertices=0,drawCalls=0;const {face,visible}=createSight(CAMERA_FOV);
 function draw(b,offset=DRAW_ORIGIN,yaw=0,water=0,roll=0){gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);for(let i=0;i<3;i++){gl.enableVertexAttribArray(attrs[i]);gl.vertexAttribPointer(attrs[i],3,gl.FLOAT,false,36,i*12);}gl.uniform3fv(loc.uOffset,offset);gl.uniform1f(loc.uYaw,yaw);gl.uniform1f(loc.uRoll,roll);gl.uniform1f(loc.uWater,water);gl.drawArrays(gl.TRIANGLES,0,b.count);drawnVertices+=b.count;drawCalls++;}
+const sailAngle=sail=>(reduced?0:time*(sail.rate??.065))+sail.phase;
 function render(dt=0){
  face(camera,canvas.width/canvas.height);
  // The second island draws itself with its own shaders, from the same eye, lens and zoom.
@@ -1089,8 +1093,10 @@ function render(dt=0){
  draw(distant);draw(sea,DRAW_ORIGIN,0,1);for(const chunk of terrainChunks)if(visible(chunk))draw(chunk);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-1);for(const chunk of roadChunks)if(visible(chunk))draw(chunk);gl.disable(gl.POLYGON_OFFSET_FILL);draw(foam);
  if(visible(WORLD_SCENERY_BOUNDS,650))draw(world);
  for(const chunk of scenery){if(!visible(chunk))continue;if(chunk.decal){gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-2,-2);draw(chunk);gl.disable(gl.POLYGON_OFFSET_FILL);}else draw(chunk);}gl.uniform1f(loc.uShade,0);draw(clouds);if(GRID_MODE)gl.uniform1f(loc.uShade,CLOUD_SHADE);
- for(const sail of movingSails)if(visible(sail))draw(sail,sail.offset,0,0,reduced?sail.phase:time*.065+sail.phase);
- for(const h of hangings)if(visible(h,90))draw(h,h.offset,0,0,reduced?0:.07*Math.sin(time*1.15+h.phase)+.035*Math.sin(time*2.3+h.phase*2.1));
+ for(const sail of movingSails)if(visible(sail))draw(sail,sail.offset,0,0,sailAngle(sail));
+ for(const h of hangings)if(visible(h,90))draw(h,h.offset,h.yaw,0,reduced?0:h.swing*(.07*Math.sin(time*1.15+h.phase)+.035*Math.sin(time*2.3+h.phase*2.1)));
+ // Falling water repeats itself every period, so it can slide down for ever; with reduced motion it hangs still.
+ for(const f of falls)if(visible(f,130)){f.offset[1]=f.top-(reduced?0:time*f.speed%f.period);draw(f,f.offset);}
  for(const flock of seabirds){
   if(!visible(flock,550))continue;
   const phase=reduced?0:time*.055;
@@ -1530,6 +1536,7 @@ function makeFootBuffer(surface,variant){
 function audio(){try{
  audioCtx=new(window.AudioContext||window.webkitAudioContext)();master=audioCtx.createGain();master.gain.value=MASTER_LEVEL;master.connect(audioCtx.destination);
  nearBus=audioCtx.createGain();nearBus.gain.value=FEEL.sound.near;nearBus.connect(master);
+ openNearSounds();
  const buffer=audioCtx.createBuffer(1,audioCtx.sampleRate*4,audioCtx.sampleRate),v=buffer.getChannelData(0);let b=0;
  for(let i=0;i<v.length;i++){b=(b+(Math.random()*2-1)*.018)/1.018;v[i]=b*3;}
  const noise=audioCtx.createBufferSource();noise.buffer=buffer;noise.loop=true;
@@ -1570,8 +1577,39 @@ function stoneEcho(source,level){
 }
 const HUT=GRID_MODE?cellCentre(...BYWAYS.hut):null,VESSELS=[659.26,880,987.77,1174.66,1318.51];
 let nextRing=2,rings=0;
+// Water that runs and sails that turn are heard from about twenty metres (D037), each from its own side: the fall and the
+// wheel share one loop of small drops, the two pinwheels one slow breath that swells as a sail goes by.
+const RUNNING_WATER=GRID_MODE?[[...cellCentre(...BYWAYS.aqueduct[4]),.8],[...cellCentre(...BYWAYS.wheel),1],[...cellCentre(...BYWAYS.aqueduct[2]),.35]]:[];
+const PINWHEEL_SAILS=GRID_MODE?[[PINWHEELS[0],PINWHEELS[1]-CELL,4,.3],[PINWHEELS[0],PINWHEELS[1]+CELL,6,1.4]]:[];
+let nearLoops=null,nearTick=0,paddle=0,knocks=0;const nearLevels={water:0,sails:0};
+function openNearSounds(){
+ if(!GRID_MODE)return;
+ const rate=audioCtx.sampleRate,n=rate*4,drops=audioCtx.createBuffer(1,n,rate),v=drops.getChannelData(0);
+ for(let k=0;k<260;k++){
+  // One drop: a short tone that slides up. It runs over the end of the loop into its beginning, so the loop has no seam.
+  const at=Math.random()*n|0,f=420*3.2**Math.random(),length=rate*(.02+Math.random()*.05)|0,loud=.05+.16*Math.random()**2;
+  for(let i=0;i<length;i++){const t=i/rate,e=Math.min(1,i/60)*(1-i/length)**2;v[(at+i)%n]+=loud*e*Math.sin(2*Math.PI*f*t*(1+t*5));}
+ }
+ let low=0;for(let i=0;i<n;i++){low+=((Math.random()*2-1)-low)*.22;const seam=Math.min(1,i/2000,(n-i)/2000);v[i]+=low*.05*seam;}
+ const loop=(cut,type)=>{const source=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),gain=audioCtx.createGain(),pan=audioCtx.createStereoPanner?audioCtx.createStereoPanner():null;
+  source.buffer=drops;source.loop=true;filter.type=type;filter.frequency.value=cut;gain.gain.value=0;source.connect(filter);filter.connect(gain);if(pan){gain.connect(pan);pan.connect(nearBus);}else gain.connect(nearBus);source.start();return {gain:gain.gain,pan:pan&&pan.pan};};
+ nearLoops={water:loop(2600,'lowpass'),sails:loop(300,'lowpass')};
+}
+function placeNearLoops(dt){
+ if(!nearLoops||(nearTick-=dt)>0)return;nearTick=.12;
+ const loudest=list=>{let best=0,side=0;for(const [x,z,share] of list){const dx=x-player.x,dz=z-player.z,d=Math.hypot(dx,dz),level=stage?0:share*Math.max(0,1-d/21)**1.6;if(level>best){best=level;side=(dx*Math.cos(player.yaw)-dz*Math.sin(player.yaw))/Math.max(d,2);}}return [best,side*.6];};
+ const breath=PINWHEEL_SAILS.map(([x,z,blades,phase])=>[x,z,reduced?.4:.3+.7*(.5+.5*Math.sin(blades*(time*.065+phase)))**2]);
+ for(const [name,list,full] of [['water',RUNNING_WATER,.5],['sails',breath,1.6]]){const [level,side]=loudest(list),node=nearLoops[name];nearLevels[name]=level;node.gain.setTargetAtTime(level*full,audioCtx.currentTime,.15);if(node.pan)node.pan.setTargetAtTime(side,audioCtx.currentTime,.15);}
+}
+// Every paddle that meets the water gives a small knock of wood.
+function knock(){
+ const [x,z]=RUNNING_WATER[1],d=Math.hypot(x-player.x,z-player.z),step=Math.floor(time*WHEEL_RATE/(Math.PI/8));if(step===paddle)return;paddle=step;
+ if(reduced||d>16)return;knocks++;const t=audioCtx.currentTime+.01,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='triangle';o.frequency.setValueAtTime(210+(step%3)*14,t);o.frequency.exponentialRampToValueAtTime(120,t+.09);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.11*(1-d/16)**1.5,t+.006);g.gain.exponentialRampToValueAtTime(.00005,t+.16);o.connect(g);g.connect(nearBus);o.start(t);o.stop(t+.18);o.onended=()=>{o.disconnect();g.disconnect();};
+}
 function updateNearSounds(dt){
- if(!HUT||stage||!audioCtx||audioCtx.state!=='running')return;
+ if(!HUT||!audioCtx||audioCtx.state!=='running')return;
+ placeNearLoops(dt);if(stage)return;knock();
  const d=Math.hypot(player.x-HUT[0],player.z-HUT[1]);if(d>15){nextRing=Math.min(nextRing,1.2);return;}
  nextRing-=dt;if(nextRing>0)return;
  nextRing=2.2+Math.random()*4.2;rings++;
