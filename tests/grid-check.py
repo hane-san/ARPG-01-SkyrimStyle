@@ -97,7 +97,7 @@ def expect_step(page,key):
  settle(page)
  state=lambda:{'key':key,'open':open_,'from':(i,j),'cell':cell(page),'steps':(steps,page.evaluate('nagi.grid.steps')),'bumps':(bumps,page.evaluate('nagi.grid.bumps')),'feet':(feet,page.evaluate('nagi.footsteps')),'audio':page.evaluate('nagi.audioState'),'grid':page.evaluate('nagi.grid')}
  if open_:assert cell(page)==(i+dx,j+dz) and page.evaluate('nagi.grid.steps')==steps+1 and page.evaluate('nagi.footsteps')==feet+1,state()
- else:assert cell(page)==(i,j) and page.evaluate('nagi.grid.bumps')==bumps+1 and page.evaluate('nagi.footsteps')==feet,state()
+ else:assert cell(page)==(i,j) and page.evaluate('nagi.grid.bumps')==bumps+1 and page.evaluate('nagi.grid.steps')==steps and page.evaluate('nagi.footsteps')==feet,state()
  return open_
 
 with sync_playwright() as pw:
