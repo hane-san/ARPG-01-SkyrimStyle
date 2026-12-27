@@ -195,7 +195,7 @@ export function trackEvents(track){
 }
 
 // Instruments: a few oscillators with envelopes. Each note disconnects itself when it ends.
-const VOICE_LEVEL={keys:.05,musicbox:.04,glass:.034,flute:.045,pluck:.042,pluckLow:.025,pad:.016,bass:.05,drum:.08,tick:.03,bell:.06,reed:.038,strings:.028,horn:.034,squeeze:.03,organ:.03,theremin:.04,epiano:.044,celesta:.036,ocarina:.047,lead:.022,choir:.017,sub:.052,brush:.014};
+const VOICE_LEVEL={keys:.05,musicbox:.04,glass:.034,flute:.045,pluck:.042,pluckLow:.025,pad:.016,bass:.05,drum:.08,tick:.03,bell:.06,reed:.038,strings:.028,horn:.034,squeeze:.03,organ:.03,theremin:.04,epiano:.044,celesta:.036,ocarina:.047,lead:.022,choir:.017,sub:.052,brush:.014,sanshin:.040,shima:.085,sanba:.026};
 function playVoice(ctx,out,voice,midi,time,seconds,gain=1){
  const level=(VOICE_LEVEL[voice]||.04)*gain,f=midiToHz(midi),nodes=[],oscillators=[];
  const env=ctx.createGain();env.connect(out);nodes.push(env);
@@ -249,6 +249,20 @@ function playVoice(ctx,out,voice,midi,time,seconds,gain=1){
   const low=ctx.createBiquadFilter(),high=ctx.createBiquadFilter(),body=ctx.createGain();body.gain.value=.55;for(const [filter,at] of [[low,680],[high,1180]]){filter.type='peaking';filter.frequency.value=at;filter.Q.value=1.6;filter.gain.value=9;nodes.push(filter);}low.connect(high);high.connect(body);body.connect(env);nodes.push(body);
   tone('triangle',f*.9945,.5,low);tone('triangle',f*1.0055,.5,low);tone('sawtooth',f,.10,low);
   const rise=Math.min(.7,seconds*.4);env.gain.setValueAtTime(0,time);env.gain.linearRampToValueAtTime(level,time+rise);env.gain.setValueAtTime(level,time+seconds);env.gain.linearRampToValueAtTime(0,time+seconds+1);end=time+seconds+1.05;
+ }else if(voice==='sanshin'){
+  // The fourth island's instruments (D031). A long-necked lute with a skin over its body: a hard pluck, a dry nasal ring, no length.
+  const skin=ctx.createBiquadFilter(),lid=ctx.createBiquadFilter(),nail=ctx.createGain(),decay=Math.max(.42,Math.min(1,1.25-f/1100));skin.type='peaking';skin.frequency.value=860;skin.Q.value=1.1;skin.gain.value=9;lid.type='lowpass';lid.Q.value=.8;lid.frequency.setValueAtTime(5600,time);lid.frequency.exponentialRampToValueAtTime(900,time+decay*.8);skin.connect(lid);lid.connect(env);nodes.push(skin,lid,nail);
+  const o=tone('sawtooth',f,.34,skin);tone('square',f*1.0015,.13,skin);tone('triangle',f,.30,skin);o.frequency.setValueAtTime(f*1.018,time);o.frequency.exponentialRampToValueAtTime(f,time+.035);
+  nail.gain.setValueAtTime(.5,time);nail.gain.exponentialRampToValueAtTime(.001,time+.028);nail.connect(env);tone('square',Math.min(7600,f*7.3),.5,nail);
+  env.gain.setValueAtTime(0,time);env.gain.linearRampToValueAtTime(level,time+.003);env.gain.exponentialRampToValueAtTime(level*.34,time+decay*.3);env.gain.exponentialRampToValueAtTime(.0001,time+decay);end=time+decay+.03;
+ }else if(voice==='shima'){
+  // The flat island drum: the open boom of a big skin, with the slap of the stick on top.
+  const o=tone('sine',118,.95),slap=ctx.createGain();o.frequency.exponentialRampToValueAtTime(66,time+.11);slap.gain.setValueAtTime(.5,time);slap.gain.exponentialRampToValueAtTime(.001,time+.05);slap.connect(env);nodes.push(slap);tone('triangle',236,.6,slap);tone('sine',391,.35,slap);
+  env.gain.setValueAtTime(0,time);env.gain.linearRampToValueAtTime(level,time+.004);env.gain.exponentialRampToValueAtTime(.0001,time+.46);end=time+.48;
+ }else if(voice==='sanba'){
+  // Three slips of hard wood on a cord, clicking twice between the fingers.
+  const box=ctx.createBiquadFilter();box.type='bandpass';box.frequency.value=2350;box.Q.value=2.2;box.connect(env);nodes.push(box);tone('square',1730,.5,box);tone('square',2610,.5,box);tone('triangle',3490,.4,box);
+  env.gain.setValueAtTime(0,time);env.gain.linearRampToValueAtTime(level*.55,time+.002);env.gain.exponentialRampToValueAtTime(.0004,time+.026);env.gain.linearRampToValueAtTime(level,time+.034);env.gain.exponentialRampToValueAtTime(.0001,time+.078);end=time+.09;
  }else if(voice==='brush'){
   // A wire brush out of three clashing squares, everything low cut away.
   const filter=ctx.createBiquadFilter();filter.type='highpass';filter.frequency.value=6200;filter.connect(env);nodes.push(filter);for(const hz of [3170,4510,5930])tone('square',hz,.4,filter);

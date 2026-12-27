@@ -200,7 +200,7 @@ void main(){float k=uKind,s=aS.w;vec3 box=k<.5?vec3(24.,15.,24.):k<1.5?vec3(30.,
 const AIR_FS=`precision highp float;varying vec2 vQ;varying vec4 vC;uniform float uKind;uniform vec3 uTint;void main(){float d=length(vQ),a=uKind<.5?1.-abs(vQ.x):uKind<1.5?smoothstep(1.,.25,d):uKind<2.5?step(length(vQ*vec2(1.,1.35)),1.)*step(-.55,vQ.y-abs(vQ.x)*.9+.5):uKind<3.5?step(length(vec2(vQ.x*1.7,vQ.y)),1.):pow(max(0.,1.-d),1.6);if(a<.03)discard;a*=vC.a;vec3 c=vC.rgb*mix(uTint,vec3(1.),uKind>3.5?1.:.25);gl_FragColor=vec4(c*a,uKind>3.5?a*.25:a);}`;
 
 // Eight sprays of leaves in greys, four across and two down; the tree's own colour is laid over them.
-function leafSheet(){
+export function leafSheet(){
  const S=128,canvas=document.createElement('canvas');canvas.width=S*4;canvas.height=S*2;const c=canvas.getContext('2d');let q=2600;const r=()=>{q=Math.imul(q^q>>>15,2246822519)+1|0;q^=q>>>13;return (q>>>8&65535)/65535;},grey=v=>{const k=round(max(0,min(1,v))*255);return 'rgb('+k+','+k+','+k+')';};
  const petal=(l,w,v,vein=true)=>{c.fillStyle=grey(v);c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(w,-l*.45,0,-l);c.quadraticCurveTo(-w,-l*.45,0,0);c.fill();if(vein){c.fillStyle=grey(v-.16);c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(w,-l*.45,0,-l);c.lineTo(0,0);c.fill();}};
  const shapes=[
@@ -222,7 +222,7 @@ function leafSheet(){
  return canvas;
 }
 // Tall summer clouds, their light side, and mackerel scales, one tileable strip of azimuth by height.
-function heapStrip(w=1024,h=256){
+export function heapStrip(w=1024,h=256){
  const out=new Uint8Array(w*h*4),table=new Float32Array(65536);let s=1979;for(let k=0;k<65536;k++){s=Math.imul(s,1103515245)+12345>>>0;table[k]=(s>>>8&65535)/65535;}
  const at=(x,y,p)=>table[((x%p+p)%p*157+y*8191+p*31)&65535],noise=(x,y,p)=>{const i=floor(x),j=floor(y);let f=x-i,g=y-j;f=f*f*(3-2*f);g=g*g*(3-2*g);const a=at(i,j,p),b=at(i+1,j,p),c=at(i,j+1,p),d=at(i+1,j+1,p);return a+(b-a)*f+(c-a)*g+(a-b-c+d)*f*g;};
  // Cauliflower heads: many round lobes, each lit from the upper left.
