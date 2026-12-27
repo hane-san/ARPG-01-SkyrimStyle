@@ -8,39 +8,34 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="凪の島">
 <style>
-:root{--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px);--safe-right:env(safe-area-inset-right,0px)}
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#b8c9c8;color:#344a48;font-family:'Hiragino Mincho ProN','Yu Mincho',YuMincho,serif}body{touch-action:none}canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}.grain,.shade{position:fixed;inset:0;pointer-events:none}.grain{opacity:.055;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23000' filter='url(%23n)' opacity='.65' d='M0 0h180v180H0z'/%3E%3C/svg%3E")}.shade{background:radial-gradient(ellipse,transparent 42%,#5b686520 100%)}#arrival{position:absolute;inset:0;padding:42px 5.5%;background:linear-gradient(90deg,#e6e7da9e,transparent 70%);transition:opacity 1.8s,visibility 1.8s}.edition,.eyebrow,.notes,.folio,small{font-family:'Hiragino Kaku Gothic ProN','Noto Sans',sans-serif}.edition{font-size:9px;letter-spacing:.24em}.intro{position:absolute;top:28%;}.eyebrow{font-size:11px;letter-spacing:.23em}h1{font-weight:400;font-size:clamp(64px,8vw,112px);letter-spacing:.13em;margin:18px 0 25px;line-height:1.25}h1 span{display:block;font:10px/1.5 sans-serif;letter-spacing:.5em;margin:13px 0 0 7px}.intro p{font-size:13px;line-height:2.4;letter-spacing:.1em;margin-bottom:32px}button{border:1px solid #53675d65;border-radius:0;background:#e9ecdf80;padding:16px 23px;min-width:205px;color:inherit;font:13px serif;letter-spacing:.2em;cursor:pointer;transition:background .3s}button:hover,button:focus-visible{background:#f1f2e8;border-color:#53675d}button span{float:right;margin-left:35px;font-family:sans-serif}.notes{position:absolute;bottom:100px;right:5.5%;font-size:10px;line-height:2.1;color:#3c5351;background:#e6e9df70;padding:17px 22px}.notes>span{font:12px serif;letter-spacing:.2em}.notes p{margin:9px 0}.notes small{font-size:9px;opacity:.7}.folio{position:absolute;bottom:34px;left:5.5%;right:5.5%;border-top:1px solid #60716a50;padding-top:17px;font-size:10px;letter-spacing:.17em}.folio i{float:right;font-style:normal}.playing #arrival{opacity:0;visibility:hidden;pointer-events:none}.playing,.playing canvas{cursor:none}#place,#greeting,#hint{position:absolute;pointer-events:none;opacity:0;transition:opacity 1.4s;text-shadow:0 1px 10px #e7e9dc}#place{top:10%;left:0;right:0;text-align:center;color:#3e5752}#place span{font-size:20px;letter-spacing:.4em}#place small{display:block;font-size:8px;letter-spacing:.24em;margin-top:13px}#greeting{bottom:12%;left:5%;right:5%;text-align:center;color:#f7f5e9;filter:drop-shadow(0 1px 6px #253a3b);text-shadow:0 1px 3px #253a3b}#speaker{font-size:10px;letter-spacing:.25em}#words{font-size:clamp(14px,2vw,19px);line-height:2;letter-spacing:.1em;margin-top:12px;white-space:pre-line}#hint{bottom:7%;width:100%;text-align:center;font-size:12px;letter-spacing:.2em}#error{position:absolute;inset:35% 10%;padding:30px;background:#ecebdf;line-height:2}#error[hidden]{display:none}@media(max-width:650px){#arrival{padding-top:28px}.edition{font-size:7px}.intro{top:20%}h1{font-size:72px}.notes{bottom:82px;left:5.5%;right:auto;padding:10px 0;background:none;font-size:9px}.notes small{font-size:8px}.intro p{font-size:12px;margin-bottom:22px}.folio{bottom:25px;font-size:8px}#greeting{bottom:14%}}@media(prefers-reduced-motion:reduce){*{transition-duration:.1s!important}.grain{display:none}}
+:root{--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px);--safe-right:env(safe-area-inset-right,0px);--vw:1vw}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#b8c9c8;color:#344a48;font-family:'Hiragino Mincho ProN','Yu Mincho',YuMincho,serif}body{touch-action:none}canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}.grain,.shade{position:fixed;inset:0;pointer-events:none}.grain{opacity:.055;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23000' filter='url(%23n)' opacity='.65' d='M0 0h180v180H0z'/%3E%3C/svg%3E")}.shade{background:radial-gradient(ellipse,transparent 42%,#5b686520 100%)}#arrival{position:absolute;inset:0;padding:42px 5.5%;background:linear-gradient(90deg,#e6e7da9e,transparent 70%);transition:opacity 1.8s,visibility 1.8s}.edition,.eyebrow,.notes,.folio,small{font-family:'Hiragino Kaku Gothic ProN','Noto Sans',sans-serif}.edition{font-size:9px;letter-spacing:.24em}.intro{position:absolute;top:28%;}.eyebrow{font-size:11px;letter-spacing:.23em}h1{font-weight:400;font-size:clamp(64px,calc(8*var(--vw)),112px);letter-spacing:.13em;margin:18px 0 25px;line-height:1.25}h1 span{display:block;font:10px/1.5 sans-serif;letter-spacing:.5em;margin:13px 0 0 7px}.intro p{font-size:13px;line-height:2.4;letter-spacing:.1em;margin-bottom:32px}button{border:1px solid #53675d65;border-radius:0;background:#e9ecdf80;padding:16px 23px;min-width:205px;color:inherit;font:13px serif;letter-spacing:.2em;cursor:pointer;transition:background .3s}button:hover,button:focus-visible{background:#f1f2e8;border-color:#53675d}button span{float:right;margin-left:35px;font-family:sans-serif}.notes{position:absolute;bottom:100px;right:5.5%;font-size:10px;line-height:2.1;color:#3c5351;background:#e6e9df70;padding:17px 22px}.notes>span{font:12px serif;letter-spacing:.2em}.notes p{margin:9px 0}.notes small{font-size:9px;opacity:.7}.folio{position:absolute;bottom:34px;left:5.5%;right:5.5%;border-top:1px solid #60716a50;padding-top:17px;font-size:10px;letter-spacing:.17em}.folio i{float:right;font-style:normal}.playing #arrival{opacity:0;visibility:hidden;pointer-events:none}.playing,.playing canvas{cursor:none}#place,#greeting,#hint{position:absolute;pointer-events:none;opacity:0;transition:opacity 1.4s;text-shadow:0 1px 10px #e7e9dc}#place{top:10%;left:0;right:0;text-align:center;color:#3e5752}#place span{font-size:20px;letter-spacing:.4em}#place small{display:block;font-size:8px;letter-spacing:.24em;margin-top:13px}#greeting{bottom:12%;left:5%;right:5%;text-align:center;color:#f7f5e9;filter:drop-shadow(0 1px 6px #253a3b);text-shadow:0 1px 3px #253a3b}#speaker{font-size:10px;letter-spacing:.25em}#words{font-size:clamp(14px,calc(2*var(--vw)),19px);line-height:2;letter-spacing:.1em;margin-top:12px;white-space:pre-line}#hint{bottom:7%;width:100%;text-align:center;font-size:12px;letter-spacing:.2em}#error{position:absolute;inset:35% 10%;padding:30px;background:#ecebdf;line-height:2}#error[hidden]{display:none}@media(prefers-reduced-motion:reduce){*{transition-duration:.1s!important}.grain{display:none}}
 
 canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-
-@media(max-width:650px){#greeting{top:20%;bottom:auto;text-shadow:0 1px 4px #253a3b,0 0 12px #253a3b80}#hint{bottom:46%;font-size:11px;padding:0 20px}}
 
 /* Keep the game inside Safari's changing viewport, including notches and the home indicator. */
 html,body{height:100%;height:100dvh;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 body{position:fixed;inset:0}canvas,.grain,.shade{position:fixed}body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}button{touch-action:manipulation;min-height:52px}button:disabled{opacity:.55;cursor:default}
-@media(max-width:700px),(pointer:coarse),(max-height:600px){
- #arrival{position:fixed;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:12px;padding:calc(var(--safe-top) + 18px) max(6vw,var(--safe-right)) calc(var(--safe-bottom) + 14px) max(6vw,var(--safe-left));}
- .edition{font-size:8px;line-height:1.6;letter-spacing:.16em;overflow-wrap:anywhere}
- .intro{position:static;align-self:center;min-height:0}.eyebrow{font-size:10px;line-height:1.6;letter-spacing:.15em}
- h1{font-size:clamp(56px,17vw,88px);line-height:1.15;margin:14px 0 20px;letter-spacing:.1em}h1 span{font-size:9px;margin-top:10px}
- .intro p{font-size:12px;line-height:2;margin:0 0 20px;letter-spacing:.06em}
- #begin{min-height:52px;min-width:220px;padding:15px 20px;font-size:14px;background:#eef0e1b3}
- .notes{position:static;max-width:34rem;padding:12px 0 0;border-top:1px solid #60716a35;background:transparent;font-size:10.5px;line-height:1.9}
- .notes>span{font-size:11px}.notes p{margin:7px 0}.notes small{font-size:9px;line-height:1.7;display:block}
- .folio{position:static;margin:0;padding-top:12px;font-size:8px;line-height:1.5;letter-spacing:.12em}
- #place{top:calc(var(--safe-top) + 6%)}#place span{font-size:17px}
- #greeting{top:calc(var(--safe-top) + 18%);bottom:auto;left:6%;right:6%;text-shadow:0 1px 4px #253a3b,0 0 12px #253a3b80}
- #hint{bottom:48%;padding:0 16px;font-size:11px;line-height:1.8}
+/* One shape for every screen (D034): the picture is upright, at most three wide to four high. A wider window keeps it in
+   the middle with quiet margins; --vw is a hundredth of the picture's width and replaces vw everywhere below. FRAME in
+   island.js is the same 3/4. Being transformed, the body holds everything that is position:fixed inside the picture. */
+@media(min-aspect-ratio:3/4){
+ :root{--vw:.75dvh}
+ html{background:linear-gradient(#c9d3cd,#aebfbd 55%,#93a9a8)}
+ body{width:75dvh;margin:0 auto;transform:translateZ(0);box-shadow:0 0 0 1px #ffffff2e,0 0 60px #2c464330}
 }
-@media(max-height:650px) and (orientation:portrait){
+#arrival{position:fixed;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:12px;padding:calc(var(--safe-top) + 18px) max(calc(6*var(--vw)),var(--safe-right)) calc(var(--safe-bottom) + 14px) max(calc(6*var(--vw)),var(--safe-left));}
+.edition{font-size:8px;line-height:1.6;letter-spacing:.16em;overflow-wrap:anywhere}
+.intro{position:static;align-self:center;min-height:0}.eyebrow{font-size:10px;line-height:1.6;letter-spacing:.15em}
+h1{font-size:clamp(56px,calc(17*var(--vw)),88px);line-height:1.15;margin:14px 0 20px;letter-spacing:.1em}h1 span{font-size:9px;margin-top:10px}
+.intro p{font-size:12px;line-height:2;margin:0 0 20px;letter-spacing:.06em}
+#begin{min-height:52px;min-width:220px;padding:15px 20px;font-size:14px;background:#eef0e1b3}
+.notes{position:static;max-width:34rem;padding:12px 0 0;border-top:1px solid #60716a35;background:transparent;font-size:10.5px;line-height:1.9}
+.notes>span{font-size:11px}.notes p{margin:7px 0}.notes small{font-size:9px;line-height:1.7;display:block}
+.folio{position:static;margin:0;padding-top:12px;font-size:8px;line-height:1.5;letter-spacing:.12em}
+@media(max-height:650px){
  #arrival{gap:9px;padding-top:calc(var(--safe-top) + 12px);padding-bottom:calc(var(--safe-bottom) + 10px)}
  h1{font-size:56px;margin:10px 0 13px}h1 span{margin-top:7px}.intro p{font-size:11px;margin-bottom:14px}.notes{padding-top:8px;font-size:10px}.notes p{margin:5px 0}.folio{padding-top:8px}
-}
-@media(max-height:600px) and (orientation:landscape){
- #arrival{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:9px 7vw;padding-top:calc(var(--safe-top) + 10px);padding-bottom:calc(var(--safe-bottom) + 9px)}
- .edition,.folio{grid-column:1/-1}.intro{grid-row:2;grid-column:1}.notes{grid-row:2;grid-column:2;align-self:center}.folio{grid-row:3}
- .eyebrow{font-size:9px}h1{font-size:44px;margin:7px 0 10px}h1 span{font-size:8px;margin-top:6px}.intro p{font-size:10.5px;line-height:1.8;margin-bottom:10px}#begin{min-width:190px;min-height:46px;padding:11px 16px;font-size:12px}.notes{font-size:10px}.folio{padding-top:7px}
- #greeting{top:calc(var(--safe-top) + 18%)}#words{font-size:13px;line-height:1.8;margin-top:7px}#hint{bottom:43%}
 }
 
 /* The scenery keeps the centre and the touch area. Text has one quiet channel. */
@@ -48,15 +43,15 @@ body{position:fixed;inset:0}canvas,.grain,.shade{position:fixed}body *{-webkit-u
 .shade{background:radial-gradient(ellipse,transparent 55%,#52635e12 100%)}
 #place,#greeting{position:fixed;transition:opacity .5s;pointer-events:none}
 #place[aria-hidden="true"],#greeting[aria-hidden="true"]{visibility:hidden}
-#place{top:calc(var(--safe-top) + 26px);left:max(6vw,var(--safe-left));right:auto;text-align:left;color:#2d4840;text-shadow:0 1px 6px #f2f2e6}
+#place{top:calc(var(--safe-top) + 26px);left:max(calc(6*var(--vw)),var(--safe-left));right:auto;text-align:left;color:#2d4840;text-shadow:0 1px 6px #f2f2e6}
 #place span{font-size:16px;letter-spacing:.22em}
 #place small{font-size:8px;letter-spacing:.16em;margin-top:8px}
-#greeting{top:auto;bottom:calc(var(--safe-bottom) + 36px);left:max(6vw,var(--safe-left));right:auto;max-width:min(32rem,88vw);padding:13px 20px;border-left:1px solid #5d786b70;background:linear-gradient(90deg,#edf0e3e8,#edf0e3a6);text-align:left;color:#30483f;filter:none;text-shadow:none}
+#greeting{top:auto;bottom:calc(var(--safe-bottom) + 36px);left:max(calc(6*var(--vw)),var(--safe-left));right:auto;max-width:min(32rem,calc(88*var(--vw)));padding:13px 20px;border-left:1px solid #5d786b70;background:linear-gradient(90deg,#edf0e3e8,#edf0e3a6);text-align:left;color:#30483f;filter:none;text-shadow:none}
 #speaker{font:10px/1.6 'Hiragino Kaku Gothic ProN',sans-serif;letter-spacing:.16em;color:#51685e}
 #words{font-size:15px;line-height:1.9;letter-spacing:.05em;margin:5px 0 0;overflow-wrap:anywhere}
 #hint{display:none}
 .playing #arrival{visibility:hidden}
-#open-book{display:none;position:fixed;top:calc(var(--safe-top) + 16px);right:max(4vw,var(--safe-right));z-index:2;min-width:44px;min-height:44px;padding:10px 12px;border:1px solid transparent;background:#e9eddf66;color:#3e574e;font:11px/1.4 'Hiragino Kaku Gothic ProN',sans-serif;letter-spacing:.06em;cursor:pointer;opacity:.7;transition:opacity .4s,background .3s}
+#open-book{display:none;position:fixed;top:calc(var(--safe-top) + 16px);right:max(calc(4*var(--vw)),var(--safe-right));z-index:2;min-width:44px;min-height:44px;padding:10px 12px;border:1px solid transparent;background:#e9eddf66;color:#3e574e;font:11px/1.4 'Hiragino Kaku Gothic ProN',sans-serif;letter-spacing:.06em;cursor:pointer;opacity:.7;transition:opacity .4s,background .3s}
 .playing #open-book{display:flex;align-items:center;gap:8px}
 .travelling #open-book:not(:hover):not(:focus-visible){opacity:.27;background:transparent}
 #open-book:hover,#open-book:focus-visible{opacity:1;background:#eef0e6ed;border-color:#69857580}
@@ -65,7 +60,7 @@ body{position:fixed;inset:0}canvas,.grain,.shade{position:fixed}body *{-webkit-u
 button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 .reading,.reading canvas{cursor:default}
 .reading #place,.reading #greeting{opacity:0!important}
-#travel-book{width:min(460px,calc(100vw - 36px - var(--safe-left) - var(--safe-right)));max-height:calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom));margin:auto;padding:27px 32px 30px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;border:1px solid #8c9d8c70;background:#eef0e4;color:#344c41;box-shadow:0 24px 100px #243c3630;cursor:default;scrollbar-width:thin}
+#travel-book{width:min(460px,calc(calc(100*var(--vw)) - 36px - var(--safe-left) - var(--safe-right)));max-height:calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom));margin:auto;padding:27px 32px 30px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;border:1px solid #8c9d8c70;background:#eef0e4;color:#344c41;box-shadow:0 24px 100px #243c3630;cursor:default;scrollbar-width:thin}
 #travel-book::backdrop{background:#344e4559;backdrop-filter:blur(3px)}
 .book-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;font:10px/1.5 sans-serif;letter-spacing:.2em;color:#687e70}
 .book-close{min-width:44px;min-height:44px;padding:5px;border:0;background:transparent;font:26px/1 sans-serif;letter-spacing:0}
@@ -80,12 +75,11 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 .book-preferences button[aria-pressed="true"]{background:#dce4d4;border-color:#597360}
 .book-footnote{font:10px/1.8 sans-serif;color:#657968;margin:13px 0 23px}
 #resume-journey{width:100%;min-width:0;background:#e0e7d7}
-@media(max-width:700px),(pointer:coarse){
- #greeting{top:calc(var(--safe-top) + 70px);bottom:auto;left:max(6vw,var(--safe-left));max-width:88vw;padding:11px 15px}
- #words{font-size:14px;line-height:1.9}
- #open-book{right:max(4vw,var(--safe-right));top:calc(var(--safe-top) + 12px)}
- #open-book span{display:none}
-}
+/* Under a thumb: sentences go up, out of the half that walks. */
+.touch-ui #greeting{top:calc(var(--safe-top) + 70px);bottom:auto;left:max(calc(6*var(--vw)),var(--safe-left));max-width:calc(88*var(--vw));padding:11px 15px}
+.touch-ui #words{font-size:14px;line-height:1.9}
+.touch-ui #open-book{right:max(calc(4*var(--vw)),var(--safe-right));top:calc(var(--safe-top) + 12px)}
+.touch-ui #open-book span{display:none}
 @media(max-height:650px){
  #travel-book{padding:15px 24px 21px}
  #book-description{margin-bottom:15px}
@@ -93,28 +87,9 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
  .book-preferences{margin-top:14px}
  .book-footnote{margin:10px 0 15px}
 }
-@media(max-height:500px) and (orientation:landscape){
- #travel-book{width:min(720px,calc(100vw - 36px - var(--safe-left) - var(--safe-right)));display:grid;grid-template-columns:1fr 1.15fr;gap:0 30px}
- #travel-book:not([open]){display:none}
- .book-heading{grid-column:1/-1}
- #book-title{grid-column:1;grid-row:2;font-size:25px;margin-top:0}
- #book-description{grid-column:1;grid-row:3;font-size:12px;margin-bottom:12px}
- /* The left column packs from the top; whatever the table on the right leaves over goes below it. */
- #travel-book{grid-template-rows:repeat(6,auto) minmax(min-content,1fr);align-items:start}
- .book-controls{grid-column:2;grid-row:2/8;align-self:start;padding:0;border:0}
- .book-controls p{font-size:11px}
- .book-preferences{grid-column:1;grid-row:4;margin:0}
- .book-rides{grid-column:1;grid-row:5}
- #book-threads{grid-column:1;grid-row:6}
- .book-footnote{grid-column:1/-1;margin:13px 0 10px}
- #resume-journey{grid-column:1/-1;min-height:44px;padding:10px}
- #place{top:calc(var(--safe-top) + 18px)}
- #greeting{top:calc(var(--safe-top) + 72px);bottom:auto;max-width:60vw}
- #words{font-size:13px}
-}
 
 /* Grid mode on a desktop: a small automap below the travel book button. Touch screens use the bottom bar (D023). */
-#automap{position:fixed;inset:auto;top:calc(var(--safe-top) + 68px);right:max(4vw,var(--safe-right));width:148px;height:148px;border:1px solid #f3f0e255;border-radius:6px;box-shadow:0 4px 18px #1d2e2a40;pointer-events:auto;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent}
+#automap{position:fixed;inset:auto;top:calc(var(--safe-top) + 68px);right:max(calc(4*var(--vw)),var(--safe-right));width:148px;height:148px;border:1px solid #f3f0e255;border-radius:6px;box-shadow:0 4px 18px #1d2e2a40;pointer-events:auto;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent}
 /* D025: the map is a button: a tap switches between the whole district and the close view. */
 #automap[hidden],body:not(.playing) #automap{display:none}
 .reading #automap{opacity:0}
@@ -122,35 +97,28 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 /* Grid mode (D016): two faint side-step buttons in the bottom corners, for touch. A press is one cell sideways and
    holding walks on cell by cell. They stay faint so the scene below remains the view, and never take focus. */
 .side-step{display:none;position:fixed;bottom:calc(var(--safe-bottom) + 14px);z-index:2;width:52px;height:96px;min-width:0;min-height:0;padding:0;border:1px solid #f3f0e230;border-radius:26px;background:#f3f0e214;color:#f3f0e2;opacity:.42;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;cursor:pointer;transition:opacity .25s,background .25s}
-#side-left{left:max(3vw,var(--safe-left))}#side-right{right:max(3vw,var(--safe-right))}
+#side-left{left:max(calc(3*var(--vw)),var(--safe-left))}#side-right{right:max(calc(3*var(--vw)),var(--safe-right))}
 .side-step svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .side-step.pressed{opacity:.8;background:#f3f0e238}
 @media(pointer:coarse),(hover:none){.grid-mode.playing .side-step{display:block}}
 .grid-mode.playing.touch .side-step{display:block}
 .reading .side-step{display:none!important}
-@media(max-width:700px),(pointer:coarse){.grid-mode #greeting{top:calc(var(--safe-top) + 230px)}}
+
 /* Touch layout in grid mode (D023): a compact bar along the bottom edge, < メニュー … 🗺 >, with a step-back v in the
    middle. The map and the menu move down from the top, so the sky and the captions are left clear. */
 .grid-mode.touch-ui .side-step{width:44px;height:64px;border-radius:22px;bottom:calc(var(--safe-bottom) + 12px)}
 /* The menu has a fixed width and v sits just after it, so the bar never depends on how wide a font draws メニュー. */
-.grid-mode.touch-ui #step-back{left:calc(max(3vw,var(--safe-left)) + 134px);width:52px;height:44px;margin-left:0;bottom:calc(var(--safe-bottom) + 8px)}
-@media(max-width:360px){
+.grid-mode.touch-ui #step-back{left:calc(max(calc(3*var(--vw)),var(--safe-left)) + 134px);width:52px;height:44px;margin-left:0;bottom:calc(var(--safe-bottom) + 8px)}
+@media(max-width:360px),(max-height:480px){
  .grid-mode.touch-ui #open-book span{display:none}
  .grid-mode.touch-ui #automap{width:96px;height:96px}
- .grid-mode.touch-ui #step-back{left:calc(max(3vw,var(--safe-left)) + 100px);width:44px}
+ .grid-mode.touch-ui #step-back{left:calc(max(calc(3*var(--vw)),var(--safe-left)) + 100px);width:44px}
 }
-.grid-mode.touch-ui #open-book{top:auto;right:auto;bottom:calc(var(--safe-bottom) + 12px);left:calc(max(3vw,var(--safe-left)) + 52px);min-height:44px;padding:8px 10px;gap:6px;font-size:11px}
+.grid-mode.touch-ui #open-book{top:auto;right:auto;bottom:calc(var(--safe-bottom) + 12px);left:calc(max(calc(3*var(--vw)),var(--safe-left)) + 52px);min-height:44px;padding:8px 10px;gap:6px;font-size:11px}
 .grid-mode.touch-ui #open-book span{display:inline}
 .grid-mode.touch-ui #open-book svg{width:14px;height:16px}
-.grid-mode.touch-ui #automap{top:auto;bottom:calc(var(--safe-bottom) + 12px);right:calc(max(3vw,var(--safe-right)) + 52px);width:112px;height:112px}
+.grid-mode.touch-ui #automap{top:auto;bottom:calc(var(--safe-bottom) + 12px);right:calc(max(calc(3*var(--vw)),var(--safe-right)) + 52px);width:112px;height:112px}
 .grid-mode.touch-ui #greeting{top:calc(var(--safe-top) + 92px)}
-@media(max-height:600px) and (orientation:landscape){
- .grid-mode.touch-ui #greeting{top:calc(var(--safe-top) + 70px)}
-}
-@media(max-height:600px) and (orientation:landscape){
- #automap{top:calc(var(--safe-top) + 12px);right:calc(max(4vw,var(--safe-right)) + 56px);width:112px;height:112px}
- .grid-mode #greeting{top:calc(var(--safe-top) + 70px);max-width:calc(100vw - 12vw - 200px)}
-}
 
 /* D024: the travel book fades in rather than snapping open (opacity only, so its size and safe-area fit never change
    mid-animation); reduced motion keeps it instant. */
@@ -168,15 +136,15 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 .grid-mode.touch-ui .side-step.pressed{opacity:.9;background:#f3f0e233}
 .grid-mode.touch-ui #automap{border-radius:16px;border-color:#f3f0e23d}
 /* D024: a small arrow-only compass at the top right. It points to the north as you face, glance included. */
-#compass{display:none;position:fixed;top:calc(var(--safe-top) + 74px);right:calc(max(4vw,var(--safe-right)) + 160px);width:28px;height:28px;pointer-events:none;opacity:.78;filter:drop-shadow(0 1px 2px #1d2e2a59);transition:opacity .4s}
+#compass{display:none;position:fixed;top:calc(var(--safe-top) + 74px);right:calc(max(calc(4*var(--vw)),var(--safe-right)) + 160px);width:28px;height:28px;pointer-events:none;opacity:.78;filter:drop-shadow(0 1px 2px #1d2e2a59);transition:opacity .4s}
 #compass svg{width:100%;height:100%}
 #compass .north{fill:#f6f3e8}#compass .south{fill:#f6f3e8;opacity:.32}
 .grid-mode.playing #compass{display:block}
-.grid-mode.touch-ui #compass{right:max(4vw,var(--safe-right));top:calc(var(--safe-top) + 20px)}
+.grid-mode.touch-ui #compass{right:max(calc(4*var(--vw)),var(--safe-right));top:calc(var(--safe-top) + 20px)}
 .reading #compass{opacity:0}
 
 .grid-mode.touch-ui #open-book{width:76px;min-width:0;justify-content:center;letter-spacing:.04em;overflow:hidden;white-space:nowrap}
-@media(max-width:360px){.grid-mode.touch-ui #open-book{width:44px}}
+@media(max-width:360px),(max-height:480px){.grid-mode.touch-ui #open-book{width:44px}}
 
 /* D026 (UI comfort pass): the menu's controls as a compact table, larger title notes in grid mode, and keyboard notes only
    where there is a keyboard. */
@@ -190,20 +158,19 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 .grid-mode .notes{font-size:12px;line-height:1.75}
 .grid-mode .notes p{margin:6px 0}
 .grid-mode .notes small{font-size:10.5px}
-@media(max-width:360px){.grid-mode .notes{font-size:11px;line-height:1.7}.book-controls .moves>div{grid-template-columns:8.2em 1fr;gap:8px}.book-controls .moves dt,.book-controls .moves dd{font-size:12px}}
-@media(max-height:600px) and (orientation:landscape){.grid-mode .notes{font-size:10.5px;line-height:1.65}.book-controls .moves>div{padding:4px 0}}
+@media(max-width:360px),(max-height:480px){.grid-mode .notes{font-size:11px;line-height:1.7}.book-controls .moves>div{grid-template-columns:8.2em 1fr;gap:8px}.book-controls .moves dt,.book-controls .moves dd{font-size:12px}}
 
 /* D027: a slightly larger map (112 -> 128 px on phones, 148 -> 164 px on a desktop). The bar keeps its order
    < メニュー v [map] >, and the space to the left of the map, above メニュー and v, is kept free for the menu and,
    later, the traveller's status such as HP. The narrow-screen sizes come last so they really apply. */
 #automap{width:164px;height:164px}
-#compass{right:calc(max(4vw,var(--safe-right)) + 176px)}
+#compass{right:calc(max(calc(4*var(--vw)),var(--safe-right)) + 176px)}
 .grid-mode.touch-ui #automap{width:128px;height:128px}
-.grid-mode.touch-ui #step-back{left:calc(max(3vw,var(--safe-left)) + 132px);width:48px}
-@media(max-height:600px) and (orientation:landscape){#automap{width:128px;height:128px}}
-@media(max-width:360px){
+.grid-mode.touch-ui #step-back{left:calc(max(calc(3*var(--vw)),var(--safe-left)) + 132px);width:48px}
+@media(max-height:600px){#automap{width:128px;height:128px}}
+@media(max-width:360px),(max-height:480px){
  .grid-mode.touch-ui #automap{width:100px;height:100px}
- .grid-mode.touch-ui #step-back{left:calc(max(3vw,var(--safe-left)) + 100px);width:44px}
+ .grid-mode.touch-ui #step-back{left:calc(max(calc(3*var(--vw)),var(--safe-left)) + 100px);width:44px}
 }
 
 /* Tide marks: the same porcelain ring on the cover, in the book and on the hill. */
@@ -234,7 +201,7 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 .grid-mode.touch-ui .side-step.pressed,.grid-mode.touch-ui #open-book:active{opacity:1;color:#213f4d;background:#f6f4e7}
 #compass svg{filter:drop-shadow(0 1px 1px #163549bf)}
 #compass .south{fill:#304f62;opacity:.85}
-@media(max-width:360px){
+@media(max-width:360px),(max-height:480px){
  .grid-mode.touch-ui #open-book span{display:none}
  .book-controls .moves>div{grid-template-columns:7.6em minmax(0,1fr);gap:5px}
  #travel-book{padding-inline:16px}
@@ -284,6 +251,21 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 .far-island #place{color:#fff8ea;text-shadow:0 0 14px #2a2350b3,0 1px 5px #241d48b3,0 0 2px #241d4899}
 .far-island #compass svg{filter:drop-shadow(0 0 3px #241d48cc)}
 
+/* D034: a screen too low for the picture (a phone on its side, above all) shows this page instead, and the walk rests. The
+   same query stands in island.js. */
+#upright{display:none;position:fixed;inset:0;z-index:50;place-content:center;justify-items:center;gap:10px;padding:0 24px;text-align:center;color:var(--ink);background:linear-gradient(#f2f4ea,#dfe8e4)}
+#upright svg{width:56px;height:56px;fill:none;stroke:var(--sea);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#upright .phone{transform-origin:24px 24px;animation:stand 3.6s cubic-bezier(.4,0,.2,1) infinite}
+#upright b{font-weight:400;font-size:19px;letter-spacing:.2em;text-indent:.2em}
+#upright small{font:500 11px/1.9 system-ui,sans-serif;letter-spacing:.06em;color:var(--sea)}
+@keyframes stand{0%,18%{transform:rotate(-90deg)}52%,100%{transform:none}}
+@media(prefers-reduced-motion:reduce){#upright .phone{animation:none}}
+@media(orientation:landscape) and (max-height:479px){
+ body{width:100%;transform:none}
+ #upright{display:grid}
+ #arrival,#travel-book,#travel-book::backdrop{visibility:hidden;transition:none}
+}
+
 </style></head>
 <body>
 <canvas id="world" tabindex="0" aria-label="凪の島。WASDで移動、左右矢印で旋回。画面下半分で一本指を置き、上で前進、下で後退、左右で旋回します。離すと停止します。"></canvas>
@@ -313,6 +295,7 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 <div id="greeting" role="status" aria-live="polite" aria-hidden="true"><span id="speaker"></span><p id="words"></p></div>
 <div id="hint" aria-hidden="true"></div>
 <div id="crossing" role="status" hidden><svg viewBox="0 0 120 70" aria-hidden="true"><g class="coach"><path d="M34 16h58q7 0 7 7v26H34z"/><path d="M34 31H20q-6 0-6 6v12h20z"/><path class="pane" d="M42 23h10v10H42zM56 23h10v10H56zM70 23h10v10H70zM84 23h9v10h-9z"/><circle cx="17" cy="41" r="2.6"/><circle class="wheel" cx="29" cy="50" r="6"/><circle class="wheel" cx="80" cy="50" r="6"/></g><g class="sabani"><path d="M12 40c9 13 84 13 97-4-9 4-16 5-25 5H36c-10 0-17 0-24-1z"/><path class="line" d="M58 44 55 6"/><path class="canvas" d="M55 8c22 2 33 12 33 27H57z"/><path class="line thin" d="M56 15q18 1 27 7M56 22q19 1 31 5M57 29q18 0 31 2"/></g><g class="skiff"><path d="M14 36c10 17 78 17 92 0-8 2-12 2-20 2H36c-9 0-15-1-22-2z"/><path class="line" d="M20 35c-4-8-2-16 5-19"/><circle cx="26" cy="20" r="3.6"/><path class="glass" d="M74 37c0-17 24-17 24 0z"/></g><path class="line swell" d="M4 58q9-5 18 0t18 0 18 0 18 0 18 0 18 0"/></svg><b></b><small></small></div>
+<div id="upright" role="status"><svg viewBox="0 0 48 48" aria-hidden="true"><g class="phone"><rect x="14" y="5" width="20" height="38" rx="3.5"/><path d="M21 39h6"/></g></svg><b>縦の景色です</b><small>スマホは縦に。<br>パソコンは、窓をもう少し高く。</small></div>
 <div id="error" role="alert" hidden>この島には WebGL が必要です。WebGL に対応したブラウザで開いてください。</div>
 <script>
  // A quick second tap or a pinch must never zoom the page, the title screen included (iOS Safari can still double-tap
@@ -2904,12 +2887,16 @@ function resetCameraHistory(){Object.assign(camera,{x:player.x,y:player.y,z:play
 
 // Fresh presses and taps queue up (at most three) so quick presses are never lost, even mid-step or on a busy frame.
 let gridGesture=new GridGesture(),sideHeld=null,sideActed=false,sidePointer=null,pendingCommands=[],keyOrder=[],automapKey=null,automapShown=true;
+// The same query as in the style sheet: too low for the upright picture (D034).
+const tooLow=matchMedia('(orientation:landscape) and (max-height:479px)');let resting=false;
 let started=false,paused=false,muted=false,contextLost=false,time=0,last=performance.now(),gestures=new GestureInput(),keys=new Set(),shownPlaces=new Set(),lastGreetingDistance=null;
 const notices=new JourneyNotices(),seenScenes=new Set(),sceneDwell=new Map();
 const placeNode=document.querySelector('#place'),greetingNode=document.querySelector('#greeting'),travelBook=document.querySelector('#travel-book');
 let noticeContent=null,paintedNotice=null,previousMovement=false,stillFor=1;
 let stageScale=1;
-function resize(){const d=Math.min(devicePixelRatio||1,1.5)*stageScale,w=Math.round(innerWidth*d),h=Math.round(innerHeight*d);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}addEventListener('resize',resize);resize();
+// The picture is upright on every screen, at most three wide to four high (D034); the style sheet keeps the same shape.
+const FRAME=3/4;
+function resize(){const d=Math.min(devicePixelRatio||1,1.5)*stageScale,w=Math.round(Math.min(innerWidth,innerHeight*FRAME)*d),h=Math.round(innerHeight*d);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}addEventListener('resize',resize);resize();
 function vp(){const k=zoomScale(),f=k/Math.tan(CAMERA_FOV*Math.PI/360),aspect=canvas.width/canvas.height,n=CAMERA_NEAR,far=2600,proj=[f/aspect,0,0,0,0,f,0,0,-viewAnchor[0]*(1-k),-(k*portraitShift()+viewAnchor[1]*(1-k)),(far+n)/(n-far),-1,0,0,2*far*n/(n-far),0];const c=Math.cos(camera.yaw),s=Math.sin(camera.yaw),view=[c,0,s,0,0,1,0,0,-s,0,c,0,-c*camera.x+s*camera.z,-camera.y,-s*camera.x-c*camera.z,1],out=new Float32Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++){let v=0;for(let k=0;k<4;k++)v+=proj[k*4+i]*view[j*4+k];out[j*4+i]=v;}return out;}
 const DRAW_ORIGIN=[0,0,0],WORLD_SCENERY_BOUNDS={x:0,z:-25,r:100},CAMERA_AXES=['x','y','z','yaw'];
 let drawnVertices=0,drawCalls=0;const {face,visible}=createSight(CAMERA_FOV);
@@ -7696,7 +7683,7 @@ async function cross(to){
  }catch(error){failed=true;console.warn('No crossing to '+to+' today.',error);}
  // The words stay long enough to be read, however quick the crossing was.
  await pause(Math.max(0,2100-(performance.now()-since)));
- last=performance.now();crossingNode.classList.remove('misty');crossing=null;
+ last=performance.now();crossingNode.classList.remove('misty');crossing=null;restWhenLow();
  if(contextLost)return;
  const region=stage?stage.region:regionTracker.current;music?.play(region.track);
  if(failed)showNotice('scene','berth:rest',...(STAGES[to]||STAGES[stage?.id]||STAGES.bay).fails,4.5);
@@ -7752,7 +7739,7 @@ function frame(now){
   if(Math.abs(player.yaw-previous.yaw)>Math.PI)previous.yaw=player.yaw;
   const alpha=accumulator/step;for(const k of CAMERA_AXES)camera[k]=previous[k]+(player[k]-previous[k])*alpha;
  }else if(!started){time+=dt;resetCameraHistory();}
- render(dt);requestAnimationFrame(frame);
+ if(!tooLow.matches)render(dt);requestAnimationFrame(frame);
 }requestAnimationFrame(frame);
 
 // Grid mode: input is cleared, and a step already under way lands on its cell (at most 0.21 s); nothing repeats.
@@ -7852,9 +7839,17 @@ function openBook(){
  travelBook.scrollTop=0;
 }
 function closeBook(){
- if(!paused)return;
+ if(!paused||resting)return;
  travelBook.close();paused=false;resetInput();last=performance.now();document.body.classList.remove('reading');canvas.focus({preventScroll:true});resumeAudio();
+ restWhenLow();
 }
+// D034: on a screen too low for the upright picture (a phone on its side) the page asks to be held upright, and the walk,
+// its words and its music rest as they do behind the travel book. Standing it up again carries on from the same spot.
+function restWhenLow(){
+ if(tooLow.matches){if(started&&!paused&&!crossing){resting=paused=true;resetInput();suspendAudio();}}
+ else if(resting){resting=paused=false;resetInput();last=performance.now();canvas.focus({preventScroll:true});resumeAudio();}
+}
+if(tooLow.addEventListener)tooLow.addEventListener('change',restWhenLow);else tooLow.addListener(restWhenLow);
 document.querySelector('#open-book').addEventListener('click',openBook);
 document.querySelector('#open-book').addEventListener('pointerdown',resetInput);
 for(const id of ['close-book','resume-journey'])document.querySelector('#'+id).addEventListener('click',closeBook);
@@ -8117,7 +8112,7 @@ addEventListener('pointerdown',e=>{if(e.pointerType==='touch')document.body.clas
 // Touch screens get the bottom bar layout (D023): < メニュー … map > with a step-back v in the middle.
 if(matchMedia('(pointer:coarse),(hover:none)').matches)document.body.classList.add('touch-ui');
 let ready=false;
-function begin(){if(started||contextLost||!ready)return;started=true;notices.clear();document.body.classList.add('playing');canvas.focus();audio();if(stage){announceRegion(stage.region);ashore=5.2;}}
+function begin(){if(started||contextLost||!ready||tooLow.matches)return;started=true;notices.clear();document.body.classList.add('playing');canvas.focus();audio();if(stage){announceRegion(stage.region);ashore=5.2;}}
 const beginButton=document.querySelector('#begin');beginButton.addEventListener('click',begin);
 const allowBegin=()=>{ready=true;if(!contextLost){beginButton.disabled=false;beginButton.removeAttribute('aria-busy');}};
 // ?stage=bay, ?stage=green and ?stage=dawn start on a far island: a direct way back to it, and for its own checks.
@@ -8147,7 +8142,6 @@ const STYLE=`
 #tune .foot{display:flex;gap:6px;padding:6px;border-top:1px solid #f3f0e21f}#tune .foot button{flex:1;padding:0 4px}
 #tune .said{padding:0 10px 8px;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
 .reading #tune,body:not(.playing) #tune{display:none}
-@media(max-height:600px) and (orientation:landscape){#tune{right:auto;width:300px}#tune .sheet{max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 96px)}}
 `;
 const make=(tag,props={},...children)=>{const n=Object.assign(document.createElement(tag),props);n.append(...children);return n;};
 const show=(knob,v)=>v+(knob.unit?' '+knob.unit:'');

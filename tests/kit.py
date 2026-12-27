@@ -8,7 +8,7 @@ root=Path(__file__).resolve().parents[1]
 # The parts of each far island's check. They need nothing from one another, so each has its own server and browser.
 FAR={'dawn':('threads','phone','ride','regions'),'green':('phone','regions','ride'),'bay':('voyage','phone')}
 # What tests/browser-check.py runs beside its own part, the longest first.
-ENTRY=[*[(f'{name} {part}',[f'{name}-check.py',part]) for name,parts in FAR.items() for part in parts],('tune',['tune-check.py']),('rename',['rename-check.py'])]
+ENTRY=[('upright',['upright-check.py']),*[(f'{name} {part}',[f'{name}-check.py',part]) for name,parts in FAR.items() for part in parts],('tune',['tune-check.py']),('rename',['rename-check.py'])]
 
 class Quiet(SimpleHTTPRequestHandler):
  def __init__(self,*args,**kwargs):super().__init__(*args,directory=str(root),**kwargs)
@@ -88,7 +88,7 @@ class FarIsland:
   try:self.browser.close()
   finally:self.playwright.__exit__(kind,error,trace)
   print(f'   {self.name} {self.part}: '+', '.join(f'{name} {s:.0f} s' for name,s in self.spent.most_common(4))+f' of {time.monotonic()-self.since:.0f} s',flush=True);return False
- def open_page(self,query='',size=(480,360),path='',mobile=False,block=False):
+ def open_page(self,query='',size=(330,440),path='',mobile=False,block=False):
   context=self.browser.new_context(viewport={'width':size[0],'height':size[1]},has_touch=mobile,is_mobile=mobile);page=context.new_page();page._errors=[];page._asked=[]
   page.on('pageerror',lambda e:page._errors.append(str(e)));page.on('request',lambda r:page._asked.append(r.url))
   def inject(route):response=route.fetch();route.fulfill(response=response,body=response.text()+self.probe)

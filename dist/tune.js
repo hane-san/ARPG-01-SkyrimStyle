@@ -17,7 +17,6 @@ const STYLE=`
 #tune .foot{display:flex;gap:6px;padding:6px;border-top:1px solid #f3f0e21f}#tune .foot button{flex:1;padding:0 4px}
 #tune .said{padding:0 10px 8px;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
 .reading #tune,body:not(.playing) #tune{display:none}
-@media(max-height:600px) and (orientation:landscape){#tune{right:auto;width:300px}#tune .sheet{max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 96px)}}
 `;
 const make=(tag,props={},...children)=>{const n=Object.assign(document.createElement(tag),props);n.append(...children);return n;};
 const show=(knob,v)=>v+(knob.unit?' '+knob.unit:'');

@@ -1038,12 +1038,16 @@ function resetCameraHistory(){Object.assign(camera,{x:player.x,y:player.y,z:play
 
 // Fresh presses and taps queue up (at most three) so quick presses are never lost, even mid-step or on a busy frame.
 let gridGesture=new GridGesture(),sideHeld=null,sideActed=false,sidePointer=null,pendingCommands=[],keyOrder=[],automapKey=null,automapShown=true;
+// The same query as in the style sheet: too low for the upright picture (D034).
+const tooLow=matchMedia('(orientation:landscape) and (max-height:479px)');let resting=false;
 let started=false,paused=false,muted=false,contextLost=false,time=0,last=performance.now(),gestures=new GestureInput(),keys=new Set(),shownPlaces=new Set(),lastGreetingDistance=null;
 const notices=new JourneyNotices(),seenScenes=new Set(),sceneDwell=new Map();
 const placeNode=document.querySelector('#place'),greetingNode=document.querySelector('#greeting'),travelBook=document.querySelector('#travel-book');
 let noticeContent=null,paintedNotice=null,previousMovement=false,stillFor=1;
 let stageScale=1;
-function resize(){const d=Math.min(devicePixelRatio||1,1.5)*stageScale,w=Math.round(innerWidth*d),h=Math.round(innerHeight*d);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}addEventListener('resize',resize);resize();
+// The picture is upright on every screen, at most three wide to four high (D034); the style sheet keeps the same shape.
+const FRAME=3/4;
+function resize(){const d=Math.min(devicePixelRatio||1,1.5)*stageScale,w=Math.round(Math.min(innerWidth,innerHeight*FRAME)*d),h=Math.round(innerHeight*d);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}addEventListener('resize',resize);resize();
 function vp(){const k=zoomScale(),f=k/Math.tan(CAMERA_FOV*Math.PI/360),aspect=canvas.width/canvas.height,n=CAMERA_NEAR,far=2600,proj=[f/aspect,0,0,0,0,f,0,0,-viewAnchor[0]*(1-k),-(k*portraitShift()+viewAnchor[1]*(1-k)),(far+n)/(n-far),-1,0,0,2*far*n/(n-far),0];const c=Math.cos(camera.yaw),s=Math.sin(camera.yaw),view=[c,0,s,0,0,1,0,0,-s,0,c,0,-c*camera.x+s*camera.z,-camera.y,-s*camera.x-c*camera.z,1],out=new Float32Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++){let v=0;for(let k=0;k<4;k++)v+=proj[k*4+i]*view[j*4+k];out[j*4+i]=v;}return out;}
 const DRAW_ORIGIN=[0,0,0],WORLD_SCENERY_BOUNDS={x:0,z:-25,r:100},CAMERA_AXES=['x','y','z','yaw'];
 let drawnVertices=0,drawCalls=0;const {face,visible}=createSight(CAMERA_FOV);
@@ -1273,7 +1277,7 @@ async function cross(to){
  }catch(error){failed=true;console.warn('No crossing to '+to+' today.',error);}
  // The words stay long enough to be read, however quick the crossing was.
  await pause(Math.max(0,2100-(performance.now()-since)));
- last=performance.now();crossingNode.classList.remove('misty');crossing=null;
+ last=performance.now();crossingNode.classList.remove('misty');crossing=null;restWhenLow();
  if(contextLost)return;
  const region=stage?stage.region:regionTracker.current;music?.play(region.track);
  if(failed)showNotice('scene','berth:rest',...(STAGES[to]||STAGES[stage?.id]||STAGES.bay).fails,4.5);
@@ -1329,7 +1333,7 @@ function frame(now){
   if(Math.abs(player.yaw-previous.yaw)>Math.PI)previous.yaw=player.yaw;
   const alpha=accumulator/step;for(const k of CAMERA_AXES)camera[k]=previous[k]+(player[k]-previous[k])*alpha;
  }else if(!started){time+=dt;resetCameraHistory();}
- render(dt);requestAnimationFrame(frame);
+ if(!tooLow.matches)render(dt);requestAnimationFrame(frame);
 }requestAnimationFrame(frame);
 
 // Grid mode: input is cleared, and a step already under way lands on its cell (at most 0.21 s); nothing repeats.
@@ -1429,9 +1433,17 @@ function openBook(){
  travelBook.scrollTop=0;
 }
 function closeBook(){
- if(!paused)return;
+ if(!paused||resting)return;
  travelBook.close();paused=false;resetInput();last=performance.now();document.body.classList.remove('reading');canvas.focus({preventScroll:true});resumeAudio();
+ restWhenLow();
 }
+// D034: on a screen too low for the upright picture (a phone on its side) the page asks to be held upright, and the walk,
+// its words and its music rest as they do behind the travel book. Standing it up again carries on from the same spot.
+function restWhenLow(){
+ if(tooLow.matches){if(started&&!paused&&!crossing){resting=paused=true;resetInput();suspendAudio();}}
+ else if(resting){resting=paused=false;resetInput();last=performance.now();canvas.focus({preventScroll:true});resumeAudio();}
+}
+if(tooLow.addEventListener)tooLow.addEventListener('change',restWhenLow);else tooLow.addListener(restWhenLow);
 document.querySelector('#open-book').addEventListener('click',openBook);
 document.querySelector('#open-book').addEventListener('pointerdown',resetInput);
 for(const id of ['close-book','resume-journey'])document.querySelector('#'+id).addEventListener('click',closeBook);
@@ -1694,7 +1706,7 @@ addEventListener('pointerdown',e=>{if(e.pointerType==='touch')document.body.clas
 // Touch screens get the bottom bar layout (D023): < メニュー … map > with a step-back v in the middle.
 if(matchMedia('(pointer:coarse),(hover:none)').matches)document.body.classList.add('touch-ui');
 let ready=false;
-function begin(){if(started||contextLost||!ready)return;started=true;notices.clear();document.body.classList.add('playing');canvas.focus();audio();if(stage){announceRegion(stage.region);ashore=5.2;}}
+function begin(){if(started||contextLost||!ready||tooLow.matches)return;started=true;notices.clear();document.body.classList.add('playing');canvas.focus();audio();if(stage){announceRegion(stage.region);ashore=5.2;}}
 const beginButton=document.querySelector('#begin');beginButton.addEventListener('click',begin);
 const allowBegin=()=>{ready=true;if(!contextLost){beginButton.disabled=false;beginButton.removeAttribute('aria-busy');}};
 // ?stage=bay, ?stage=green and ?stage=dawn start on a far island: a direct way back to it, and for its own checks.

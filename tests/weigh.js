@@ -6,9 +6,9 @@ import {ISLANDS} from '../dist/islands.js';
 import {GridWalker} from '../dist/grid.js';
 import {createSight} from '../dist/sight.js';
 // The ceiling of docs/bay-ruins.md for a phone held upright: more vertices than this in one picture, mirror included, and
-// phones begin to stutter. A wide picture sees about twice as far to the sides and has always drawn more: the second number
-// is no promise about phones, it only keeps that view from growing heavier than it is today.
-export const HEAVIEST=1750000,HEAVIEST_WIDE=2250000,PHONE=390/844;
+// phones begin to stutter. The widest picture there is, three to four (D034), is a tablet's or a desktop's and may carry a
+// little more.
+export const HEAVIEST=1750000,HEAVIEST_WIDEST=1900000,PHONE=390/844,WIDEST=3/4;
 const answers={getShaderParameter:()=>true,getProgramParameter:(program,what)=>what==='LINK_STATUS'?true:0,getExtension:()=>null,getError:()=>0,getParameter:()=>4096,checkFramebufferStatus:()=>'FRAMEBUFFER_COMPLETE'};
 export const standInCard=()=>new Proxy({},{get:(_,name)=>answers[name]||(/^[A-Z0-9_]+$/.test(name)?name:/^create/.test(name)?()=>({}):()=>null)});
 // And a sheet of paper that takes any stroke, for the signs and the chart.
@@ -38,7 +38,7 @@ export async function weigh(id,{ready,aspect=PHONE,ways=8}={}){
 }
 // The whole of a tests/weight-<island>.test.js. Each island is a file of its own because node runs files side by side.
 export function holds(id,states={'as it is':()=>{}}){
- for(const [state,ready] of Object.entries(states))for(const [way,aspect,most] of [['an upright phone',PHONE,HEAVIEST],['a wide picture',1/PHONE,HEAVIEST_WIDE]])
+ for(const [state,ready] of Object.entries(states))for(const [way,aspect,most] of [['an upright phone',PHONE,HEAVIEST],['the widest picture',WIDEST,HEAVIEST_WIDEST]])
   test(`weight: ${id}, ${state}, ${way}, every cell and all round`,async t=>{
    const heaviest=await weigh(id,{ready,aspect});t.diagnostic(JSON.stringify(heaviest));
    assert.ok(heaviest.views>5000&&heaviest.vertices>300000,'the island was really weighed: '+JSON.stringify(heaviest));
