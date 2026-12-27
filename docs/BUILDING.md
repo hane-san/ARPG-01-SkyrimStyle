@@ -1,0 +1,72 @@
+# 作り込みの手引き
+
+「ここを変えたい」から、触るファイルへまっすぐ行くための案内（D032）。
+規程は [AGENTS](../AGENTS.md)、手順は [DEVELOPMENT](DEVELOPMENT.md)、検査は [QA](QA.md)。
+
+## 1. 遊び心地を変える
+
+歩く速さ、回る速さ、押し込みの拡大、目の高さ、空の移り変わり、言葉の長さ、音の大きさは、**`dist/feel.js` の1つの表** にある。四つの島に同じ数字が効く。
+
+**遊びながら決める**
+
+1. アドレスの最後に `?tune=1` を付けて開く。例：`https://hane-san.github.io/ARPG-01-SkyrimStyle/?tune=1`（島から始めるなら `?stage=dawn&tune=1`）。
+2. 右上の「調整」を押すと、画面の上半分に項目が並ぶ。下半分ではいつもどおり歩けるので、動かしてすぐ試せる。
+3. 「リンクをコピー」で、今の数字が入ったリンクになる。開き直しても、ほかの端末で開いても、同じ手ざわりで始まる。どこにも保存しない。
+
+**決まった数字を既定にする**
+
+```sh
+npm run tune -- "コピーしたリンク"   # dist/feel.js の数字を書き換え、build まで行う
+npm run check
+```
+
+手で直すときは、`dist/feel.js` の行の **1つめの数字** だけを変え、`npm run build`。
+既定値の変更は遊び心地の変更なので、採用されたIssueか制作者の指示を根拠にする。
+
+**表に項目を足す**
+
+`dist/feel.js` に1行足し、使う場所で `FEEL.組.名前` を読む。別の定数へ写すと、遊びながら動かしても効かなくなる。
+パネルとリンクには自動で出る。使われていない項目や、範囲の外の既定値は `tests/feel.test.js` が落とす。
+
+**表に入れていないもの**
+
+- 1マスの大きさ（7.5 m）と、体のまわりに要る広さ（1.2 m）。どこを歩けるかが変わり、地図の検査の前提が崩れる。
+- ふだんの画角68度（不変条件4）。
+- `?grid=0` の自由歩行。`dist/movement.js` のまま変えない。
+
+## 2. 場所を直す・足す
+
+| 変えたいもの | はじめの島 | 遠い島（`<id>` は bay・green・dawn） |
+|---|---|---|
+| 地形・道・歩ける所 | `dist/terrain.js`、`dist/grid.js` | `dist/<id>-map.js` |
+| 建物・草木・小物 | `dist/island.js` | `dist/<id>-scenery.js` ほか、同じ頭文字のファイル |
+| 住人と台詞、情景の言葉 | `dist/island.js`、`dist/journey.js` | `dist/<id>-map.js` |
+| 空・光・天気 | `dist/regions.js` | `dist/<id>-map.js` の区域、描き方は `<id>-look.js`（湾は `bay-render.js`） |
+| 曲 | `dist/music.js` | `dist/<id>-music.js` |
+| 乗り物の言葉、しおりの文と出典 | `dist/islands.js` | 同じ |
+| 地図の絵 | `dist/island.js` の `drawDistrict` | `dist/<id>.js` の `paintChart` |
+
+遠い島で守ること：歩けるマスへは必ず行けて、どの一歩も戻れる。重さは、どのマスからどちらを向いても、縦持ちのスマホで175万頂点まで、いちばん広い絵（横3:縦4。タブレットとパソコン）で190万まで。どちらも `npm run check` が全マスで見ている。重さで落ちたときは、いちばん重い場所のマスと向きが出るので、`?stage=<id>` でそこに立って奥の飾りを減らす。
+
+## 3. 新しい島を足す
+
+島は `dist/islands.js` の **台帳に1件** と、自分のファイルでできている。
+
+1. **ファイル**：`dist/<id>-*.js` と、まとめ役の `dist/<id>.js`。まとめ役は `create…Stage({gl,reduced,GridWalker,visible})` を1つ書き出し、`createStage(plan,…)`（`dist/stage.js`）の結果を返す。見本は `dist/green.js`（道が開かない島）と `dist/dawn.js`（道が開く島）。
+2. **台帳**：`dist/islands.js` に1件足す。ファイルの並び、乗り物の言葉、着いたときの言葉、しおりのボタンと出典を書く。これで、読込・しおり・霧の画面・単体HTMLまでつながる。
+3. **乗り物**：`dist/island.js` に、岸に置く形（`FERRY_BERTH` などの並び）と `RIDES` の1行、地図の印を足す。霧の画面の絵を変えるなら、`dist/index.html` の `#crossing` に絵を、`dist/style.css` に `.by-<乗り物>` を足す。
+4. **検査**：`tests/<id>.test.js`（歩ける・戻れる・言葉・曲）、`tests/weight-<id>.test.js`（`holds('<id>')` の2行）、`tests/<id>-check.py`（往復・区域の絵・単体HTML）。最後の1本は `tests/kit.py` の `FarIsland` を使い、分けた部分の名前を `FAR` に1行足すと、CIでも手元でも並んで走る。見本は `tests/green-check.py`。
+5. **文書**：`docs/<name>.md` に設計と、確かめたこと・創作の区別を書く。README・DESIGN・QA・ROADMAPから案内する。
+
+台帳にないファイルや、足りない言葉は `tests/feel.test.js` が落とす。
+
+はじめの島の地形・乱数の種・規則は、遠い島のために変えない（D029）。
+
+## 4. 仕上げ
+
+```sh
+npm run build      # 単体HTMLなどの生成物も差分に含める
+npm run check      # 20秒ほど
+```
+
+画面に関わる変更は、[QA](QA.md) のブラウザ検査も流す（`npm run check:browser`。名前を付ければ一部だけ）。あとは [DEVELOPMENT](DEVELOPMENT.md) の自動操縦の流れに乗せる。

@@ -2,33 +2,11 @@
 
 Test access is appended to intercepted local responses, never shipped in assets.
 """
-import atexit
 import json
-import os
-import subprocess
-import time
-from pathlib import Path
-from urllib.request import urlopen
 
-from playwright.sync_api import sync_playwright
+from kit import SPARING, launch, root, serve, sync_playwright
 
-root = Path(__file__).resolve().parents[1]
-server = subprocess.Popen(
-    ['python3', '-m', 'http.server', '4179', '--bind', '127.0.0.1', '--directory', str(root)],
-    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-)
-atexit.register(server.terminate)
-base = 'http://127.0.0.1:4179/?grid=0'
-for _ in range(40):
-    assert server.poll() is None, 'journey server exited: port 4179 may already be occupied'
-    try:
-        with urlopen(base, timeout=1) as response:
-            assert response.status == 200
-        break
-    except OSError:
-        time.sleep(.1)
-else:
-    raise AssertionError('journey server did not become ready')
+base = serve() + '?grid=0'
 
 probe = '''
 window._journeyQA={
@@ -37,7 +15,13 @@ window._journeyQA={
  get sceneCount(){return seenScenes.size;},
  get paused(){return paused;},
  get captions(){return [...npcs.flatMap(n=>n.lines),...journeyScenes.map(s=>s.words)];},
- caption(words){notices.clear();paintNotices();showNotice('scene','layout','道の途中で',words,30);paintNotices();},
+ // The lowest edge of the sentence on the screen, for every sentence of the game in turn; subtitles are on meanwhile,
+ // whatever the book was told (in quiet mode nothing new is written, and the last sentence would be measured again).
+ captionBottoms(){
+  const was=notices.enabled,node=document.querySelector('#greeting'),written=document.querySelector('#words');notices.setEnabled(true);
+  const out=this.captions.map(words=>{notices.clear();paintNotices();showNotice('scene','layout','道の途中で',words,30);paintNotices();const r=node.getBoundingClientRect();return [words,r.bottom,r.height,written.textContent===words&&node.getAttribute('aria-hidden')==='false'];});
+  notices.setEnabled(was);paintNotices();return out;
+ },
  get clearance(){return journeyScenes.map(s=>({name:s.name,clearance:collisionWorld.clearance(s.x,s.z+s.radius*.65)}));}
 };
 '''
@@ -50,10 +34,7 @@ P.uniform1f=function(location,value){if(locations.has(location)&&Math.abs(value)
 '''
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(
-        executable_path=os.environ.get('CHROMIUM_PATH', '/usr/bin/chromium'), headless=True,
-        args=['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
-    )
+    browser = launch(p)
     page = browser.new_page(viewport={'width': 1280, 'height': 800})
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
@@ -154,7 +135,8 @@ with sync_playwright() as p:
     mobile = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
     phone = mobile.new_page()
     phone.on('pageerror', lambda error: errors.append(str(error)))
-    phone.route('**/island.js?*', lambda route: route.fulfill(status=200, content_type='application/javascript', body=source))
+    # Layout and touch are looked at here, not the pictures, so those are painted sparingly.
+    phone.route('**/island.js?*', lambda route: route.fulfill(status=200, content_type='application/javascript', body=source+SPARING))
     phone.goto(base, wait_until='networkidle')
     phone.wait_for_function('!!window.nagi')
     phone.locator('#begin').tap()
@@ -174,25 +156,27 @@ with sync_playwright() as p:
     if phone.locator('#travel-book').evaluate('(e)=>e.open'):
         phone.locator('#close-book').tap()
     captions = phone.evaluate('_journeyQA.captions')
-    layouts = [(320,480,20,0,0),(320,568,44,34,0),(390,844,44,34,0),(430,932,59,34,0),(667,375,0,21,44),(844,390,0,21,44)]
+    layouts = [(320,480,20,0,0),(320,568,44,34,0),(390,844,44,34,0),(430,932,59,34,0),(768,1024,24,20,0),(1024,768,24,20,0)]
     for width, height, top, bottom, side in layouts:
         phone.set_viewport_size({'width':width,'height':height})
         phone.evaluate('([t,b,s])=>{for(const [k,v] of Object.entries({top:t,bottom:b,left:s,right:s}))document.documentElement.style.setProperty("--safe-"+k,v+"px");}', [top,bottom,side])
-        if height > width:
-            for words in captions:
-                phone.evaluate('(words)=>_journeyQA.caption(words)', words)
-                caption = phone.locator('#greeting').bounding_box()
-                assert caption['y'] + caption['height'] < height/2, (width,height,words,caption)
+        frame = min(width, height*.75)
+        left = (width-frame)/2
+        if width < 700:
+            bottoms = phone.evaluate('_journeyQA.captionBottoms()')
+            assert len(bottoms) == len(captions) and all(shown and tall > 30 for _, _, tall, shown in bottoms), bottoms[:3]
+            for words, lowest, _, _ in bottoms:
+                assert lowest < height/2, (width,height,words,lowest)
             phone.screenshot(path=f'/tmp/arpg-portrait-{width}x{height}.png')
         phone.locator('#open-book').tap()
         box = phone.locator('#travel-book').bounding_box()
         assert phone.locator('#travel-book').evaluate('(e)=>e.scrollTop') == 0, 'book opened below its heading'
-        assert box['x'] >= side and box['x'] + box['width'] <= width-side+1, (width,height,box)
+        assert box['x'] >= left+side and box['x'] + box['width'] <= left+frame-side+1, (width,height,box)
         assert box['y'] >= top and box['y'] + box['height'] <= height-bottom+1, (width,height,box)
         for selector in ['#close-book','#sound-toggle','#subtitles-toggle','#resume-journey']:
-            button = phone.locator(selector)
-            button.scroll_into_view_if_needed()
-            rect = button.bounding_box()
+            rect = phone.evaluate('''selector=>{const n=document.querySelector(selector);n.scrollIntoView({block:'nearest'});
+                const {x,y,width,height}=n.getBoundingClientRect();return {x,y,width,height,shown:n.checkVisibility()};}''', selector)
+            assert rect['shown'] and rect['y'] >= box['y']-1 and rect['y']+rect['height'] <= box['y']+box['height']+1, (selector,rect,box)
             assert rect['height'] >= 44 and rect['width'] >= 44, (selector,rect)
             assert rect['x'] >= box['x'] and rect['x']+rect['width'] <= box['x']+box['width']+1
         pos = phone.evaluate('nagi.position')

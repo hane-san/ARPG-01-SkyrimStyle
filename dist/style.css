@@ -1,36 +1,31 @@
-:root{--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px);--safe-right:env(safe-area-inset-right,0px)}
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#b8c9c8;color:#344a48;font-family:'Hiragino Mincho ProN','Yu Mincho',YuMincho,serif}body{touch-action:none}canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}.grain,.shade{position:fixed;inset:0;pointer-events:none}.grain{opacity:.055;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23000' filter='url(%23n)' opacity='.65' d='M0 0h180v180H0z'/%3E%3C/svg%3E")}.shade{background:radial-gradient(ellipse,transparent 42%,#5b686520 100%)}#arrival{position:absolute;inset:0;padding:42px 5.5%;background:linear-gradient(90deg,#e6e7da9e,transparent 70%);transition:opacity 1.8s,visibility 1.8s}.edition,.eyebrow,.notes,.folio,small{font-family:'Hiragino Kaku Gothic ProN','Noto Sans',sans-serif}.edition{font-size:9px;letter-spacing:.24em}.intro{position:absolute;top:28%;}.eyebrow{font-size:11px;letter-spacing:.23em}h1{font-weight:400;font-size:clamp(64px,8vw,112px);letter-spacing:.13em;margin:18px 0 25px;line-height:1.25}h1 span{display:block;font:10px/1.5 sans-serif;letter-spacing:.5em;margin:13px 0 0 7px}.intro p{font-size:13px;line-height:2.4;letter-spacing:.1em;margin-bottom:32px}button{border:1px solid #53675d65;border-radius:0;background:#e9ecdf80;padding:16px 23px;min-width:205px;color:inherit;font:13px serif;letter-spacing:.2em;cursor:pointer;transition:background .3s}button:hover,button:focus-visible{background:#f1f2e8;border-color:#53675d}button span{float:right;margin-left:35px;font-family:sans-serif}.notes{position:absolute;bottom:100px;right:5.5%;font-size:10px;line-height:2.1;color:#3c5351;background:#e6e9df70;padding:17px 22px}.notes>span{font:12px serif;letter-spacing:.2em}.notes p{margin:9px 0}.notes small{font-size:9px;opacity:.7}.folio{position:absolute;bottom:34px;left:5.5%;right:5.5%;border-top:1px solid #60716a50;padding-top:17px;font-size:10px;letter-spacing:.17em}.folio i{float:right;font-style:normal}.playing #arrival{opacity:0;visibility:hidden;pointer-events:none}.playing,.playing canvas{cursor:none}#place,#greeting,#hint{position:absolute;pointer-events:none;opacity:0;transition:opacity 1.4s;text-shadow:0 1px 10px #e7e9dc}#place{top:10%;left:0;right:0;text-align:center;color:#3e5752}#place span{font-size:20px;letter-spacing:.4em}#place small{display:block;font-size:8px;letter-spacing:.24em;margin-top:13px}#greeting{bottom:12%;left:5%;right:5%;text-align:center;color:#f7f5e9;filter:drop-shadow(0 1px 6px #253a3b);text-shadow:0 1px 3px #253a3b}#speaker{font-size:10px;letter-spacing:.25em}#words{font-size:clamp(14px,2vw,19px);line-height:2;letter-spacing:.1em;margin-top:12px;white-space:pre-line}#hint{bottom:7%;width:100%;text-align:center;font-size:12px;letter-spacing:.2em}#error{position:absolute;inset:35% 10%;padding:30px;background:#ecebdf;line-height:2}#error[hidden]{display:none}@media(max-width:650px){#arrival{padding-top:28px}.edition{font-size:7px}.intro{top:20%}h1{font-size:72px}.notes{bottom:82px;left:5.5%;right:auto;padding:10px 0;background:none;font-size:9px}.notes small{font-size:8px}.intro p{font-size:12px;margin-bottom:22px}.folio{bottom:25px;font-size:8px}#greeting{bottom:14%}}@media(prefers-reduced-motion:reduce){*{transition-duration:.1s!important}.grain{display:none}}
+:root{--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px);--safe-right:env(safe-area-inset-right,0px);--vw:1vw}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#b8c9c8;color:#344a48;font-family:'Hiragino Mincho ProN','Yu Mincho',YuMincho,serif}body{touch-action:none}canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}.grain,.shade{position:fixed;inset:0;pointer-events:none}.grain{opacity:.055;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23000' filter='url(%23n)' opacity='.65' d='M0 0h180v180H0z'/%3E%3C/svg%3E")}.shade{background:radial-gradient(ellipse,transparent 42%,#5b686520 100%)}#arrival{position:absolute;inset:0;padding:42px 5.5%;background:linear-gradient(90deg,#e6e7da9e,transparent 70%);transition:opacity 1.8s,visibility 1.8s}.edition,.eyebrow,.notes,.folio,small{font-family:'Hiragino Kaku Gothic ProN','Noto Sans',sans-serif}.edition{font-size:9px;letter-spacing:.24em}.intro{position:absolute;top:28%;}.eyebrow{font-size:11px;letter-spacing:.23em}h1{font-weight:400;font-size:clamp(64px,calc(8*var(--vw)),112px);letter-spacing:.13em;margin:18px 0 25px;line-height:1.25}h1 span{display:block;font:10px/1.5 sans-serif;letter-spacing:.5em;margin:13px 0 0 7px}.intro p{font-size:13px;line-height:2.4;letter-spacing:.1em;margin-bottom:32px}button{border:1px solid #53675d65;border-radius:0;background:#e9ecdf80;padding:16px 23px;min-width:205px;color:inherit;font:13px serif;letter-spacing:.2em;cursor:pointer;transition:background .3s}button:hover,button:focus-visible{background:#f1f2e8;border-color:#53675d}button span{float:right;margin-left:35px;font-family:sans-serif}.notes{position:absolute;bottom:100px;right:5.5%;font-size:10px;line-height:2.1;color:#3c5351;background:#e6e9df70;padding:17px 22px}.notes>span{font:12px serif;letter-spacing:.2em}.notes p{margin:9px 0}.notes small{font-size:9px;opacity:.7}.folio{position:absolute;bottom:34px;left:5.5%;right:5.5%;border-top:1px solid #60716a50;padding-top:17px;font-size:10px;letter-spacing:.17em}.folio i{float:right;font-style:normal}.playing #arrival{opacity:0;visibility:hidden;pointer-events:none}.playing,.playing canvas{cursor:none}#place,#greeting,#hint{position:absolute;pointer-events:none;opacity:0;transition:opacity 1.4s;text-shadow:0 1px 10px #e7e9dc}#place{top:10%;left:0;right:0;text-align:center;color:#3e5752}#place span{font-size:20px;letter-spacing:.4em}#place small{display:block;font-size:8px;letter-spacing:.24em;margin-top:13px}#greeting{bottom:12%;left:5%;right:5%;text-align:center;color:#f7f5e9;filter:drop-shadow(0 1px 6px #253a3b);text-shadow:0 1px 3px #253a3b}#speaker{font-size:10px;letter-spacing:.25em}#words{font-size:clamp(14px,calc(2*var(--vw)),19px);line-height:2;letter-spacing:.1em;margin-top:12px;white-space:pre-line}#hint{bottom:7%;width:100%;text-align:center;font-size:12px;letter-spacing:.2em}#error{position:absolute;inset:35% 10%;padding:30px;background:#ecebdf;line-height:2}#error[hidden]{display:none}@media(prefers-reduced-motion:reduce){*{transition-duration:.1s!important}.grain{display:none}}
 
 canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-
-@media(max-width:650px){#greeting{top:20%;bottom:auto;text-shadow:0 1px 4px #253a3b,0 0 12px #253a3b80}#hint{bottom:46%;font-size:11px;padding:0 20px}}
 
 /* Keep the game inside Safari's changing viewport, including notches and the home indicator. */
 html,body{height:100%;height:100dvh;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 body{position:fixed;inset:0}canvas,.grain,.shade{position:fixed}body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}button{touch-action:manipulation;min-height:52px}button:disabled{opacity:.55;cursor:default}
-@media(max-width:700px),(pointer:coarse),(max-height:600px){
- #arrival{position:fixed;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:12px;padding:calc(var(--safe-top) + 18px) max(6vw,var(--safe-right)) calc(var(--safe-bottom) + 14px) max(6vw,var(--safe-left));}
- .edition{font-size:8px;line-height:1.6;letter-spacing:.16em;overflow-wrap:anywhere}
- .intro{position:static;align-self:center;min-height:0}.eyebrow{font-size:10px;line-height:1.6;letter-spacing:.15em}
- h1{font-size:clamp(56px,17vw,88px);line-height:1.15;margin:14px 0 20px;letter-spacing:.1em}h1 span{font-size:9px;margin-top:10px}
- .intro p{font-size:12px;line-height:2;margin:0 0 20px;letter-spacing:.06em}
- #begin{min-height:52px;min-width:220px;padding:15px 20px;font-size:14px;background:#eef0e1b3}
- .notes{position:static;max-width:34rem;padding:12px 0 0;border-top:1px solid #60716a35;background:transparent;font-size:10.5px;line-height:1.9}
- .notes>span{font-size:11px}.notes p{margin:7px 0}.notes small{font-size:9px;line-height:1.7;display:block}
- .folio{position:static;margin:0;padding-top:12px;font-size:8px;line-height:1.5;letter-spacing:.12em}
- #place{top:calc(var(--safe-top) + 6%)}#place span{font-size:17px}
- #greeting{top:calc(var(--safe-top) + 18%);bottom:auto;left:6%;right:6%;text-shadow:0 1px 4px #253a3b,0 0 12px #253a3b80}
- #hint{bottom:48%;padding:0 16px;font-size:11px;line-height:1.8}
+/* One shape for every screen (D034): the picture is upright, at most three wide to four high. A wider window keeps it in
+   the middle with quiet margins; --vw is a hundredth of the picture's width and replaces vw everywhere below. FRAME in
+   island.js is the same 3/4. Being transformed, the body holds everything that is position:fixed inside the picture. */
+@media(min-aspect-ratio:3/4){
+ :root{--vw:.75dvh}
+ html{background:linear-gradient(#c9d3cd,#aebfbd 55%,#93a9a8)}
+ body{width:75dvh;margin:0 auto;transform:translateZ(0);box-shadow:0 0 0 1px #ffffff2e,0 0 60px #2c464330}
 }
-@media(max-height:650px) and (orientation:portrait){
+#arrival{position:fixed;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:12px;padding:calc(var(--safe-top) + 18px) max(calc(6*var(--vw)),var(--safe-right)) calc(var(--safe-bottom) + 14px) max(calc(6*var(--vw)),var(--safe-left));}
+.edition{font-size:8px;line-height:1.6;letter-spacing:.16em;overflow-wrap:anywhere}
+.intro{position:static;align-self:center;min-height:0}.eyebrow{font-size:10px;line-height:1.6;letter-spacing:.15em}
+h1{font-size:clamp(56px,calc(17*var(--vw)),88px);line-height:1.15;margin:14px 0 20px;letter-spacing:.1em}h1 span{font-size:9px;margin-top:10px}
+.intro p{font-size:12px;line-height:2;margin:0 0 20px;letter-spacing:.06em}
+#begin{min-height:52px;min-width:220px;padding:15px 20px;font-size:14px;background:#eef0e1b3}
+.notes{position:static;max-width:34rem;padding:12px 0 0;border-top:1px solid #60716a35;background:transparent;font-size:10.5px;line-height:1.9}
+.notes>span{font-size:11px}.notes p{margin:7px 0}.notes small{font-size:9px;line-height:1.7;display:block}
+.folio{position:static;margin:0;padding-top:12px;font-size:8px;line-height:1.5;letter-spacing:.12em}
+@media(max-height:650px){
  #arrival{gap:9px;padding-top:calc(var(--safe-top) + 12px);padding-bottom:calc(var(--safe-bottom) + 10px)}
  h1{font-size:56px;margin:10px 0 13px}h1 span{margin-top:7px}.intro p{font-size:11px;margin-bottom:14px}.notes{padding-top:8px;font-size:10px}.notes p{margin:5px 0}.folio{padding-top:8px}
-}
-@media(max-height:600px) and (orientation:landscape){
- #arrival{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:9px 7vw;padding-top:calc(var(--safe-top) + 10px);padding-bottom:calc(var(--safe-bottom) + 9px)}
- .edition,.folio{grid-column:1/-1}.intro{grid-row:2;grid-column:1}.notes{grid-row:2;grid-column:2;align-self:center}.folio{grid-row:3}
- .eyebrow{font-size:9px}h1{font-size:44px;margin:7px 0 10px}h1 span{font-size:8px;margin-top:6px}.intro p{font-size:10.5px;line-height:1.8;margin-bottom:10px}#begin{min-width:190px;min-height:46px;padding:11px 16px;font-size:12px}.notes{font-size:10px}.folio{padding-top:7px}
- #greeting{top:calc(var(--safe-top) + 18%)}#words{font-size:13px;line-height:1.8;margin-top:7px}#hint{bottom:43%}
 }
 
 /* The scenery keeps the centre and the touch area. Text has one quiet channel. */
@@ -38,15 +33,15 @@ body{position:fixed;inset:0}canvas,.grain,.shade{position:fixed}body *{-webkit-u
 .shade{background:radial-gradient(ellipse,transparent 55%,#52635e12 100%)}
 #place,#greeting{position:fixed;transition:opacity .5s;pointer-events:none}
 #place[aria-hidden="true"],#greeting[aria-hidden="true"]{visibility:hidden}
-#place{top:calc(var(--safe-top) + 26px);left:max(6vw,var(--safe-left));right:auto;text-align:left;color:#2d4840;text-shadow:0 1px 6px #f2f2e6}
+#place{top:calc(var(--safe-top) + 26px);left:max(calc(6*var(--vw)),var(--safe-left));right:auto;text-align:left;color:#2d4840;text-shadow:0 1px 6px #f2f2e6}
 #place span{font-size:16px;letter-spacing:.22em}
 #place small{font-size:8px;letter-spacing:.16em;margin-top:8px}
-#greeting{top:auto;bottom:calc(var(--safe-bottom) + 36px);left:max(6vw,var(--safe-left));right:auto;max-width:min(32rem,88vw);padding:13px 20px;border-left:1px solid #5d786b70;background:linear-gradient(90deg,#edf0e3e8,#edf0e3a6);text-align:left;color:#30483f;filter:none;text-shadow:none}
+#greeting{top:auto;bottom:calc(var(--safe-bottom) + 36px);left:max(calc(6*var(--vw)),var(--safe-left));right:auto;max-width:min(32rem,calc(88*var(--vw)));padding:13px 20px;border-left:1px solid #5d786b70;background:linear-gradient(90deg,#edf0e3e8,#edf0e3a6);text-align:left;color:#30483f;filter:none;text-shadow:none}
 #speaker{font:10px/1.6 'Hiragino Kaku Gothic ProN',sans-serif;letter-spacing:.16em;color:#51685e}
 #words{font-size:15px;line-height:1.9;letter-spacing:.05em;margin:5px 0 0;overflow-wrap:anywhere}
 #hint{display:none}
 .playing #arrival{visibility:hidden}
-#open-book{display:none;position:fixed;top:calc(var(--safe-top) + 16px);right:max(4vw,var(--safe-right));z-index:2;min-width:44px;min-height:44px;padding:10px 12px;border:1px solid transparent;background:#e9eddf66;color:#3e574e;font:11px/1.4 'Hiragino Kaku Gothic ProN',sans-serif;letter-spacing:.06em;cursor:pointer;opacity:.7;transition:opacity .4s,background .3s}
+#open-book{display:none;position:fixed;top:calc(var(--safe-top) + 16px);right:max(calc(4*var(--vw)),var(--safe-right));z-index:2;min-width:44px;min-height:44px;padding:10px 12px;border:1px solid transparent;background:#e9eddf66;color:#3e574e;font:11px/1.4 'Hiragino Kaku Gothic ProN',sans-serif;letter-spacing:.06em;cursor:pointer;opacity:.7;transition:opacity .4s,background .3s}
 .playing #open-book{display:flex;align-items:center;gap:8px}
 .travelling #open-book:not(:hover):not(:focus-visible){opacity:.27;background:transparent}
 #open-book:hover,#open-book:focus-visible{opacity:1;background:#eef0e6ed;border-color:#69857580}
@@ -55,7 +50,7 @@ body{position:fixed;inset:0}canvas,.grain,.shade{position:fixed}body *{-webkit-u
 button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 .reading,.reading canvas{cursor:default}
 .reading #place,.reading #greeting{opacity:0!important}
-#travel-book{width:min(460px,calc(100vw - 36px - var(--safe-left) - var(--safe-right)));max-height:calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom));margin:auto;padding:27px 32px 30px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;border:1px solid #8c9d8c70;background:#eef0e4;color:#344c41;box-shadow:0 24px 100px #243c3630;cursor:default;scrollbar-width:thin}
+#travel-book{width:min(460px,calc(calc(100*var(--vw)) - 36px - var(--safe-left) - var(--safe-right)));max-height:calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom));margin:auto;padding:27px 32px 30px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;border:1px solid #8c9d8c70;background:#eef0e4;color:#344c41;box-shadow:0 24px 100px #243c3630;cursor:default;scrollbar-width:thin}
 #travel-book::backdrop{background:#344e4559;backdrop-filter:blur(3px)}
 .book-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;font:10px/1.5 sans-serif;letter-spacing:.2em;color:#687e70}
 .book-close{min-width:44px;min-height:44px;padding:5px;border:0;background:transparent;font:26px/1 sans-serif;letter-spacing:0}
@@ -70,12 +65,11 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 .book-preferences button[aria-pressed="true"]{background:#dce4d4;border-color:#597360}
 .book-footnote{font:10px/1.8 sans-serif;color:#657968;margin:13px 0 23px}
 #resume-journey{width:100%;min-width:0;background:#e0e7d7}
-@media(max-width:700px),(pointer:coarse){
- #greeting{top:calc(var(--safe-top) + 70px);bottom:auto;left:max(6vw,var(--safe-left));max-width:88vw;padding:11px 15px}
- #words{font-size:14px;line-height:1.9}
- #open-book{right:max(4vw,var(--safe-right));top:calc(var(--safe-top) + 12px)}
- #open-book span{display:none}
-}
+/* Under a thumb: sentences go up, out of the half that walks. */
+.touch-ui #greeting{top:calc(var(--safe-top) + 70px);bottom:auto;left:max(calc(6*var(--vw)),var(--safe-left));max-width:calc(88*var(--vw));padding:11px 15px}
+.touch-ui #words{font-size:14px;line-height:1.9}
+.touch-ui #open-book{right:max(calc(4*var(--vw)),var(--safe-right));top:calc(var(--safe-top) + 12px)}
+.touch-ui #open-book span{display:none}
 @media(max-height:650px){
  #travel-book{padding:15px 24px 21px}
  #book-description{margin-bottom:15px}
@@ -83,24 +77,9 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
  .book-preferences{margin-top:14px}
  .book-footnote{margin:10px 0 15px}
 }
-@media(max-height:500px) and (orientation:landscape){
- #travel-book{width:min(720px,calc(100vw - 36px - var(--safe-left) - var(--safe-right)));display:grid;grid-template-columns:1fr 1.15fr;gap:0 30px}
- #travel-book:not([open]){display:none}
- .book-heading{grid-column:1/-1}
- #book-title{grid-column:1;grid-row:2;font-size:25px;margin-top:0}
- #book-description{grid-column:1;grid-row:3;font-size:12px;margin-bottom:12px}
- .book-controls{grid-column:2;grid-row:2/5;align-self:start;padding:0;border:0}
- .book-controls p{font-size:11px}
- .book-preferences{grid-column:1;grid-row:4;margin:0}
- .book-footnote{grid-column:1/-1;margin:13px 0 10px}
- #resume-journey{grid-column:1/-1;min-height:44px;padding:10px}
- #place{top:calc(var(--safe-top) + 18px)}
- #greeting{top:calc(var(--safe-top) + 72px);bottom:auto;max-width:60vw}
- #words{font-size:13px}
-}
 
 /* Grid mode on a desktop: a small automap below the travel book button. Touch screens use the bottom bar (D023). */
-#automap{position:fixed;inset:auto;top:calc(var(--safe-top) + 68px);right:max(4vw,var(--safe-right));width:148px;height:148px;border:1px solid #f3f0e255;border-radius:6px;box-shadow:0 4px 18px #1d2e2a40;pointer-events:auto;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent}
+#automap{position:fixed;inset:auto;top:calc(var(--safe-top) + 68px);right:max(calc(4*var(--vw)),var(--safe-right));width:148px;height:148px;border:1px solid #f3f0e255;border-radius:6px;box-shadow:0 4px 18px #1d2e2a40;pointer-events:auto;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent}
 /* D025: the map is a button: a tap switches between the whole district and the close view. */
 #automap[hidden],body:not(.playing) #automap{display:none}
 .reading #automap{opacity:0}
@@ -108,35 +87,28 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 /* Grid mode (D016): two faint side-step buttons in the bottom corners, for touch. A press is one cell sideways and
    holding walks on cell by cell. They stay faint so the scene below remains the view, and never take focus. */
 .side-step{display:none;position:fixed;bottom:calc(var(--safe-bottom) + 14px);z-index:2;width:52px;height:96px;min-width:0;min-height:0;padding:0;border:1px solid #f3f0e230;border-radius:26px;background:#f3f0e214;color:#f3f0e2;opacity:.42;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;cursor:pointer;transition:opacity .25s,background .25s}
-#side-left{left:max(3vw,var(--safe-left))}#side-right{right:max(3vw,var(--safe-right))}
+#side-left{left:max(calc(3*var(--vw)),var(--safe-left))}#side-right{right:max(calc(3*var(--vw)),var(--safe-right))}
 .side-step svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .side-step.pressed{opacity:.8;background:#f3f0e238}
 @media(pointer:coarse),(hover:none){.grid-mode.playing .side-step{display:block}}
 .grid-mode.playing.touch .side-step{display:block}
 .reading .side-step{display:none!important}
-@media(max-width:700px),(pointer:coarse){.grid-mode #greeting{top:calc(var(--safe-top) + 230px)}}
+
 /* Touch layout in grid mode (D023): a compact bar along the bottom edge, < メニュー … 🗺 >, with a step-back v in the
    middle. The map and the menu move down from the top, so the sky and the captions are left clear. */
 .grid-mode.touch-ui .side-step{width:44px;height:64px;border-radius:22px;bottom:calc(var(--safe-bottom) + 12px)}
 /* The menu has a fixed width and v sits just after it, so the bar never depends on how wide a font draws メニュー. */
-.grid-mode.touch-ui #step-back{left:calc(max(3vw,var(--safe-left)) + 134px);width:52px;height:44px;margin-left:0;bottom:calc(var(--safe-bottom) + 8px)}
-@media(max-width:360px){
+.grid-mode.touch-ui #step-back{left:calc(max(calc(3*var(--vw)),var(--safe-left)) + 134px);width:52px;height:44px;margin-left:0;bottom:calc(var(--safe-bottom) + 8px)}
+@media(max-width:360px),(max-height:480px){
  .grid-mode.touch-ui #open-book span{display:none}
  .grid-mode.touch-ui #automap{width:96px;height:96px}
- .grid-mode.touch-ui #step-back{left:calc(max(3vw,var(--safe-left)) + 100px);width:44px}
+ .grid-mode.touch-ui #step-back{left:calc(max(calc(3*var(--vw)),var(--safe-left)) + 100px);width:44px}
 }
-.grid-mode.touch-ui #open-book{top:auto;right:auto;bottom:calc(var(--safe-bottom) + 12px);left:calc(max(3vw,var(--safe-left)) + 52px);min-height:44px;padding:8px 10px;gap:6px;font-size:11px}
+.grid-mode.touch-ui #open-book{top:auto;right:auto;bottom:calc(var(--safe-bottom) + 12px);left:calc(max(calc(3*var(--vw)),var(--safe-left)) + 52px);min-height:44px;padding:8px 10px;gap:6px;font-size:11px}
 .grid-mode.touch-ui #open-book span{display:inline}
 .grid-mode.touch-ui #open-book svg{width:14px;height:16px}
-.grid-mode.touch-ui #automap{top:auto;bottom:calc(var(--safe-bottom) + 12px);right:calc(max(3vw,var(--safe-right)) + 52px);width:112px;height:112px}
+.grid-mode.touch-ui #automap{top:auto;bottom:calc(var(--safe-bottom) + 12px);right:calc(max(calc(3*var(--vw)),var(--safe-right)) + 52px);width:112px;height:112px}
 .grid-mode.touch-ui #greeting{top:calc(var(--safe-top) + 92px)}
-@media(max-height:600px) and (orientation:landscape){
- .grid-mode.touch-ui #greeting{top:calc(var(--safe-top) + 70px)}
-}
-@media(max-height:600px) and (orientation:landscape){
- #automap{top:calc(var(--safe-top) + 12px);right:calc(max(4vw,var(--safe-right)) + 56px);width:112px;height:112px}
- .grid-mode #greeting{top:calc(var(--safe-top) + 70px);max-width:calc(100vw - 12vw - 200px)}
-}
 
 /* D024: the travel book fades in rather than snapping open (opacity only, so its size and safe-area fit never change
    mid-animation); reduced motion keeps it instant. */
@@ -154,15 +126,15 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 .grid-mode.touch-ui .side-step.pressed{opacity:.9;background:#f3f0e233}
 .grid-mode.touch-ui #automap{border-radius:16px;border-color:#f3f0e23d}
 /* D024: a small arrow-only compass at the top right. It points to the north as you face, glance included. */
-#compass{display:none;position:fixed;top:calc(var(--safe-top) + 74px);right:calc(max(4vw,var(--safe-right)) + 160px);width:28px;height:28px;pointer-events:none;opacity:.78;filter:drop-shadow(0 1px 2px #1d2e2a59);transition:opacity .4s}
+#compass{display:none;position:fixed;top:calc(var(--safe-top) + 74px);right:calc(max(calc(4*var(--vw)),var(--safe-right)) + 160px);width:28px;height:28px;pointer-events:none;opacity:.78;filter:drop-shadow(0 1px 2px #1d2e2a59);transition:opacity .4s}
 #compass svg{width:100%;height:100%}
 #compass .north{fill:#f6f3e8}#compass .south{fill:#f6f3e8;opacity:.32}
 .grid-mode.playing #compass{display:block}
-.grid-mode.touch-ui #compass{right:max(4vw,var(--safe-right));top:calc(var(--safe-top) + 20px)}
+.grid-mode.touch-ui #compass{right:max(calc(4*var(--vw)),var(--safe-right));top:calc(var(--safe-top) + 20px)}
 .reading #compass{opacity:0}
 
 .grid-mode.touch-ui #open-book{width:76px;min-width:0;justify-content:center;letter-spacing:.04em;overflow:hidden;white-space:nowrap}
-@media(max-width:360px){.grid-mode.touch-ui #open-book{width:44px}}
+@media(max-width:360px),(max-height:480px){.grid-mode.touch-ui #open-book{width:44px}}
 
 /* D026 (UI comfort pass): the menu's controls as a compact table, larger title notes in grid mode, and keyboard notes only
    where there is a keyboard. */
@@ -176,20 +148,19 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 .grid-mode .notes{font-size:12px;line-height:1.75}
 .grid-mode .notes p{margin:6px 0}
 .grid-mode .notes small{font-size:10.5px}
-@media(max-width:360px){.grid-mode .notes{font-size:11px;line-height:1.7}.book-controls .moves>div{grid-template-columns:8.2em 1fr;gap:8px}.book-controls .moves dt,.book-controls .moves dd{font-size:12px}}
-@media(max-height:600px) and (orientation:landscape){.grid-mode .notes{font-size:10.5px;line-height:1.65}.book-controls .moves>div{padding:4px 0}}
+@media(max-width:360px),(max-height:480px){.grid-mode .notes{font-size:11px;line-height:1.7}.book-controls .moves>div{grid-template-columns:8.2em 1fr;gap:8px}.book-controls .moves dt,.book-controls .moves dd{font-size:12px}}
 
 /* D027: a slightly larger map (112 -> 128 px on phones, 148 -> 164 px on a desktop). The bar keeps its order
    < メニュー v [map] >, and the space to the left of the map, above メニュー and v, is kept free for the menu and,
    later, the traveller's status such as HP. The narrow-screen sizes come last so they really apply. */
 #automap{width:164px;height:164px}
-#compass{right:calc(max(4vw,var(--safe-right)) + 176px)}
+#compass{right:calc(max(calc(4*var(--vw)),var(--safe-right)) + 176px)}
 .grid-mode.touch-ui #automap{width:128px;height:128px}
-.grid-mode.touch-ui #step-back{left:calc(max(3vw,var(--safe-left)) + 132px);width:48px}
-@media(max-height:600px) and (orientation:landscape){#automap{width:128px;height:128px}}
-@media(max-width:360px){
+.grid-mode.touch-ui #step-back{left:calc(max(calc(3*var(--vw)),var(--safe-left)) + 132px);width:48px}
+@media(max-height:600px){#automap{width:128px;height:128px}}
+@media(max-width:360px),(max-height:480px){
  .grid-mode.touch-ui #automap{width:100px;height:100px}
- .grid-mode.touch-ui #step-back{left:calc(max(3vw,var(--safe-left)) + 100px);width:44px}
+ .grid-mode.touch-ui #step-back{left:calc(max(calc(3*var(--vw)),var(--safe-left)) + 100px);width:44px}
 }
 
 /* Tide marks: the same porcelain ring on the cover, in the book and on the hill. */
@@ -220,9 +191,67 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 .grid-mode.touch-ui .side-step.pressed,.grid-mode.touch-ui #open-book:active{opacity:1;color:#213f4d;background:#f6f4e7}
 #compass svg{filter:drop-shadow(0 1px 1px #163549bf)}
 #compass .south{fill:#304f62;opacity:.85}
-@media(max-width:360px){
+@media(max-width:360px),(max-height:480px){
  .grid-mode.touch-ui #open-book span{display:none}
  .book-controls .moves>div{grid-template-columns:7.6em minmax(0,1fr);gap:5px}
  #travel-book{padding-inline:16px}
 }
 @media(max-height:760px){.book-controls .moves>div{padding:4px 0}.book-preferences{margin-top:12px}}
+
+/* D029: the ferry. Mist closes over the view, a small boat rocks in it, and the other island comes up behind. */
+#crossing{position:fixed;inset:0;z-index:6;display:grid;place-content:center;justify-items:center;gap:12px;color:#f7f2e4;text-align:center;opacity:0;transition:opacity 1.1s ease;touch-action:none;background:radial-gradient(120% 70% at 50% 62%,#f0c9a8 0,#c99fa6 34%,#6f7f9c 68%,#33495f 100%)}
+#crossing[hidden]{display:none}
+#crossing.misty{opacity:1;transition-duration:.85s}
+#crossing svg{width:132px;height:77px;fill:#fdf8ea;overflow:visible}
+#crossing .line{fill:none;stroke:#fdf8ea;stroke-width:1.6;stroke-linecap:round}
+#crossing circle{fill:#ffdc94}
+#crossing .glass{fill:#d5e8e6a8;stroke:#fdf8ea;stroke-width:1.2}
+#crossing .skiff{transform-origin:60px 44px;animation:skiff 3.6s ease-in-out infinite alternate}
+#crossing .swell{opacity:.6;animation:swell 3.6s ease-in-out infinite alternate}
+#crossing b{font-weight:400;font-size:21px;letter-spacing:.26em;text-indent:.26em}
+#crossing small{font:500 9px/1.6 system-ui,sans-serif;letter-spacing:.24em;opacity:.82}
+@keyframes skiff{from{transform:translateY(-2px) rotate(-2.4deg)}to{transform:translateY(3px) rotate(2.4deg)}}
+@keyframes swell{from{transform:translateX(-7px)}to{transform:translateX(7px)}}
+@media(prefers-reduced-motion:reduce){#crossing,#crossing.misty{transition-duration:.01s}#crossing .skiff,#crossing .swell,#crossing.by-bus .coach,#crossing.by-sail .sabani{animation:none}}
+#crossing .coach{display:none}
+#crossing.by-bus{background:radial-gradient(130% 62% at 50% 98%,#f2dfae 0,#c9c08f 26%,#5f8c78 62%,#2d5756 100%)}
+#crossing.by-bus .skiff,#crossing.by-bus .swell{display:none}
+#crossing.by-bus .coach{display:block;transform-origin:60px 56px;animation:coach .5s ease-in-out infinite alternate}
+#crossing .pane{fill:#8fae8d}
+#crossing .wheel{fill:#3f6a63;stroke:#fdf8ea;stroke-width:2}
+#crossing .sabani{display:none}
+#crossing.by-sail{background:radial-gradient(150% 60% at 50% 104%,#ffe9a8 0,#ff9f7a 24%,#8d7fc4 52%,#1f3a78 84%,#142350 100%)}
+#crossing.by-sail .skiff{display:none}
+#crossing.by-sail .sabani{display:block;transform-origin:60px 44px;animation:skiff 3.2s ease-in-out infinite alternate}
+#crossing .canvas{fill:#e58a5e}
+#crossing .thin{stroke-width:.9;opacity:.75}
+@keyframes coach{from{transform:translateY(-.5px)}to{transform:translateY(.8px)}}
+/* The three rides share a row from the first island; from a far one the way home has the row to itself. */
+.book-rides{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin:12px 0 0}
+#book-threads{display:flex;justify-content:center;gap:9px;margin:9px 0 0}
+#book-threads:not([hidden])~.book-footnote{margin:6px 0 9px}
+#book-threads[hidden]{display:none}
+#book-threads i{width:15px;height:15px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--dye);opacity:.45}
+#book-threads i.held{background:var(--dye);opacity:1}
+#take-ferry,#take-bus,#take-sail{min-width:0;min-height:46px;padding:6px 2px;line-height:1.55;white-space:pre-line;border:1px solid #4d707d;border-radius:3px;background:linear-gradient(90deg,#e8d3c4,#d3dde3);color:var(--ink);font-size:12.5px;letter-spacing:.01em}
+#take-sail{background:linear-gradient(90deg,#f1cfae,#d8cfe4)}
+#take-bus{background:linear-gradient(90deg,#e9e0bd,#cfe0cf)}
+#take-ferry[hidden],#take-bus[hidden],#take-sail[hidden]{display:none}
+/* The far islands' skies run from cream to night blue: their place names are light, with a soft dusk behind them. */
+.far-island #place{color:#fff8ea;text-shadow:0 0 14px #2a2350b3,0 1px 5px #241d48b3,0 0 2px #241d4899}
+.far-island #compass svg{filter:drop-shadow(0 0 3px #241d48cc)}
+
+/* D034: a screen too low for the picture (a phone on its side, above all) shows this page instead, and the walk rests. The
+   same query stands in island.js. */
+#upright{display:none;position:fixed;inset:0;z-index:50;place-content:center;justify-items:center;gap:10px;padding:0 24px;text-align:center;color:var(--ink);background:linear-gradient(#f2f4ea,#dfe8e4)}
+#upright svg{width:56px;height:56px;fill:none;stroke:var(--sea);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#upright .phone{transform-origin:24px 24px;animation:stand 3.6s cubic-bezier(.4,0,.2,1) infinite}
+#upright b{font-weight:400;font-size:19px;letter-spacing:.2em;text-indent:.2em}
+#upright small{font:500 11px/1.9 system-ui,sans-serif;letter-spacing:.06em;color:var(--sea)}
+@keyframes stand{0%,18%{transform:rotate(-90deg)}52%,100%{transform:none}}
+@media(prefers-reduced-motion:reduce){#upright .phone{animation:none}}
+@media(orientation:landscape) and (max-height:479px){
+ body{width:100%;transform:none}
+ #upright{display:grid}
+ #arrival,#travel-book,#travel-book::backdrop{visibility:hidden;transition:none}
+}

@@ -1,15 +1,13 @@
 """Gameplay regression checks: native touch gestures, motion, sound, and desktop keys."""
-import os,atexit,argparse,json,math,subprocess,sys,time
-from pathlib import Path
-from playwright.sync_api import sync_playwright
-root=Path(__file__).resolve().parents[1]
-parser=argparse.ArgumentParser();parser.add_argument('--url');parser.add_argument('--smoke',action='store_true');parser.add_argument('--greeting-only',action='store_true');args=parser.parse_args()
-base=args.url or 'http://127.0.0.1:4173/'
+import os,argparse,json,math,sys
+from kit import ENTRY,launch,root,serve,side_by_side,sync_playwright
+parser=argparse.ArgumentParser();parser.add_argument('--url');parser.add_argument('--smoke',action='store_true');parser.add_argument('--greeting-only',action='store_true');parser.add_argument('--alone',action='store_true');args=parser.parse_args()
+# This is the entry point CI knows: without --alone it runs this file's own part beside everything that hangs on it (the
+# project-path rehearsal, the tuning panel and the parts of the far islands), each with a server and a browser of its own.
+if not (args.alone or args.smoke or args.greeting_only):sys.exit(side_by_side([('entry',['browser-check.py','--alone',*sys.argv[1:]]),*ENTRY]))
+base=args.url or serve()
 # Free walking is now the ?grid=0 comparison mode; the root forwards the query to dist/.
 free=base+('&' if '?' in base else '?')+'grid=0'
-if not args.url:
- server=subprocess.Popen(['python3','-m','http.server','4173','--bind','127.0.0.1','--directory',str(root)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
- atexit.register(server.terminate);time.sleep(.5)
 
 def distance(a,b):return math.hypot(a['x']-b['x'],a['z']-b['z'])
 def moved(page,start,amount):
@@ -21,7 +19,7 @@ def stopped(page):
 
 audio_probe="""window._footBuffers=[];const AC=window.AudioContext||window.webkitAudioContext;const create=AC.prototype.createBuffer;AC.prototype.createBuffer=function(...args){const buffer=create.apply(this,args);if(buffer.duration<.3)window._footBuffers.push(buffer);return buffer;};"""
 with sync_playwright() as p:
- browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),headless=True,args=['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+ browser=launch(p)
  if args.greeting_only:
   page=browser.new_page(viewport={'width':1440,'height':900});page.goto(free,wait_until='networkidle');page.wait_for_function('!!window.nagi');page.locator('#begin').click();page.keyboard.down('w');page.wait_for_function('nagi.greeted > 0',timeout=45000);page.keyboard.up('w')
   assert page.locator('#speaker').inner_text()=='浜のひと'
@@ -56,21 +54,26 @@ with sync_playwright() as p:
  assert page.evaluate('nagi.release')=='2026-10-18-movement-core'
  page.wait_for_function('!!window._nagiVP')
  assert abs(page.evaluate('2*Math.atan(1/_nagiVP[5])*180/Math.PI')-68)<.001
- # Portrait, compact phones, tablet, and notched landscape: no overlap, clipping, or scrolling.
- for width,height,top,bottom,side in [(320,568,0,0,0),(320,568,44,34,0),(360,640,0,0,0),(390,844,44,34,0),(430,932,44,34,0),(768,1024,24,20,0),(667,375,0,21,44),(844,390,0,21,44)]:
+ # Compact phones, tablets either way round, and wide windows that keep the picture upright in the middle (D034): no
+ # overlap, clipping, or scrolling.
+ for width,height,top,bottom,side in [(320,568,0,0,0),(320,568,44,34,0),(360,640,0,0,0),(390,844,44,34,0),(430,932,44,34,0),(768,1024,24,20,0),(1024,768,24,20,0),(800,480,0,0,0),(1440,900,0,0,0)]:
   page.set_viewport_size({'width':width,'height':height})
   page.evaluate('([t,b,s])=>{const e=document.documentElement;for(const [k,v] of Object.entries({top:t,bottom:b,left:s,right:s}))e.style.setProperty("--safe-"+k,v+"px");}',[top,bottom,side])
   boxes=page.evaluate('Object.fromEntries(["#begin",".notes",".folio",".edition"].map(q=>{const r=document.querySelector(q).getBoundingClientRect();return [q,{x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height}]}))')
-  for name,r in boxes.items():assert r['x']>=-1 and r['y']>=-1 and r['right']<=width+1 and r['bottom']<=height-bottom+1,(width,height,name,r)
+  frame=min(width,height*.75);left=(width-frame)/2
+  for name,r in boxes.items():assert r['x']>=left-1 and r['y']>=-1 and r['right']<=left+frame+1 and r['bottom']<=height-bottom+1,(width,height,name,r)
   button,notes=boxes['#begin'],boxes['.notes']
   overlap=min(button['right'],notes['right'])-max(button['x'],notes['x'])>1 and min(button['bottom'],notes['bottom'])-max(button['y'],notes['y'])>1
   assert not overlap,(width,height,boxes)
   assert button['height']>=44
   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth && document.documentElement.scrollHeight<=innerHeight')
   if width==390:page.screenshot(path=str(root/'mobile-safe-title.png'))
-  if width==667:page.screenshot(path=str(root/'mobile-landscape-title.png'))
+  if width==1024:page.screenshot(path=str(root/'tablet-wide-title.png'))
+ # A phone on its side shows the page that asks for it to stand (the rest of that is in upright-check.py).
+ for width,height in [(667,375),(844,390)]:
+  page.set_viewport_size({'width':width,'height':height});assert page.locator('#upright').is_visible() and not page.locator('#begin').is_visible()
  page.set_viewport_size({'width':1440,'height':900});page.evaluate('document.documentElement.removeAttribute("style")')
- print('title: compact portrait, safe areas, landscape and tablet layouts passed',flush=True)
+ print('title: compact portrait, safe areas, tablet and wide layouts, and a phone on its side passed',flush=True)
  page.screenshot(path=str(root/'arrival.png'))
  page.locator('#begin').click()
  page.wait_for_function("getComputedStyle(document.querySelector('#arrival')).visibility === 'hidden'",timeout=15000)
@@ -210,6 +213,3 @@ with sync_playwright() as p:
  print('mobile: lower-half origin, slide to run, backward, steering, release/cancel, and silent idle/turn passed',flush=True)
  print('audio buffer peak/RMS:',json.dumps(stats),flush=True)
  browser.close()
-
-# Keep the project-path rehearsal in the existing full browser entrypoint.
-subprocess.run([sys.executable,str(root/'tests/rename-check.py')],check=True)

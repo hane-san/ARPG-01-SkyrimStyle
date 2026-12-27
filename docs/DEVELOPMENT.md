@@ -63,26 +63,26 @@ npm run dev
 
 ```sh
 python3 -m venv /tmp/nagi-qa
-/tmp/nagi-qa/bin/python -m pip install playwright==1.57.0
+/tmp/nagi-qa/bin/python -m pip install playwright==1.65.3
 /tmp/nagi-qa/bin/python -m playwright install chromium
 export CHROMIUM_PATH="$(/tmp/nagi-qa/bin/python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
-/tmp/nagi-qa/bin/python tests/browser-check.py
-/tmp/nagi-qa/bin/python tests/controls-check.py
-/tmp/nagi-qa/bin/python tests/world-check.py
-/tmp/nagi-qa/bin/python tests/sky-check.py
-/tmp/nagi-qa/bin/python tests/journey-check.py
+/tmp/nagi-qa/bin/python tests/all.py            # 全部を並べて。npm run check:browser と同じ
+/tmp/nagi-qa/bin/python tests/all.py grid dawn  # 名前に合うものだけ
+/tmp/nagi-qa/bin/python tests/journey-check.py  # 1本だけ
 ```
 
 Linuxの共有ライブラリが不足する環境では、Playwrightの `install --with-deps chromium` を使う。
 既存 `/usr/bin/chromium` を使う場合は `CHROMIUM_PATH` を省略できる。
-検査スクリプトはrootを配信するサーバーを自ら起動するため、同じポートでdevを同時起動しない。
-詳しい範囲とポート、実機との違いは [QA.md](QA.md)。
+検査スクリプトはrootを配信するサーバーを、空いているポートで自ら起動する。共通の道具は `tests/kit.py`。
+詳しい範囲と、実機との違いは [QA.md](QA.md)。
 
 ## 実装の境界と引継ぎ
 
+- 遊び心地の数字は `dist/feel.js` の1つの表、遠い島の登録は `dist/islands.js` の台帳。どこを触るかは [作り込みの手引き](BUILDING.md)。
 - `dist/movement.js`：描画から独立した入力・移動・継続加速・衝突。詳細は [移動基幹](movement-core.md)。
 - `dist/terrain.js`：地形・道・地名と静的頂点キャッシュ。描画・足元・カメラの高さを一致させる。
 - `dist/island.js`：WebGL、固定60Hzの移動との接続、島民・環境音・実移動に基づく足音。
+- `dist/stage.js`：第二・第三・第四の島に共通の舞台。`dist/bay*.js` は[夕凪の湾](bay-ruins.md)、`dist/green*.js` は[緑雨の台](green-terrace.md)、`dist/dawn*.js` は[明けもどろの島](dawn-island.md)。舟やバスに近づいたときに初めて読み込む。
 - `dist/index.html` / `dist/style.css`：開始画面、字幕、安全領域、キャッシュ更新付き読込。
 - root `index.html` / manifest / assets：Pagesとホーム画面への入口。rootからdistへの相対経路を保つ。
 - `tests/` の検査アクセスはローカル応答へだけ追加し、本番アセットに入れない。新しいゲーム仕様を独断で追加しない。

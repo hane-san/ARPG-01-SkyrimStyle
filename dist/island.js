@@ -1,3 +1,6 @@
+const {FEEL,readFeel}=await import('./feel.js'+new URL(import.meta.url).search);
+const {ISLANDS}=await import('./islands.js'+new URL(import.meta.url).search);
+const {createSight}=await import('./sight.js'+new URL(import.meta.url).search);
 const {useGridTerrain,START_LANDFORMS,terrainHeight,height,walkable,clamp,smooth,routes,landmarks,distanceToRoute,WORLD_BOUNDS,monuments,expeditionRoute,valleyRoute,easternRoute,saltRoute,MOON_DIRECTION}=await import('./terrain.js'+new URL(import.meta.url).search);
 const {CRUISE_SPEED,footStride,nearPlaneMargin,CollisionWorld,circleCollider,boxCollider,GestureInput,createMotionState,resetMotion,stepMotion,readMovementInput}=await import('./movement.js'+new URL(import.meta.url).search);
 const {journeyScenes,landscapeColor,readingSeconds,JourneyNotices}=await import('./journey.js'+new URL(import.meta.url).search);
@@ -5,10 +8,12 @@ const {REGIONS,HOME_REGIONS,FAR_REGIONS,FAR_ROAD,SHORE_REGION,RegionTracker,wata
 const {WATARI_BRIDGE,WATARI_DECK_ROWS,watariRoutes,onWatariBridge,watariDeckHeight}=await import('./watari.js'+new URL(import.meta.url).search);
 const {buildWatariScenery}=await import('./watari-scenery.js'+new URL(import.meta.url).search);
 const {RegionMusic,TRACKS}=await import('./music.js'+new URL(import.meta.url).search);
-const {ONE_SHOT,TURN_COMMANDS,GRID_CLEARANCE,CELL,GRID_ORIGIN,STEP_SECONDS,QUICK_STEP_SECONDS,HEADING_NAMES,HEADINGS,AREA_SIZE,areaOf,areaKey,areaStart,edgeKey,planGates,carveMaze,GridWalker,GridGesture,keyCommand,automapCells,gridRoute,gridCells}=await import('./grid.js'+new URL(import.meta.url).search);
+const {ONE_SHOT,TURN_COMMANDS,GRID_CLEARANCE,CELL,GRID_ORIGIN,HEADING_NAMES,HEADINGS,AREA_SIZE,areaOf,areaKey,areaStart,edgeKey,planGates,carveMaze,GridWalker,GridGesture,keyCommand,automapCells,gridRoute,gridCells}=await import('./grid.js'+new URL(import.meta.url).search);
 // Dungeon-crawler travel is the default (producer decision 2026-11-04): the same island, one grid cell at a time.
 // ?grid=0 keeps the earlier free walking for comparison and its regression checks.
 const GRID_MODE=new URLSearchParams(location.search).get('grid')!=='0';
+// A link may carry its own numbers for the feel of the game (D032): ?tune=turn.quarter:0.8,look.fov:52
+const TUNING=new URLSearchParams(location.search).get('tune');if(TUNING!==null)readFeel(TUNING);
 // The first area's ground takes level steps that match the walk (D020), before anything reads a height.
 if(GRID_MODE)useGridTerrain(GRID_ORIGIN,CELL);
 const canvas=document.querySelector('#world'),gl=canvas.getContext('webgl',{antialias:true,alpha:false,powerPreference:'high-performance'});
@@ -245,27 +250,26 @@ const obstacles=[],steppingStones=[];
 // near plane never enters the model, even looking along a wall in landscape (aspect up to 2.4). About 0.11 m.
 const CAMERA_FOV=68,CAMERA_NEAR=.18,WALL_MARGIN=nearPlaneMargin(CAMERA_NEAR,CAMERA_FOV,2.4);
 // Looking around after a press-in narrows the view a little toward the distance (D020); free walking keeps 68 always.
-const LOOK_FOV=48;let viewFov=CAMERA_FOV;
+let viewFov=CAMERA_FOV;
 // The zoom magnifies around the pressed spot itself (D024), like a pinch: that spot stays under the finger while the
 // scene grows around it. zoomAnchor is the spot in normalised device coordinates (x right, y up).
 const zoomAnchor=[0,0];const zoomScale=()=>Math.tan(CAMERA_FOV*Math.PI/360)/Math.tan(viewFov*Math.PI/360);
 // D027: the zoom moves like a slow lens rather than a snap. Its amount is a critically damped spring on the logarithm of
 // the magnification, so it starts from rest, gathers gently and settles without overshoot, and a release mid-way turns
 // back smoothly. The view's own anchor follows the pressed spot; it only glides when a new press lands mid-zoom.
-const ZOOM_MAX=Math.tan(CAMERA_FOV*Math.PI/360)/Math.tan(LOOK_FOV*Math.PI/360),ZOOM_IN_RATE=4.2,ZOOM_OUT_RATE=5.4;
 let zoomLevel=0,zoomSpeed=0;const viewAnchor=[0,0];
 function updateZoom(dt,looking){
- const target=looking?1:0,w=looking?ZOOM_IN_RATE:ZOOM_OUT_RATE,e=zoomLevel-target,decay=Math.exp(-w*dt),carry=zoomSpeed+w*e;
+ const target=looking?1:0,w=looking?FEEL.look.zoomIn:FEEL.look.zoomOut,e=zoomLevel-target,decay=Math.exp(-w*dt),carry=zoomSpeed+w*e;
  zoomLevel=target+(e+carry*dt)*decay;zoomSpeed=(zoomSpeed-carry*w*dt)*decay;
  if(zoomLevel<0){zoomLevel=0;zoomSpeed=Math.max(0,zoomSpeed);}if(zoomLevel>1){zoomLevel=1;zoomSpeed=Math.min(0,zoomSpeed);}
  if(!looking&&zoomLevel<1e-3&&Math.abs(zoomSpeed)<.02){zoomLevel=0;zoomSpeed=0;}
  if(zoomLevel<.02){viewAnchor[0]=zoomAnchor[0];viewAnchor[1]=zoomAnchor[1];}
  else{const a=1-Math.exp(-dt*5);viewAnchor[0]+=(zoomAnchor[0]-viewAnchor[0])*a;viewAnchor[1]+=(zoomAnchor[1]-viewAnchor[1])*a;}
- viewFov=zoomLevel===0?CAMERA_FOV:Math.atan(Math.tan(CAMERA_FOV*Math.PI/360)/ZOOM_MAX**zoomLevel)*360/Math.PI;
+ viewFov=zoomLevel===0?CAMERA_FOV:Math.atan(Math.tan(CAMERA_FOV*Math.PI/360)*(Math.tan(FEEL.look.fov*Math.PI/360)/Math.tan(CAMERA_FOV*Math.PI/360))**zoomLevel)*360/Math.PI;
 }
 // Portrait grid travel lifts the horizon a little (a lens shift, D023): the view keeps its 68 degrees but shows more of
 // the land ahead and less empty sky, above the bottom bar. Free walking and landscape screens keep a centred horizon.
-const portraitShift=()=>GRID_MODE?clamp((canvas.height/canvas.width-1)*.14,0,.16):0;
+const portraitShift=()=>GRID_MODE?clamp((canvas.height/canvas.width-1)*.875,0,1)*FEEL.eye.lift:0;
 const addCircle=(x,z,r,kind='solid')=>obstacles.push(circleCollider(x,z,r,kind));
 const addBox=(x,z,hx,hz,kind='solid')=>obstacles.push(boxCollider(x,z,hx,hz,kind));
 function rock(x,z,s){let y=terrainHeight(x,z);sphere(x,y+s*.23,z,s,s*.55,s*.72,pal.stone,7,4);if(s>.7&&y>.3)addCircle(x,z,s*.6);}
@@ -844,12 +848,58 @@ for(let i=0;i<5;i++){
  tri([x+.2,y,z-.15],[x,y,z+.3],[x+1.8,y+.2,z],pal.cream);
 }
 const birdMesh=batch();
+// D029: a silver ferry waits at the end of the landing jetty (grid travel only). It is scenery on the water: it takes no
+// cell, prop or random number from the island. Its bow points west, so it is seen side-on from the landing.
+const FERRY_BERTH=Object.freeze({i:0,j:1,x:7.6,z:43.3,r:6});
+let ferry=null;
+if(GRID_MODE){
+ const hull=[hex('d8dfdc'),hex('c3cfce'),hex('b3c2c4')],brass=hex('d1aa6a'),L=6.2,ring=t=>{const w=1.22*Math.sin(Math.min(1,t*1.5+.03)*Math.PI/2)**.7*Math.min(1,(1.03-t)*4)**.5+.02,rise=.95+.5*(1-t)**2.4,keel=-.32+.62*(1-t)**3;return [[-w,rise],[-w*.88,.34],[0,keel],[w*.88,.34],[w,rise]].map(([z,y])=>[-L/2+L*t,y,z]);};
+ let last=ring(0);for(let k=1;k<=14;k++){const next=ring(k/14);for(let q=0;q<4;q++)quad(last[q],next[q],next[q+1],last[q+1],hull[(q+k)%3]);for(const q of [0,4])branch(last[q],next[q],.05,brass);if(k>2&&k<14)quad([last[0][0],.46,last[0][2]*.86],[last[4][0],.46,last[4][2]*.86],[next[4][0],.46,next[4][2]*.86],[next[0][0],.46,next[0][2]*.86],hex(k%2?'a88f74':'b69d80'));last=next;}
+ quad(last[0],last[1],last[3],last[4],hull[2]);
+ for(const x of [-.6,.9])box(x,.74,0,.42,.1,1.9,hex('c8b18f'));
+ branch([-2.35,.9,0],[-2.75,2.5,0],.05,brass);branch([-2.75,2.5,0],[-2.35,2.85,0],.05,brass);sphere(-2.3,2.58,0,.2,.26,.2,hex('ffe3ac'),9,6);
+ cone(2.1,.5,0,.62,.62,.34,hex('9fb4b6'),14);for(let k=0;k<7;k++){const a=k/7*Math.PI*2;branch([2.1+Math.cos(a)*.6,.84,Math.sin(a)*.6],[2.1,1.72,0],.035,brass);}sphere(2.1,.86,0,.55,.8,.55,hex('bcd6d6'),14,8);
+ ferry={...batch(),x:FERRY_BERTH.x,z:FERRY_BERTH.z,r:FERRY_BERTH.r,offset:[FERRY_BERTH.x,.02,FERRY_BERTH.z]};
+}
+// D030: and an old bonnet bus stands on a little timber stop by the sea, beside the long bridge. Like the ferry it is scenery
+// only: it takes no cell, prop or random number, and the shallows it stands over were never walkable.
+const BUS_STOP=Object.freeze({i:3,j:-1,x:32.4,z:23.9,y:1.02,r:7});
+let bus=null;
+if(GRID_MODE){
+ const cream=hex('efe5cc'),mint=hex('7fb4a4'),deep=hex('5f9488'),wood=hex('a58f76'),post=hex('7d6e60'),glassy=hex('6d8f98'),warm=hex('ffe0a4'),ink=hex('3a444a'),T=BUS_STOP.y;
+ for(let k=0;k<9;k++)box(-4.4+k*1.1,-.2,0,1.02,.2,6.6,k%2?wood:hex('b19b81'));
+ for(const x of [-4.3,0,4.3])for(const z of [-2.9,2.9])branch([x,-.2,z],[x,-3.4,z],.16,post);
+ // The bus itself stands three-quarters on, so its face and its side are both seen from the shore.
+ const c=Math.cos(.62),n=Math.sin(.62),at=data.length;
+ box(.55,.5,0,4.5,1.0,1.95,mint);box(.55,1.5,0,4.4,1.05,1.86,cream);box(.55,2.55,0,4.2,.2,1.7,cream);box(-2.35,.5,0,1.35,.78,1.5,mint);box(-2.35,1.28,0,1.2,.14,1.3,deep);box(.55,1.44,0,4.54,.09,1.98,deep);
+ for(const z of [-.94,.94])for(let k=0;k<4;k++)box(-.95+k*1.02,1.68,z,.8,.66,.04,k===1||k===3?warm:glassy);
+ box(-1.67,1.68,0,.04,.7,1.5,glassy);box(-1.69,2.44,0,.05,.2,.9,hex('f7efd9'));box(-3.1,.52,0,.12,.2,1.7,hex('cfd6d4'));box(2.86,.52,0,.12,.2,1.8,hex('cfd6d4'));
+ for(const z of [-.52,.52])sphere(-3.04,.98,z,.1,.17,.17,warm,8,5);
+ for(const x of [-2.2,1.75])for(const z of [-.93,.93])for(let k=0;k<10;k++){const a=k/10*Math.PI*2,b=(k+1)/10*Math.PI*2,w=z>0?.14:-.14,p=(g,r,q)=>[x+Math.cos(g)*r,.42+Math.sin(g)*r,z+q];quad(p(a,.42,-w),p(b,.42,-w),p(b,.42,w),p(a,.42,w),ink);tri(p(0,0,w),p(z>0?a:b,.42,w),p(z>0?b:a,.42,w),ink);tri(p(0,0,w*1.05),p(z>0?a:b,.17,w*1.05),p(z>0?b:a,.17,w*1.05),cream);}
+ for(let k=at;k<data.length;k+=9){const x=data[k],z=data[k+2];data[k]=x*c+z*n+.7;data[k+2]=-x*n+z*c-.2;const u=data[k+3],v=data[k+5];if(Math.abs(u)+Math.abs(v)<=2){data[k+3]=u*c+v*n;data[k+5]=-u*n+v*c;}}
+ // A round sign on a pole and a lamp for the evening.
+ branch([-3.6,0,2.5],[-3.6,2.7,2.5],.05,hex('cfd6d4'));for(const f of [-1,1])for(let k=0;k<14;k++){const a=k/14*Math.PI*2,b=(k+1)/14*Math.PI*2,x=-3.6+f*.04,p=(g,r)=>[x,2.8+Math.sin(g)*r,2.5+Math.cos(g)*r];tri([x,2.8,2.5],p(f<0?a:b,.46),p(f<0?b:a,.46),mint);quad([x+f*.01,2.7,2.5-f*.34],[x+f*.01,2.7,2.5+f*.34],[x+f*.01,2.9,2.5+f*.34],[x+f*.01,2.9,2.5-f*.34],cream);}
+ box(-3.4,0,-1.2,.5,.42,1.9,wood);sphere(-3.6,3.42,2.5,.13,.16,.13,warm,8,5);
+ bus={...batch(),x:BUS_STOP.x,z:BUS_STOP.z,r:BUS_STOP.r,offset:[BUS_STOP.x,T,BUS_STOP.z]};
+}
+// D031: and a slim plank boat with one brown sail, moored in the shallows between the two. Scenery only, like them.
+const SAIL_BERTH=Object.freeze({i:2,j:0,x:30.4,z:33.0,r:6});
+let sail=null;
+if(GRID_MODE){
+ const wood=hex('b98d5f'),dark=hex('8d6646'),cloth=[hex('c0603f'),hex('d27c50')],red=hex('d8503c'),n=12,sec=k=>{const t=k/n*2-1,w=.80*Math.max(.03,1-Math.abs(t)**2.6),rise=.62*Math.abs(t)**3+(t<0?.34*t**4:0);return [[t*3.9,rise+.62,-w],[t*3.9,rise+.20,-w*.8],[t*3.9,rise*.72-.12,0],[t*3.9,rise+.20,w*.8],[t*3.9,rise+.62,w]];};
+ for(let k=0;k<n;k++){const a=sec(k),b=sec(k+1);for(let q=0;q<4;q++){quad(a[q],b[q],b[q+1],a[q+1],q===0||q===3?wood:dark);quad(a[q+1],b[q+1],b[q],a[q],dark);}for(const q of [0,4])branch(a[q],b[q],.045,red);}
+ for(const x of [-1.9,.1,1.8])box(x,.42,0,.32,.06,1.25,wood);
+ branch([-.5,.2,0],[-.7,5.4,0],.07,dark);
+ for(let r=0;r<7;r++){const y=1.25+r*.52,p=(u,h)=>[-.62+.05*u-(u-.2)*0,h+u*.30,(u*2.5-.45)*(1-.05*Math.abs(h-2.6))],bend=(u,h)=>{const q=p(u,h);q[0]+=.42*Math.sin(Math.max(0,u)*Math.PI);return q;};for(let e=0;e<4;e++){const u=e/4,v=(e+1)/4;quad(bend(u,y),bend(v,y),bend(v,y+.52),bend(u,y+.52),cloth[(r+e)%2]);quad(bend(u,y+.52),bend(v,y+.52),bend(v,y),bend(u,y),cloth[(r+e)%2]);}branch(bend(0,y),bend(1,y),.022,dark);}
+ for(let k=0;k<7;k++)sphere(-2.55+.10*Math.cos(k*2.4),1.15+.05*k,.10*Math.sin(k*2.4),.07,.07,.07,hex(['e8503f','f08a35','f4c63c','58b45c','2f9fd8','4a5bc4','a566c8'][k]),7,5);
+ sail={...batch(),x:SAIL_BERTH.x,z:SAIL_BERTH.z,r:SAIL_BERTH.r,offset:[SAIL_BERTH.x,.02,SAIL_BERTH.z]};
+}
 for(const [x,z,y] of [[-66,14,30],[-345,-330,65],[1105,-680,85]])seabirds.push({x,z,y,r:65,offset:new Float32Array(3)});
 const RUN_SPEED=CRUISE_SPEED,GREETING_RADIUS=4.8;
 const collisionWorld=new CollisionWorld(obstacles,{height,walkable});
 const player=createMotionState(8,30,.25);player.y=height(8,30)+1.65;
 // Grid cells are 3 m, centred on the landing; the walker faces north up the island.
-const walker=GRID_MODE?new GridWalker(collisionWorld,{origin:GRID_ORIGIN,cell:CELL,heading:0,clearance:GRID_CLEARANCE,exempt:(i,j)=>roadCells.has(i+','+j)}):null;
+let walker=GRID_MODE?new GridWalker(collisionWorld,{origin:GRID_ORIGIN,cell:CELL,heading:0,clearance:GRID_CLEARANCE,exempt:(i,j)=>roadCells.has(i+','+j)}):null;
 if(walker){player.yaw=walker.yaw;player.y=walker.y;}
 // D025: districts of 20 x 20 cells, as a dungeon has floors. Each border is a hedge, open only at gates: wherever a road
 // crosses, and wherever else the ground beyond could not otherwise be reached. Watari keeps its own authored layout beyond
@@ -988,22 +1038,28 @@ function resetCameraHistory(){Object.assign(camera,{x:player.x,y:player.y,z:play
 
 // Fresh presses and taps queue up (at most three) so quick presses are never lost, even mid-step or on a busy frame.
 let gridGesture=new GridGesture(),sideHeld=null,sideActed=false,sidePointer=null,pendingCommands=[],keyOrder=[],automapKey=null,automapShown=true;
+// The same query as in the style sheet: too low for the upright picture (D034).
+const tooLow=matchMedia('(orientation:landscape) and (max-height:479px)');let resting=false;
 let started=false,paused=false,muted=false,contextLost=false,time=0,last=performance.now(),gestures=new GestureInput(),keys=new Set(),shownPlaces=new Set(),lastGreetingDistance=null;
 const notices=new JourneyNotices(),seenScenes=new Set(),sceneDwell=new Map();
 const placeNode=document.querySelector('#place'),greetingNode=document.querySelector('#greeting'),travelBook=document.querySelector('#travel-book');
 let noticeContent=null,paintedNotice=null,previousMovement=false,stillFor=1;
-function resize(){const d=Math.min(devicePixelRatio||1,1.5),w=Math.round(innerWidth*d),h=Math.round(innerHeight*d);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}addEventListener('resize',resize);resize();
+let stageScale=1;
+// The picture is upright on every screen, at most three wide to four high (D034); the style sheet keeps the same shape.
+const FRAME=3/4;
+function resize(){const d=Math.min(devicePixelRatio||1,1.5)*stageScale,w=Math.round(Math.min(innerWidth,innerHeight*FRAME)*d),h=Math.round(innerHeight*d);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}addEventListener('resize',resize);resize();
 function vp(){const k=zoomScale(),f=k/Math.tan(CAMERA_FOV*Math.PI/360),aspect=canvas.width/canvas.height,n=CAMERA_NEAR,far=2600,proj=[f/aspect,0,0,0,0,f,0,0,-viewAnchor[0]*(1-k),-(k*portraitShift()+viewAnchor[1]*(1-k)),(far+n)/(n-far),-1,0,0,2*far*n/(n-far),0];const c=Math.cos(camera.yaw),s=Math.sin(camera.yaw),view=[c,0,s,0,0,1,0,0,-s,0,c,0,-c*camera.x+s*camera.z,-camera.y,-s*camera.x-c*camera.z,1],out=new Float32Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++){let v=0;for(let k=0;k<4;k++)v+=proj[k*4+i]*view[j*4+k];out[j*4+i]=v;}return out;}
 const DRAW_ORIGIN=[0,0,0],WORLD_SCENERY_BOUNDS={x:0,z:-25,r:100},CAMERA_AXES=['x','y','z','yaw'];
-let drawnVertices=0,drawCalls=0,viewCos=1,viewSin=0,viewTangent=1,viewPadding=1;
+let drawnVertices=0,drawCalls=0;const {face,visible}=createSight(CAMERA_FOV);
 function draw(b,offset=DRAW_ORIGIN,yaw=0,water=0,roll=0){gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);for(let i=0;i<3;i++){gl.enableVertexAttribArray(attrs[i]);gl.vertexAttribPointer(attrs[i],3,gl.FLOAT,false,36,i*12);}gl.uniform3fv(loc.uOffset,offset);gl.uniform1f(loc.uYaw,yaw);gl.uniform1f(loc.uRoll,roll);gl.uniform1f(loc.uWater,water);gl.drawArrays(gl.TRIANGLES,0,b.count);drawnVertices+=b.count;drawCalls++;}
-function visible(b,range=1450){
- const dx=b.x-camera.x,dz=b.z-camera.z,d=Math.hypot(dx,dz);if(d>=range+b.r)return false;if(d<b.r)return true;
- const forward=-dx*viewSin-dz*viewCos,side=dx*viewCos-dz*viewSin;
- return forward>-b.r&&Math.abs(side)<=Math.max(0,forward)*viewTangent+b.r*viewPadding;
-}
-function render(){
- viewCos=Math.cos(camera.yaw);viewSin=Math.sin(camera.yaw);viewTangent=Math.tan(CAMERA_FOV*Math.PI/360)*canvas.width/canvas.height;viewPadding=Math.hypot(1,viewTangent);
+function render(dt=0){
+ face(camera,canvas.width/canvas.height);
+ // The second island draws itself with its own shaders, from the same eye, lens and zoom.
+ if(stage){
+  const drawn=stage.render({x:camera.x,y:camera.y,z:camera.z,yaw:camera.yaw,zoom:zoomScale(),anchor:viewAnchor,shift:portraitShift(),tangent:Math.tan(CAMERA_FOV*Math.PI/360)},time,canvas.width,canvas.height,dt);
+  drawnVertices=drawn.vertices;drawCalls=drawn.calls;if(stage.quality.scale!==stageScale){stageScale=stage.quality.scale;resize();}
+  return;
+ }
  drawnVertices=0;drawCalls=0;gl.disable(gl.DEPTH_TEST);gl.useProgram(skyProg);gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf);const a=gl.getAttribLocation(skyProg,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
  gl.uniform1f(skyLoc.yaw,camera.yaw);gl.uniform1f(skyLoc.aspect,canvas.width/canvas.height);gl.uniform1f(skyLoc.tanHalfFov,Math.tan(CAMERA_FOV*Math.PI/360));gl.uniform1f(skyLoc.skyShift,portraitShift());gl.uniform1f(skyLoc.skyZoom,zoomScale());gl.uniform2f(skyLoc.skyAnchor,viewAnchor[0],viewAnchor[1]);gl.uniform3fv(skyLoc.moonDirection,MOON_DIRECTION);gl.uniform3fv(skyLoc.skyLow,skyMood.low);gl.uniform3fv(skyLoc.skyHigh,skyMood.high);gl.uniform1f(skyLoc.skyStars,skyMood.stars);gl.uniform1f(skyLoc.skyClouds,skyMood.clouds);gl.drawArrays(gl.TRIANGLES,0,3);
  gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);gl.uniformMatrix4fv(loc.uVP,false,vp());gl.uniform3f(loc.uEye,camera.x,camera.y,camera.z);gl.uniform1f(loc.uTime,reduced?0:time);gl.uniform3fv(loc.uFog,skyMood.low);gl.uniform3fv(loc.uMoon,MOON_DIRECTION);gl.uniform3fv(loc.uZenith,skyMood.high);
@@ -1019,11 +1075,15 @@ function render(){
   flock.offset[0]=flock.x+Math.sin(phase)*40;flock.offset[1]=flock.y+(reduced?0:Math.sin(phase*2)*2);flock.offset[2]=flock.z+Math.cos(phase)*30;
   draw(birdMesh,flock.offset,-phase,0,reduced?0:Math.sin(phase)*.15);
  }
+ if(ferry&&visible(ferry,420)){ferry.offset[1]=reduced?.02:.02+.07*Math.sin(time*.9);draw(ferry,ferry.offset,reduced?0:.03*Math.sin(time*.31),0,reduced?0:.022*Math.sin(time*.7));}
+ if(bus&&visible(bus,420))draw(bus,bus.offset);
+ if(sail&&visible(sail,420)){sail.offset[1]=reduced?.02:.02+.06*Math.sin(time*.8+1);draw(sail,sail.offset,.62+(reduced?0:.035*Math.sin(time*.37)),0,reduced?0:.03*Math.sin(time*.62+2));}
  for(const npc of npcs){if(!visible(npc,420))continue;draw(npc.mesh,npc.offset,npc.angle);}
 }
 
 function showNotice(kind,key,title,words,duration){
- if(!notices.show(kind,key,time,duration))return false;
+ // Nothing is announced out in the mist: it would go unread, and would hold back the words that wait on the shore.
+ if(crossing||!notices.show(kind,key,time,duration))return false;
  noticeContent={kind,key,title,words};return true;
 }
 function paintNotices(){
@@ -1068,10 +1128,17 @@ if(GRID_MODE){
 const areaRegionAt=(x,z)=>{const [i,j]=cellIndex(x,z);return areaRegions.get(areaKey(i,j))||SHORE_REGION;};
 const regionTracker=new RegionTracker(GRID_MODE?.45:.7,GRID_MODE?(x,z,current)=>watariRegionAt(x,z,current)||areaRegionAt(x,z):undefined),skyMood={low:new Float32Array(SHORE_REGION.sky[0]),high:new Float32Array(SHORE_REGION.sky[1]),fog:1,stars:0,clouds:0},announcedRegions=new Set();
 let music=null;
+function announceRegion(region){if(!announcedRegions.has(region.id)&&showNotice('place','region:'+region.id,region.name,region.en,FEEL.words.place))announcedRegions.add(region.id);}
 function updateRegion(dt){
+ if(stage){
+  const entered=stage.updateRegion(player.x,player.z,dt);
+  if(entered&&!crossing)music?.play(entered.track);
+  if(entered)announceRegion(entered);
+  music?.tick();return;
+ }
  const entered=regionTracker.update(player.x,player.z,dt),region=regionTracker.current;
- if(entered){music?.play(region.track);if(entered!==SHORE_REGION&&!entered.quiet&&!announcedRegions.has(entered.id)&&showNotice('place','region:'+entered.id,entered.name,entered.en,3.8))announcedRegions.add(entered.id);}
- const k=1-Math.exp(-dt*.7);
+ if(entered){music?.play(region.track);if(entered!==SHORE_REGION&&!entered.quiet&&!announcedRegions.has(entered.id)&&showNotice('place','region:'+entered.id,entered.name,entered.en,FEEL.words.place))announcedRegions.add(entered.id);}
+ const k=1-Math.exp(-dt*FEEL.air.home);
  for(let i=0;i<3;i++){skyMood.low[i]+=(region.sky[0][i]-skyMood.low[i])*k;skyMood.high[i]+=(region.sky[1][i]-skyMood.high[i])*k;}
  skyMood.fog+=((region.fogScale??1)-skyMood.fog)*k;skyMood.stars+=((region.stars??0)-skyMood.stars)*k;skyMood.clouds+=((region.id.startsWith('watari')?1:0)-skyMood.clouds)*k;
  music?.tick();
@@ -1094,12 +1161,12 @@ function gridUpdate(dt){
  // sliding sideways moves the eyes from there, easing into 45 degrees either way, and only the eyes: the heading never
  // changes by looking; a flick turns. Letting go settles the view gently back on the heading.
  const looking=gridGesture.glancing;
- lookYaw+=(-gridGesture.look*Math.PI/2-lookYaw)*(1-Math.exp(-dt*(looking?12:6)));
+ lookYaw+=(-gridGesture.look*Math.PI/2-lookYaw)*(1-Math.exp(-dt*(looking?FEEL.look.follow:FEEL.look.back)));
  // Settled means settled: the easing would otherwise creep toward zero forever.
  if(!looking&&Math.abs(lookYaw)<1e-4)lookYaw=0;
  // The glance leans a little into the distance, and eases back out when the finger lifts.
  updateZoom(dt,looking);
- const held=heldCommand();
+ const held=heldCommand();if(!gridGesture.held)strides=0;
  // Letting go (or changing direction) mid-step slows to a stop on the cell being entered.
  if(held!==activeCommand)walker.easeOut();
  walker.update(dt);
@@ -1118,20 +1185,104 @@ function gridUpdate(dt){
    // Touch walks deliberately (D016): every touch step, and the side-step buttons, is one eased cell with a short rest,
    // so holding on walks cell by cell rather than gliding. Flicked turns and steps back act once per slide.
    const fromGesture=!fresh&&gridGesture.held&&command===gridGesture.available(),fromSide=!fresh&&!fromGesture&&sideHeld===command;
-   const slow=(fromGesture||fromSide)&&!TURN_COMMANDS.has(command);
+   // The far islands are places to run through (D029): there a held upward flick breaks into a run after a few walked cells.
+   const run=!!stage&&fromGesture&&command==='forward'&&strides>=FEEL.walk.runAfter;
+   const slow=(fromGesture||fromSide)&&!TURN_COMMANDS.has(command)&&!run;
    // A turn starts from where the glance already is, and the glance hands over to it, so the view never jumps.
-   const result=walker.command(command,{quick:keys.has('ShiftLeft')||keys.has('ShiftRight'),slow,look:TURN_COMMANDS.has(command)?lookYaw:0,hold:command===held&&!slow&&!(fromGesture&&ONE_SHOT.has(command))});
+   const result=walker.command(command,{quick:keys.has('ShiftLeft')||keys.has('ShiftRight'),slow,run,look:TURN_COMMANDS.has(command)?lookYaw:0,hold:command===held&&!slow&&!(fromGesture&&ONE_SHOT.has(command))});
    if(result==='turn')lookYaw=0;
+   const newFlick=fromGesture&&strides===0;
+   if(result)strides=result==='step'&&fromGesture&&command==='forward'?strides+1:0;
    if(result&&!fresh&&gridGesture.held)gridGesture.take(command);
    if(result&&fromSide)sideActed=true;
-   if(result==='step'){const [x,z]=walker.center(walker.i,walker.j);footstep(surfaceAt(x,z),CELL/STEP_SECONDS);}
+   if(result==='step'){const [x,z]=walker.center(walker.i,walker.j);footstep(surfaceAt(x,z),CELL/FEEL.walk.glide);}
+   // Boarding is a choice: a new press or flick does it at once, while a walk held on into the boat only stops there.
+   if(result==='blocked'&&command==='forward'&&(fresh||newFlick||berthReady>.35)&&berthAhead())cross(berthAhead());
+   if(result==='blocked'&&stage)hintShut(command);
    if(result==='blocked'){bumpedCommand=command;bumpedAt=where;}else if(result){bumpedCommand=null;}
   }
   if(!held&&!fresh)bumpedCommand=null;
  }
  player.x=walker.x;player.z=walker.z;player.y=walker.y;player.yaw=walker.yaw+lookYaw;
+ if(stage)touchCell();
  {const turn=Math.round(player.yaw*180/Math.PI*2)/2;if(turn!==compassTurn){compassTurn=turn;compassNode.style.transform='rotate('+turn+'deg)';}}player.travelled=walker.travelled;player.actualSpeed=walker.speed;
  drawAutomap();
+}
+// D031: on the island of the dawn flower the heart of each place hands over a thread, and every knot of that colour comes
+// undone. It happens on arriving, whichever way one came; a closed way only says in a word what it is waiting for.
+let found=0,touched=null,shutSaid=null,shutAt=-1e9;
+function touchCell(){
+ const at=walker.i+','+walker.j;if(at===touched)return;const [x,z]=walker.center(walker.i,walker.j);if(Math.hypot(walker.x-x,walker.z-z)>1.6)return;
+ touched=at;const goal=stage.touch(walker.i,walker.j);if(!goal)return;
+ found++;notices.clear();showNotice('scene','found:'+goal.id,goal.title,goal.words,readingSeconds(goal.words)+1);seenScenes.add('found:'+goal.id);foundSound(goal.sound,stage.progress?.found||0);automapKey=null;
+}
+function hintShut(command){
+ const turn={forward:0,strafeRight:1,back:2,strafeLeft:3}[command];if(turn===undefined)return;
+ const [dx,dz]=HEADINGS[(walker.heading+turn)%4],shut=stage.shutAt(walker.i+dx,walker.j+dz);if(!shut||shut.id===shutSaid&&time-shutAt<9)return;
+ // The walker asked, so the answer goes before whatever the landscape was saying; only a find is left to finish.
+ const said=notices.current(time);if(said&&!String(said.key).startsWith('found:'))notices.clear();
+ if(showNotice('scene','shut:'+shut.id,shut.title,shut.words,4.2)){shutSaid=shut.id;shutAt=time;}
+}
+// D029, D030: the far islands. Facing a ferry or the old bus shows where it goes; one more step forward boards it. Their
+// scenery, music and shaders are fetched and built only then, behind a bank of mist, so the first island starts as before.
+// Each island's words and files are in the register (islands.js); what stands here is only where its ride waits.
+const loadIsland=id=>import('./'+id+'.js'+new URL(import.meta.url).search);
+const STAGES=Object.fromEntries(ISLANDS.map(island=>[island.id,island]));
+const RIDES={ferry:{berth:FERRY_BERTH,back:[0,0],mark:drawBoat},bus:{berth:BUS_STOP,back:[BUS_STOP.i-1,BUS_STOP.j],mark:drawBus},sail:{berth:SAIL_BERTH,back:[SAIL_BERTH.i-1,SAIL_BERTH.j],mark:drawSail}};
+const homeWalker=walker,crossingNode=document.querySelector('#crossing'),BERTH_WORDS=Object.assign({},...ISLANDS.map(island=>island.board));
+const CROSSING_WORDS=Object.assign({island:['凪の島へ','NAGI']},...ISLANDS.map(island=>island.crossing));
+const BERTHS=new Map(ISLANDS.map(({id,by})=>[RIDES[by].berth.i+','+RIDES[by].berth.j,id])),built={},fetched={};
+let stage=null,crossing=null,berthReady=0,berthHinted=null,ashore=0,strides=0;
+const berthAt=(i,j)=>stage?stage.berthAt(i,j):BERTHS.get(i+','+j)||null;
+function berthAhead(){const [dx,dz]=HEADINGS[walker.heading];return berthAt(walker.i+dx,walker.j+dz);}
+function watchBerths(dt){
+ // The pier ends in the view of the bridge; once its name has faded, a word about where the way goes on.
+ if(ashore>0){ashore-=dt;if(ashore<=0&&stage&&walker.steps===0&&walker.turns===0)showNotice('scene',stage.id+':ashore',...STAGES[stage.id].ashore,5.5);}
+ const kind=walker.action?.kind,to=crossing||kind==='turn'||kind==='step'?null:berthAhead();
+ if(!to){berthReady=0;berthHinted=null;return;}
+ berthReady+=dt;if(!stage)fetchStage(to).catch(()=>{});
+ if(berthHinted!==to&&berthReady>.25&&showNotice('scene','berth:'+to,...BERTH_WORDS[stage?stage.id+'>'+to:to],4.5))berthHinted=to;
+}
+function fetchStage(id){return fetched[id]||=loadIsland(id).catch(error=>{fetched[id]=null;throw error;});}
+async function openStage(id){
+ const module=await fetchStage(id);
+ // Two frames, so the mist and its words are on the screen before the long build.
+ await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+ if(!built[id]){built[id]=module[STAGES[id].create]({gl,reduced,GridWalker,visible});music?.add(built[id].tracks);}
+ return built[id];
+}
+function goAshore(next,to){
+ const from=stage?.id;stage=next;stageScale=stage?stage.quality.scale:1;resize();
+ document.body.classList.toggle('far-island',!!stage);
+ if(stage)walker=stage.arrive(to);
+ else{
+  // Off the ferry at the landing, off the bus on the grass beside its stop, or off the little sail on the shore by it.
+  const [i,j]=RIDES[STAGES[from]?.by]?.back||[0,0];
+  walker=homeWalker;Object.assign(walker,{i,j,heading:0,action:null,carry:null,cooldown:0,rest:0,speed:0,yaw:0});[walker.x,walker.z]=walker.center(i,j);walker.y=walker.eyeHeight(walker.x,walker.z);
+  regionTracker.current=SHORE_REGION;regionTracker.candidate=null;skyMood.low.set(SHORE_REGION.sky[0]);skyMood.high.set(SHORE_REGION.sky[1]);skyMood.fog=1;skyMood.stars=skyMood.clouds=0;
+ }
+ touched=walker.i+','+walker.j;activeCommand=bumpedCommand=bumpedAt=null;pendingCommands=[];lookYaw=0;zoomLevel=zoomSpeed=0;viewFov=CAMERA_FOV;berthReady=0;berthHinted=null;automapKey=null;
+ Object.assign(player,{x:walker.x,y:walker.y,z:walker.z,yaw:walker.yaw});resetCameraHistory();
+}
+async function cross(to){
+ if(crossing||!walker||contextLost)return;
+ crossing=to;resetInput();notices.clear();paintNotices();music?.rest();
+ const [title,en]=CROSSING_WORDS[to],pause=ms=>new Promise(done=>setTimeout(done,ms)),since=performance.now();
+ crossingNode.querySelector('b').textContent=title;crossingNode.querySelector('small').textContent=en;{const by=STAGES[STAGES[to]?to:stage?.id]?.by;for(const kind of Object.keys(RIDES))crossingNode.classList.toggle('by-'+kind,by===kind);}crossingNode.hidden=false;void crossingNode.offsetWidth;crossingNode.classList.add('misty');
+ let failed=false;
+ try{
+  await pause(reduced?200:950);
+  const next=to==='island'?null:STAGES[to]?await openStage(to):stage;
+  if(!contextLost)goAshore(next,STAGES[to]?'first':to);
+ }catch(error){failed=true;console.warn('No crossing to '+to+' today.',error);}
+ // The words stay long enough to be read, however quick the crossing was.
+ await pause(Math.max(0,2100-(performance.now()-since)));
+ last=performance.now();crossingNode.classList.remove('misty');crossing=null;restWhenLow();
+ if(contextLost)return;
+ const region=stage?stage.region:regionTracker.current;music?.play(region.track);
+ if(failed)showNotice('scene','berth:rest',...(STAGES[to]||STAGES[stage?.id]||STAGES.bay).fails,4.5);
+ else if(stage){announcedRegions.delete(region.id);announceRegion(region);if(STAGES[to])ashore=5.2;}
+ setTimeout(()=>{if(!crossing)crossingNode.hidden=true;},reduced?0:1300);
 }
 function update(dt){
  if(GRID_MODE)gridUpdate(dt);
@@ -1141,7 +1292,8 @@ function update(dt){
   updateFootsteps(player.travelled,dt);
  }
  updateRegion(dt);
- for(const npc of npcs){
+ if(walker)watchBerths(dt);
+ for(const npc of stage?stage.npcs:npcs){
   const dist=Math.hypot(player.x-npc.x,player.z-npc.z);
   if(dist>14){npc.encounter=false;continue;}
   const target=Math.atan2(player.x-npc.x,player.z-npc.z),diff=Math.atan2(Math.sin(target-npc.angle),Math.cos(target-npc.angle));
@@ -1151,19 +1303,19 @@ function update(dt){
    lastGreetingDistance=dist;npc.last=time;npc.encounter=true;npc.index++;chime();
   }
  }
- for(const [name,en,x,z,r] of landmarks){
+ for(const [name,en,x,z,r] of stage?stage.places:landmarks){
   // On the grid a place is announced from any cell that touches it, even a small one.
   if(Math.hypot(player.x-x,player.z-z)>=(GRID_MODE?Math.max(r,CELL*.8):r))continue;
   shownPlaces.add(name);
-  if(!announcedPlaces.has(name)&&showNotice('place',name,name,en,3.8))announcedPlaces.add(name);
+  if(!announcedPlaces.has(name)&&showNotice('place',name,name,en,FEEL.words.place))announcedPlaces.add(name);
  }
- for(const scene of scenes){
+ for(const scene of stage?stage.scenes:scenes){
   if(seenScenes.has(scene.id))continue;
   const dx=scene.x-player.x,dz=scene.z-player.z,dist=Math.hypot(dx,dz);
   const facing=(-Math.sin(player.yaw)*dx-Math.cos(player.yaw)*dz)/Math.max(dist,.01);
   if(dist<scene.radius&&facing>.45&&player.actualSpeed<.5&&!inputHeld()&&!(walker&&walker.action)){
    const dwell=(sceneDwell.get(scene.id)||0)+dt;sceneDwell.set(scene.id,dwell);
-   if(dwell>1.6&&showNotice('scene',scene.id,scene.name,scene.words,readingSeconds(scene.words)))seenScenes.add(scene.id);
+   if(dwell>FEEL.words.still&&showNotice('scene',scene.id,scene.name,scene.words,readingSeconds(scene.words)))seenScenes.add(scene.id);
   }else sceneDwell.delete(scene.id);
  }
  // The quiet travelling state lingers 0.8 s, so the travel-book button does not blink between single steps.
@@ -1181,7 +1333,7 @@ function frame(now){
   if(Math.abs(player.yaw-previous.yaw)>Math.PI)previous.yaw=player.yaw;
   const alpha=accumulator/step;for(const k of CAMERA_AXES)camera[k]=previous[k]+(player[k]-previous[k])*alpha;
  }else if(!started){time+=dt;resetCameraHistory();}
- render();requestAnimationFrame(frame);
+ if(!tooLow.matches)render(dt);requestAnimationFrame(frame);
 }requestAnimationFrame(frame);
 
 // Grid mode: input is cleared, and a step already under way lands on its cell (at most 0.21 s); nothing repeats.
@@ -1194,7 +1346,7 @@ function settleInput(){
 }
 function releaseCapture(id){if(id!==null&&canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);}
 canvas.addEventListener('pointerdown',e=>{
- if(!started||paused||contextLost)return;
+ if(!started||paused||contextLost||crossing)return;
  if(GRID_MODE){
   if(!gridGesture.begin(e,canvas.getBoundingClientRect(),e.timeStamp/1000))return;
   e.preventDefault();canvas.setPointerCapture(e.pointerId);canvas.focus({preventScroll:true});resumeAudio();return;
@@ -1221,7 +1373,7 @@ const gameKeys=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ArrowUp','Arr
 addEventListener('keydown',e=>{
  if(!started&&e.code==='Enter'){begin();return;}
  if(started&&e.code==='KeyH'&&!e.repeat){e.preventDefault();if(paused)closeBook();else openBook();return;}
- if(paused||contextLost)return;
+ if(paused||contextLost||crossing)return;
  if(started&&gameKeys.has(e.code)&&document.activeElement===canvas){
   e.preventDefault();
   // A physically held key can keep repeating after a dialog or blur cleared it.
@@ -1255,12 +1407,24 @@ function resumeAudio(){
  if(audioCtx.state==='running'){if(master&&master.gain.value<MASTER_LEVEL-1e-3)rampMaster(MASTER_LEVEL,.3);return;}
  audioCtx.resume().then(()=>{music?.resync();rampMaster(MASTER_LEVEL,.35);}).catch(()=>{});
 }
+const DISTRICT_NOTE='島は20×20マスの区画に分かれ、境は垣根。門をくぐると音楽と空が変わります。右上の矢印は北。';
 function openBook(){
- if(!started||paused)return;
- const here=regionTracker.current;
+ if(!started||paused||crossing)return;
+ const here=stage?stage.region:regionTracker.current;
  const note=document.querySelector('#book-description');
  const district=GRID_MODE&&here===SHORE_REGION?'第1区　':'';
- note.textContent=district+here.name+'　／　曲「'+TRACKS[here.track].title+'」';
+ note.textContent=district+here.name+'　／　曲「'+(stage?stage.tracks:TRACKS)[here.track].title+'」';
+ // On the first island both ways out are offered; on a far one, the way home by whatever brought you.
+ const far=stage&&STAGES[stage.id];
+ for(const {by,book} of ISLANDS){const b=document.querySelector('#take-'+by);b.hidden=!GRID_MODE||!!far&&far.by!==by;b.textContent=far?far.book.home:book.out;}
+ for(const {id,book} of ISLANDS)document.querySelector('#'+book.credit[0]).hidden=stage?.id!==id;
+ {const row=document.querySelector('#book-threads'),p=stage?.progress;row.hidden=!p;if(p){row.replaceChildren(...p.threads.map(t=>{const s=document.createElement('i');s.style.setProperty('--dye',t.colour);s.classList.toggle('held',t.held);return s;}));row.setAttribute('aria-label','見つけた糸　'+p.found+' / '+p.of);}}
+ document.querySelector('#book-rest').hidden=!!stage;
+ if(GRID_MODE){
+  document.querySelector('.district-note').textContent=far?far.book.note:DISTRICT_NOTE;
+  // Two rows read differently on a far island: a held flick runs there, and the map shows the whole of it.
+  const moves=document.querySelectorAll('.moves dd');moves[0].textContent=stage?'一歩前へ（押し続けて走る）':'一歩前へ（押したままで続く）';moves[6].textContent=(far?far.book.whole:'区画')+'全体 ⇄ 近く';
+ }
  if(GRID_MODE&&here===areaRegions.get('-1,-1')){
   note.append(document.createElement('br'),'南東の白い石をたどって、環の下から海の方へ。');
  }
@@ -1269,9 +1433,17 @@ function openBook(){
  travelBook.scrollTop=0;
 }
 function closeBook(){
- if(!paused)return;
+ if(!paused||resting)return;
  travelBook.close();paused=false;resetInput();last=performance.now();document.body.classList.remove('reading');canvas.focus({preventScroll:true});resumeAudio();
+ restWhenLow();
 }
+// D034: on a screen too low for the upright picture (a phone on its side) the page asks to be held upright, and the walk,
+// its words and its music rest as they do behind the travel book. Standing it up again carries on from the same spot.
+function restWhenLow(){
+ if(tooLow.matches){if(started&&!paused&&!crossing){resting=paused=true;resetInput();suspendAudio();}}
+ else if(resting){resting=paused=false;resetInput();last=performance.now();canvas.focus({preventScroll:true});resumeAudio();}
+}
+if(tooLow.addEventListener)tooLow.addEventListener('change',restWhenLow);else tooLow.addListener(restWhenLow);
 document.querySelector('#open-book').addEventListener('click',openBook);
 document.querySelector('#open-book').addEventListener('pointerdown',resetInput);
 for(const id of ['close-book','resume-journey'])document.querySelector('#'+id).addEventListener('click',closeBook);
@@ -1282,6 +1454,12 @@ travelBook.addEventListener('keydown',e=>{
  if(e.shiftKey&&document.activeElement===first){e.preventDefault();lastButton.focus();}
  else if(!e.shiftKey&&document.activeElement===lastButton){e.preventDefault();first.focus();}
 });
+// One ride out for every island in the register, and the line that says what it was made from.
+for(const {id,by,book} of ISLANDS){
+ const button=document.createElement('button'),credit=document.createElement('p');button.id='take-'+by;button.type='button';button.textContent=book.out;button.hidden=!GRID_MODE;
+ button.addEventListener('click',()=>{closeBook();cross(stage?'island':id);});document.querySelector('.book-rides').append(button);
+ credit.id=book.credit[0];credit.className='book-footnote';credit.textContent=book.credit[1];credit.hidden=true;document.querySelector('#resume-journey').before(credit);
+}
 document.querySelector('#sound-toggle').addEventListener('click',e=>{
  muted=!muted;e.currentTarget.setAttribute('aria-pressed',String(muted));e.currentTarget.textContent=muted?'音を聴く':'音を休める';
  if(muted)suspendAudio();else resumeAudio();
@@ -1297,10 +1475,11 @@ for(const event of ['contextmenu','selectstart','dragstart'])document.addEventLi
 for(const event of ['gesturestart','gesturechange','gestureend'])document.addEventListener(event,e=>{if(started)e.preventDefault();},{passive:false});
 canvas.addEventListener('touchstart',e=>{if(started)e.preventDefault();},{passive:false});
 canvas.addEventListener('touchmove',e=>{if(started)e.preventDefault();},{passive:false});
-let holdClicks=0,audioCtx,master,footBuffers={},footDistance=0,feetMoving=false,footSide=0,footstepCount=0,lastFootSurface=null;
+let holdClicks=0,audioCtx,master,seaGains=null,footBuffers={},footDistance=0,feetMoving=false,footSide=0,footstepCount=0,lastFootSurface=null;
 // Footsteps follow each drawn ribbon's own half-width (1.45 m or 4.2 m) plus the original 0.15 m margin.
 const onRoad=(x,z)=>roadSegments.some(r=>distanceToRoute(x,z,[r.ends])<r.w+.15);
 function surfaceAt(x,z){
+ if(stage)return stage.surfaceAt(x,z);
  if(onWatariBridge(x,z))return 'stone';
  if((Math.abs(x-sx)<2.35&&Math.abs(z-sz)<1.9)||steppingStones.some(([a,b])=>((x-a)/.38)**2+((z-b)/.29)**2<1))return 'stone';
  if(height(x,z)<1.05||onRoad(x,z))return 'sand';
@@ -1329,17 +1508,22 @@ function audio(){try{
  for(let i=0;i<v.length;i++){b=(b+(Math.random()*2-1)*.018)/1.018;v[i]=b*3;}
  const noise=audioCtx.createBufferSource();noise.buffer=buffer;noise.loop=true;
  const filter=audioCtx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=650;
- const gain=audioCtx.createGain();gain.gain.value=.32;noise.connect(filter);filter.connect(gain);gain.connect(master);noise.start();
- const lfo=audioCtx.createOscillator(),lg=audioCtx.createGain();lfo.frequency.value=.09;lg.gain.value=.12;lfo.connect(lg);lg.connect(gain.gain);lfo.start();
+ const gain=audioCtx.createGain();gain.gain.value=FEEL.sound.sea;noise.connect(filter);filter.connect(gain);gain.connect(master);noise.start();
+ const lfo=audioCtx.createOscillator(),lg=audioCtx.createGain();lfo.frequency.value=.09;lg.gain.value=FEEL.sound.sea*.375;lfo.connect(lg);lg.connect(gain.gain);lfo.start();seaGains=[gain.gain,lg.gain];
  for(const surface of ['sand','grass','stone'])footBuffers[surface]=[makeFootBuffer(surface,0),makeFootBuffer(surface,1)];
- music=new RegionMusic(audioCtx,master);music.play(regionTracker.current.track);
+ music=new RegionMusic(audioCtx,master,{level:FEEL.sound.music});for(const far of Object.values(built))music.add(far.tracks);music.play((stage?stage.region:regionTracker.current).track);
  audioCtx.resume().catch(()=>{});
 }catch{}}
+// The two levels that sound all the time follow the tuning panel; everything else reads feel.js when it next happens.
+function retuneSound(){
+ if(!audioCtx||!music)return;const to=(param,value)=>param.setTargetAtTime(value,audioCtx.currentTime,.08);
+ to(music.bus.gain,FEEL.sound.music);to(seaGains[0],FEEL.sound.sea);to(seaGains[1],FEEL.sound.sea*.375);
+}
 function footstep(surface,speed){
  if(!audioCtx||audioCtx.state!=='running'||!footBuffers[surface])return;
  const source=audioCtx.createBufferSource(),gain=audioCtx.createGain();
  source.buffer=footBuffers[surface][footSide%2];source.playbackRate.value=.94+Math.random()*.12;
- gain.gain.value=.45+Math.min(speed/RUN_SPEED,1)*.3;
+ gain.gain.value=FEEL.sound.steps*(1+Math.min(speed/RUN_SPEED,1)*2/3);
  source.connect(gain);
  let pan;
  if(audioCtx.createStereoPanner){pan=audioCtx.createStereoPanner();pan.pan.value=footSide%2?.1:-.1;gain.connect(pan);pan.connect(master);}else gain.connect(master);
@@ -1356,6 +1540,15 @@ function updateFootsteps(distance,dt){
 // The press-in is silent (D025): the zoom itself is the cue. A device that can vibrate still gives a faint tap.
 function holdClick(){holdClicks++;try{navigator.vibrate?.(8);}catch{}}
 function chime(){if(!audioCtx||audioCtx.state!=='running')return;for(const [i,f] of [523.25,783.99].entries()){const o=audioCtx.createOscillator(),g=audioCtx.createGain(),t=audioCtx.currentTime+i*.15;o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.035,t+.03);g.gain.exponentialRampToValueAtTime(.0001,t+2);o.connect(g);g.connect(master);o.start(t);o.stop(t+2);}}
+// Something found (D031): plucked notes of the southern scale climbing one step further for every thread, a slow swell of
+// the sea for the stone that holds the tide, and the whole scale at once for the morning.
+const FOUND_NOTES=[293.66,369.99,392,440,554.37,587.33,739.99,783.99,880,1108.73,1174.66];
+function foundSound(kind,count){
+ if(!audioCtx||audioCtx.state!=='running')return;const t0=audioCtx.currentTime,note=(f,t,length,level,type='triangle')=>{const o=audioCtx.createOscillator(),q=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;q.type='sine';o.frequency.value=f;q.frequency.value=f*2.002;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(level,t+Math.min(.02,length*.1));g.gain.exponentialRampToValueAtTime(.0001,t+length);o.connect(g);q.connect(g);g.connect(master);o.start(t);q.start(t);o.stop(t+length+.02);q.stop(t+length+.02);o.onended=()=>{o.disconnect();q.disconnect();g.disconnect();};};
+ if(kind==='tide'){[146.83,220,293.66].forEach((f,k)=>note(f,t0+k*.5,4.5,.05,'sine'));note(587.33,t0+1.6,3,.03);return;}
+ if(kind==='dawn'){FOUND_NOTES.forEach((f,k)=>note(f,t0+k*.13,4.6-k*.1,.030));[146.83,220].forEach(f=>note(f,t0,6,.05,'sine'));return;}
+ for(let k=0;k<=Math.max(2,count+1);k++)note(FOUND_NOTES[k],t0+k*.105,1.9,.036);
+}
 // A small hand-drawn automap of visited cells, as in a dungeon crawler. North is always up.
 const automap=document.querySelector('#automap'),automapCtx=automap?.getContext('2d');
 // Dark glass with pale visited cells, sand-coloured roads, walls where a step is blocked, islanders and a large
@@ -1365,14 +1558,14 @@ const npcCells=npcs.map(n=>cellIndex(n.x,n.z));
 // the cells you have walked brighter, its hedged border with the gates, the maze walls and you. A tap (or N) switches to the
 // close view of the cells around you, as before.
 let automapMode='area';const areaGround=new Map();
-function districtGround(i,j){const k=i+','+j;let v=areaGround.get(k);if(v===undefined){const [x,z]=cellCentre(i,j);v=walkable(x,z)?1:0;areaGround.set(k,v);}return v;}
+function districtGround(i,j){if(stage)return stage.open(i,j);const k=i+','+j;let v=areaGround.get(k);if(v===undefined){const [x,z]=cellCentre(i,j);v=walkable(x,z)?1:0;areaGround.set(k,v);}return v;}
 // D027: the map is drawn as one calm surface. Cells meet on whole device pixels, so no seams or stray lines run between
 // them; roads are drawn as continuous paths; hedges are soft green rather than bright white; and the labels sit in their
 // own strip along the top, so no border or gate ever runs through the text.
 const MAP_HEAD=18;
 function drawAutomap(){
  if(!walker||!automapCtx)return;
- const key=automapMode+','+walker.i+','+walker.j+','+walker.heading+','+Math.round(player.yaw*40)+','+walker.visited.size+','+automapShown+','+innerWidth+'x'+innerHeight;
+ const key=automapMode+','+walker.i+','+walker.j+','+walker.heading+','+Math.round(player.yaw*40)+','+walker.visited.size+','+(stage?.progress?.found??'')+found+','+automapShown+','+innerWidth+'x'+innerHeight;
  if(key===automapKey)return;automapKey=key;
  automap.hidden=!automapShown;if(!automapShown)return;
  const size=automap.clientWidth||148,ratio=Math.min(devicePixelRatio||1,2);
@@ -1380,7 +1573,11 @@ function drawAutomap(){
  const c=automapCtx;c.setTransform(ratio,0,0,ratio,0,0);c.clearRect(0,0,size,size);
  c.fillStyle='rgba(36,59,70,.82)';c.fillRect(0,0,size,size);
  const w=size-14,h=size-MAP_HEAD-7,box=Math.min(w,h),frame={c,size,ratio,ox:7+(w-box)/2,oy:MAP_HEAD+(h-box)/2,box};
- if(automapMode==='area'){drawDistrict(frame);return;}
+ if(automapMode==='area'){
+  if(!stage){drawDistrict(frame);return;}
+  stage.drawChart(frame,drawArrow,RIDES[STAGES[stage.id].by].mark);mapHeader(c,size,stage.name);
+  automap.setAttribute('aria-label','地図（全体）：'+stage.name+'、'+HEADING_NAMES[walker.heading]+'を向いています。タップで近くの地図へ。');return;
+ }
  const radius=5,unit=box/(radius*2+1),i0=walker.i-radius,j0=walker.j-radius,n=radius*2+1;
  const snap=v=>Math.round(v*ratio)/ratio,X=i=>snap(frame.ox+(i-i0)*unit),Y=j=>snap(frame.oy+(j-j0)*unit);
  // The ground around you shows faintly; the cells you have walked are brighter.
@@ -1400,18 +1597,19 @@ function drawAutomap(){
  c.stroke();
  // Islanders appear once a visited cell touches theirs.
  c.fillStyle='#d98aa7';
- for(const [i,j] of npcCells){
+ for(const [i,j] of stage?stage.npcCells:npcCells){
   if(i<i0||j<j0||i>=i0+n||j>=j0+n)continue;
   let seen=false;for(let dj=-1;dj<=1&&!seen;dj++)for(let di=-1;di<=1;di++)if(walker.visited.has((i+di)+','+(j+dj))){seen=true;break;}
   if(seen){c.beginPath();c.arc(X(i)+unit/2,Y(j)+unit/2,unit*.28,0,Math.PI*2);c.fill();}
  }
+ for(let j=j0;j<j0+n;j++)for(let i=i0;i<i0+n;i++){const to=berthAt(i,j);if(to)RIDES[STAGES[STAGES[to]?to:stage.id].by].mark(c,X(i)+unit/2,Y(j)+unit/2,unit*.42);}
  drawArrow(c,X(walker.i)+unit/2,Y(walker.j)+unit/2,unit*.9);
  mapHeader(c,size,HEADING_NAMES[walker.heading]+'向き · 近く');
  automap.setAttribute('aria-label','地図（近く）：'+HEADING_NAMES[walker.heading]+'を向いています。歩いたマス '+walker.visited.size+'。タップで区画全体の地図へ。');
 }
 // Roads as paths: each road cell joins its road neighbours centre to centre, faint where unwalked and bright where walked.
 function drawRoads(c,i0,j0,n,X,Y,unit,width){
- const road=(i,j)=>roadCells.has(i+','+j),seen=(i,j)=>walker.visited.has(i+','+j),mid=(i,j)=>[X(i)+(X(i+1)-X(i))/2,Y(j)+(Y(j+1)-Y(j))/2];
+ const road=(i,j)=>stage?stage.road(i,j):roadCells.has(i+','+j),seen=(i,j)=>walker.visited.has(i+','+j),mid=(i,j)=>[X(i)+(X(i+1)-X(i))/2,Y(j)+(Y(j+1)-Y(j))/2];
  c.lineCap='round';c.lineJoin='round';c.lineWidth=width;
  for(const bright of [false,true]){
   c.strokeStyle=bright?'#ecdcb0':'rgba(232,214,168,.42)';c.fillStyle=c.strokeStyle;c.beginPath();
@@ -1422,6 +1620,21 @@ function drawRoads(c,i0,j0,n,X,Y,unit,width){
   }
   c.stroke();
  }
+}
+// A little boat with its lamp: where a ferry waits.
+function drawBoat(c,x,y,s){
+ c.fillStyle='#f4f1e2';c.beginPath();c.moveTo(x-s*1.25,y-s*.2);c.quadraticCurveTo(x,y+s*1.5,x+s*1.25,y-s*.2);c.closePath();c.fill();
+ c.fillStyle='#ffbb77';c.beginPath();c.arc(x,y-s*.75,s*.42,0,Math.PI*2);c.fill();
+}
+// A little bus with lit windows: where the old one stops.
+function drawBus(c,x,y,s){
+ c.fillStyle='#8fc7b5';c.fillRect(x-s*1.3,y-s*.9,s*2.6,s*1.5);c.fillStyle='#ffe2a8';c.fillRect(x-s*1.05,y-s*.65,s*2.1,s*.55);
+ c.fillStyle='#22343c';for(const e of [-.7,.7]){c.beginPath();c.arc(x+e*s,y+s*.62,s*.34,0,Math.PI*2);c.fill();}
+}
+// A little boat under one brown sail.
+function drawSail(c,x,y,s){
+ c.fillStyle='#f4f1e2';c.beginPath();c.moveTo(x-s*1.3,y+s*.1);c.quadraticCurveTo(x,y+s*1.3,x+s*1.3,y+s*.1);c.closePath();c.fill();
+ c.fillStyle='#e0784f';c.beginPath();c.moveTo(x-s*.2,y-s*1.5);c.quadraticCurveTo(x+s*1.3,y-s*.8,x+s*.9,y-s*.1);c.lineTo(x-s*.2,y-s*.1);c.closePath();c.fill();
 }
 function mapHeader(c,size,label){
  c.font='600 10.5px system-ui,-apple-system,sans-serif';c.textBaseline='middle';c.fillStyle='rgba(243,240,226,.88)';
@@ -1450,6 +1663,7 @@ function drawDistrict({c,size,ratio,ox,oy,box}){
  // Gates, as small bright marks on the border.
  c.fillStyle='#fff2ce';
  for(const [i,j,ni,nj] of rim){if(!areaGates.has(edgeKey(i,j,ni,nj)))continue;const x=(X(i)+X(ni))/2+unit/2,y=(Y(j)+Y(nj))/2+unit/2;c.beginPath();c.arc(x,y,Math.max(1.8,unit*.36),0,Math.PI*2);c.fill();}
+ if(ai===0&&aj===0){drawBoat(c,X(FERRY_BERTH.i)+unit/2,Y(FERRY_BERTH.j)+1.5,3.1);drawBus(c,X(BUS_STOP.i)+unit/2,Y(BUS_STOP.j)+unit/2+1.5,2.9);drawSail(c,X(SAIL_BERTH.i)+unit/2+1,Y(SAIL_BERTH.j)+unit/2+1,2.9);}
  drawArrow(c,X(walker.i)+unit/2,Y(walker.j)+unit/2,Math.max(unit*1.3,4.6));
  const region=areaRegions.get(ai+','+aj),n=region?.area||areaOrder.indexOf(ai+','+aj)+1;
  mapHeader(c,size,n>0?'第'+n+'区':'区画外');
@@ -1469,7 +1683,7 @@ if(GRID_MODE){
  const book=document.querySelector('.book-controls');
  if(book)book.innerHTML='<h3>マス目を歩く</h3><dl class="moves">'
   +[['上へはじく','一歩前へ（押したままで続く）'],['下へはじく・<b>v</b>','一歩後ろへ'],['左右へはじく','向きを変える'],['<b>‹ ›</b>','カニ歩き（押したままで続く）'],['押し込む','その場所を拡大'],['押したまま左右へ','見渡す（45度ほどまで）'],['地図をタップ','区画全体 ⇄ 近く'],['軽く触れる','一歩前へ']].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')
-  +'</dl><p class="district-note">島は20×20マスの区画に分かれ、境は垣根。門をくぐると音楽と空が変わります。右上の矢印は北。</p><p class="keyboard-notes">PC：W / S で前後 ／ A / D で横へ一マス ／ Q E ・ ← → で向き替え ／ X で振り返る<br>Shift で早足 ／ M で地図の表示 ／ N で地図の切り替え ／ H でしおり ／ Esc で入力解除</p>';
+  +'</dl><p class="district-note">'+DISTRICT_NOTE+'</p><p class="keyboard-notes">PC：W / S で前後 ／ A / D で横へ一マス ／ Q E ・ ← → で向き替え ／ X で振り返る<br>Shift で早足 ／ M で地図の表示 ／ N で地図の切り替え ／ H でしおり ／ Esc で入力解除</p>';
 }
 // Side-step buttons (D016): pressing one is a step sideways; holding it walks on, one eased cell at a time. A press too
 // quick to act before release is queued, so it is never lost. They never take focus, so the walk is not interrupted.
@@ -1481,7 +1695,7 @@ function releaseSide(e){
 }
 for(const button of sideButtons){
  button.addEventListener('pointerdown',e=>{
-  e.preventDefault();if(!GRID_MODE||!started||paused||contextLost||sidePointer!==null||e.button>0)return;
+  e.preventDefault();if(!GRID_MODE||!started||paused||contextLost||crossing||sidePointer!==null||e.button>0)return;
   sideHeld=button.dataset.command;sideActed=false;sidePointer=e.pointerId;button.classList.add('pressed');
   try{button.setPointerCapture(e.pointerId);}catch{}resumeAudio();
  });
@@ -1491,12 +1705,21 @@ for(const button of sideButtons){
 addEventListener('pointerdown',e=>{if(e.pointerType==='touch')document.body.classList.add('touch','touch-ui');},true);
 // Touch screens get the bottom bar layout (D023): < メニュー … map > with a step-back v in the middle.
 if(matchMedia('(pointer:coarse),(hover:none)').matches)document.body.classList.add('touch-ui');
-function begin(){if(started||contextLost)return;started=true;notices.clear();document.body.classList.add('playing');canvas.focus();audio();}
-const beginButton=document.querySelector('#begin');beginButton.addEventListener('click',begin);beginButton.disabled=false;beginButton.removeAttribute('aria-busy');
+let ready=false;
+function begin(){if(started||contextLost||!ready||tooLow.matches)return;started=true;notices.clear();document.body.classList.add('playing');canvas.focus();audio();if(stage){announceRegion(stage.region);ashore=5.2;}}
+const beginButton=document.querySelector('#begin');beginButton.addEventListener('click',begin);
+const allowBegin=()=>{ready=true;if(!contextLost){beginButton.disabled=false;beginButton.removeAttribute('aria-busy');}};
+// ?stage=bay, ?stage=green and ?stage=dawn start on a far island: a direct way back to it, and for its own checks.
+const directStage=GRID_MODE&&new URLSearchParams(location.search).get('stage');
+if(directStage&&Object.hasOwn(STAGES,directStage))openStage(directStage).then(next=>{if(!contextLost)goAshore(next,'first');},error=>console.warn('Starting on the first island.',error)).then(allowBegin);
+else allowBegin();
+// ?tune=1 brings the tuning panel (D032): the numbers of feel.js under your thumb while you walk. Nobody else ever loads it.
+const loadTune=()=>import('./tune.js'+new URL(import.meta.url).search);
+if(TUNING!==null&&GRID_MODE)loadTune().then(({openTunePanel})=>openTunePanel({canvas,changed:retuneSound})).catch(error=>console.warn('No tuning panel today.',error));
 // A lost GPU context leaves a blank island: release input, stop footsteps, greetings and sound, and ask for a reload.
 canvas.addEventListener('webglcontextlost',()=>{
  contextLost=true;resetInput();notices.clear();paintNotices();suspendAudio();document.body.classList.remove('travelling');beginButton.disabled=true;
  const error=document.querySelector('#error');error.textContent='島を読み込めませんでした。ページを開き直してください。';error.hidden=false;
 });
 // Minimal diagnostic state for development; no interface is added during play.
-window.nagi={get release(){return document.querySelector('meta[name="nagi-release"]')?.content||'local'},get position(){return{x:player.x,z:player.z,yaw:player.yaw}},get camera(){return{...camera}},get turningRate(){return player.yawRate},get continuousRun(){return player.runSeconds},get surge(){return player.surge},get collisionChecks(){return collisionWorld.checks},get actualSpeed(){return player.actualSpeed},get blockedFor(){return player.blockedFor},get monuments(){return monuments.length},get renderedVertices(){return drawnVertices},get drawCalls(){return drawCalls},get started(){return started},get speed(){return Math.hypot(player.vx,player.vz)},get dragging(){return gestures.held},get fov(){return viewFov},get greetingDistance(){return lastGreetingDistance},get footsteps(){return footstepCount},get audioState(){return audioCtx?.state||'unavailable'},get footSurface(){return lastFootSurface},get worldVertices(){return terrain.count+roadChunks.reduce((n,b)=>n+b.count,0)+world.count+sea.count+scenery.reduce((n,b)=>n+b.count,0)+movingSails.reduce((n,b)=>n+b.count,0)+birdMesh.count},get places(){return [...shownPlaces]},get islanders(){return npcs.length},get greeted(){return npcs.reduce((a,n)=>a+n.index,0)},get region(){return regionTracker.current.id},get musicTrack(){return music?.trackId||null},get skyHorizon(){return [...skyMood.low]},get grid(){return walker?{held:gridGesture.held,map:automapMode,area:areaKey(walker.i,walker.j),areaNumber:(areaRegions.get(areaKey(walker.i,walker.j))?.area)||0,gates:areaGates.size,maze:maze?[maze.i0,maze.j0]:null,compass:compassTurn,zoomAnchor:[...zoomAnchor],zoom:zoomScale(),look:lookYaw,holdClicks,cell:CELL,road:roadCells.has(walker.i+','+walker.j),i:walker.i,j:walker.j,heading:walker.heading,steps:walker.steps,turns:walker.turns,bumps:walker.bumps,visited:walker.visited.size,busy:walker.busy,automap:!automap.hidden}:null}};
+window.nagi={get release(){return document.querySelector('meta[name="nagi-release"]')?.content||'local'},get position(){return{x:player.x,z:player.z,yaw:player.yaw}},get camera(){return{...camera}},get turningRate(){return player.yawRate},get continuousRun(){return player.runSeconds},get surge(){return player.surge},get collisionChecks(){return collisionWorld.checks},get actualSpeed(){return player.actualSpeed},get blockedFor(){return player.blockedFor},get monuments(){return monuments.length},get renderedVertices(){return drawnVertices},get drawCalls(){return drawCalls},get started(){return started},get speed(){return Math.hypot(player.vx,player.vz)},get dragging(){return gestures.held},get fov(){return viewFov},get greetingDistance(){return lastGreetingDistance},get footsteps(){return footstepCount},get audioState(){return audioCtx?.state||'unavailable'},get footSurface(){return lastFootSurface},get worldVertices(){return terrain.count+roadChunks.reduce((n,b)=>n+b.count,0)+world.count+sea.count+scenery.reduce((n,b)=>n+b.count,0)+movingSails.reduce((n,b)=>n+b.count,0)+birdMesh.count},get places(){return [...shownPlaces]},get islanders(){return (stage?stage.npcs:npcs).length},get quality(){return stage?{...stage.quality,mirror:stage.renderer.mirror.on}:null},get greeted(){return npcs.reduce((a,n)=>a+n.index,0)},get stage(){return stage?.id||'island'},get crossing(){return crossing},get region(){return (stage?stage.region:regionTracker.current).id},get musicTrack(){return music?.trackId||null},get skyHorizon(){return [...skyMood.low]},get grid(){return walker?{held:gridGesture.held,map:automapMode,area:areaKey(walker.i,walker.j),areaNumber:(areaRegions.get(areaKey(walker.i,walker.j))?.area)||0,gates:areaGates.size,maze:maze?[maze.i0,maze.j0]:null,compass:compassTurn,zoomAnchor:[...zoomAnchor],zoom:zoomScale(),look:lookYaw,holdClicks,cell:CELL,road:roadCells.has(walker.i+','+walker.j),i:walker.i,j:walker.j,heading:walker.heading,steps:walker.steps,turns:walker.turns,bumps:walker.bumps,visited:walker.visited.size,busy:walker.busy,automap:!automap.hidden}:null}};
