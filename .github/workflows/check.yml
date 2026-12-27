@@ -19,8 +19,8 @@ jobs:
       - name: Verify generated files are committed
         run: git diff --exit-code -- dist/ .nojekyll
   browser:
-    # Playwright 1.57 cannot install Chromium's system dependencies on ubuntu-latest's newer image (Ubuntu 26.04),
-    # so the browser job stays on the newest image it supports. The tests themselves are unchanged.
+    # One fixed image, so that a new ubuntu-latest never changes what the checks run on. (Playwright 1.57 could not
+    # install Chromium's system dependencies on Ubuntu 26.04; 1.65 can, and moving there is a step of its own.)
     runs-on: ubuntu-24.04
     # The tests take about 8-10 minutes, but the Chromium dependency install has twice taken 10-11 minutes on a slow
     # runner and cancelled the job mid-test; 25 minutes leaves room for that without hiding a hung test for long.
@@ -34,7 +34,9 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm run build
-      - run: python -m pip install playwright==1.57.0
+      # Playwright brings its own Chromium: 1.65.3 has 159, which paints these pictures much faster than the 143 of 1.57.0
+      # (QA.md). The same version stands in .claude/hooks/session-start.sh and docs/DEVELOPMENT.md.
+      - run: python -m pip install playwright==1.65.3
       - run: python -m playwright install --with-deps chromium
       - name: Select Playwright Chromium
         run: |

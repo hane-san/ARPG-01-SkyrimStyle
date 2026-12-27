@@ -63,7 +63,7 @@ npm run dev
 
 ```sh
 python3 -m venv /tmp/nagi-qa
-/tmp/nagi-qa/bin/python -m pip install playwright==1.57.0
+/tmp/nagi-qa/bin/python -m pip install playwright==1.65.3
 /tmp/nagi-qa/bin/python -m playwright install chromium
 export CHROMIUM_PATH="$(/tmp/nagi-qa/bin/python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
 /tmp/nagi-qa/bin/python tests/all.py            # 全部を並べて。npm run check:browser と同じ
