@@ -5,6 +5,7 @@ import {BAY_CELL,BAY_SIZE,BAY_ARRIVAL,BAY_LANDING,BAY_REGIONS,BRIDGE,bayDecks,ba
 import {BAY_TRACKS} from '../dist/bay-music.js';
 import {TRACKS,parseMelody,trackEvents,degreeToMidi,RegionMusic} from '../dist/music.js';
 import {GridWalker} from '../dist/grid.js';
+import {ISLANDS} from '../dist/islands.js';
 
 const seen=bayReach(),cells=[...seen.keys()].map(k=>k.split(',').map(Number)),has=(i,j)=>seen.has(i+','+j);
 const near=(x,z,r)=>cells.some(([i,j])=>Math.hypot(i*BAY_CELL-x,j*BAY_CELL-z)<=r);
@@ -88,8 +89,9 @@ test('a crossing rests the music, then the new pieces join the library',()=>{
 test('the second island is only fetched by the ferry, and the single file carries it in its own scope',async()=>{
  const source=name=>readFile(new URL('../dist/'+name,import.meta.url),'utf8'),island=await source('island.js'),single=await source('nagi-standalone.html');
  const awaited=island.split('\n').filter(l=>/^const \{.*\}=await import\(/.test(l));assert.ok(awaited.length>=8);assert.ok(awaited.every(l=>!l.includes('bay')));
- assert.equal(island.match(/import\('\.\/bay\.js'/g).length,1);
+ // One line fetches any far island, and only by the name of the ride boarded (D032).
+ assert.equal(island.match(/import\('\.\/'\+id\+'\.js'/g).length,1);assert.ok(!/import\('\.\/(bay|green|dawn|stage)/.test(island));
  assert.ok(!single.includes("import('./bay"));assert.ok(!/^export /m.test(single));
  for(const name of ['bay-map.js','bay-mesh.js','bay-landmarks.js','bay-scenery.js','bay-render.js','bay-signs.js','bay-music.js','bay.js'])assert.ok(single.includes(' bay['+JSON.stringify(name)+']='),name);
- assert.ok((await source('index.html')).includes('国土数値情報（行政区域）'));
+ const credit=ISLANDS.find(i=>i.id==='bay').book.credit[1];assert.ok(credit.includes('国土数値情報（行政区域）')&&credit.includes('国土交通省'));assert.ok(single.includes(credit));
 });

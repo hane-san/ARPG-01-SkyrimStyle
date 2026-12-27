@@ -1,5 +1,6 @@
 // What every far island has in common (D029, D030): a walker on its own cells, moods that blend from region to region,
 // a chart, and a picture quality that follows the machine. bay.js and green.js only say what is theirs.
+const {FEEL}=await import('./feel.js'+new URL(import.meta.url).search);
 const {max,min,exp,atan,sin,cos,hypot,round}=Math;
 const MOOD_COLOURS=['sunColour','cloudLit','cloudShade','light','shade'];
 export function createStage(plan,{GridWalker,visible}){
@@ -44,8 +45,8 @@ export function createStage(plan,{GridWalker,visible}){
   get progress(){return plan.progress?.()||null;},
   updateRegion(x,z,dt){
    const next=regionAt(x,z);let entered=null;
-   if(next===region)candidate=null;else{if(candidate!==next){candidate=next;heldFor=0;}heldFor+=dt;if(heldFor>=.6){region=entered=next;candidate=null;}}
-   const m=region.mood,k=1-exp(-dt*.42);for(let b=0;b<4;b++)for(let q=0;q<3;q++)mood.bands[b][q]+=(m.bands[b][q]-mood.bands[b][q])*k;for(const n of MOOD_COLOURS)for(let q=0;q<3;q++)mood[n][q]+=(m[n][q]-mood[n][q])*k;for(const n of MOOD_NUMBERS)mood[n]+=(m[n]-mood[n])*k;
+   if(next===region)candidate=null;else{if(candidate!==next){candidate=next;heldFor=0;}heldFor+=dt;if(heldFor>=FEEL.air.dwell){region=entered=next;candidate=null;}}
+   const m=region.mood,k=1-exp(-dt*FEEL.air.far);for(let b=0;b<4;b++)for(let q=0;q<3;q++)mood.bands[b][q]+=(m.bands[b][q]-mood.bands[b][q])*k;for(const n of MOOD_COLOURS)for(let q=0;q<3;q++)mood[n][q]+=(m[n][q]-mood[n][q])*k;for(const n of MOOD_NUMBERS)mood[n]+=(m[n]-mood[n])*k;
    return entered;
   },
   render(view,time,w,h,dt=0){

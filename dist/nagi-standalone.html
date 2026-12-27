@@ -301,12 +301,9 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
  <p id="book-description">急がなくて、だいじょうぶ。<br>立ち止まった景色も、旅のひとつ。</p>
  <div class="book-controls"><h3>歩く・見渡す</h3><p>画面の下半分に指を置き、少し上へ。<br>そのまま保持すると歩き続けます。<br>下で後退、左右で旋回。離すと止まります。</p><p class="keyboard-notes">PC：W A S D で移動 ／ ← → で旋回<br>Shift で走る ／ H でしおり ／ Esc で入力解除</p></div>
  <div class="book-preferences"><button id="sound-toggle" type="button" aria-pressed="false">音を休める</button><button id="subtitles-toggle" type="button" aria-pressed="false">字幕を休める</button></div>
- <div class="book-rides"><button id="take-ferry" type="button" hidden>渡し舟で<br>夕凪の湾へ</button><button id="take-bus" type="button" hidden>古いバスで<br>緑雨の台へ</button><button id="take-sail" type="button" hidden>帆かけ舟で<br>明けもどろへ</button></div>
+ <div class="book-rides"></div>
  <p id="book-threads" role="img" hidden></p>
  <p id="book-rest" class="book-footnote">しおりを開いている間、歩みと音は止まります。</p>
- <p id="book-credit" class="book-footnote" hidden>湾の海岸線は「国土数値情報（行政区域）」（国土交通省）を加工してつくりました。街並みは想像上の未来です。</p>
- <p id="green-credit" class="book-footnote" hidden>棟と道は © OpenStreetMap contributors（ODbL）と Overture Maps、西の山は公開の標高データを加工。自転車置き場は国土地理院の空中写真を参考にしました。景色は空想です。</p>
- <p id="dawn-credit" class="book-footnote" hidden>琉球の神話や歌、手わざから着想した架空の島です。実在の聖地や祭りを写したものではありません。</p>
  <button id="resume-journey" type="button">旅をつづける <span aria-hidden="true">⟶</span></button>
 </dialog>
 <div id="side-steps" aria-hidden="true"><button id="side-left" class="side-step" type="button" tabindex="-1" data-command="strafeLeft" aria-label="左へ一マス"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></button><button id="step-back" class="side-step" type="button" tabindex="-1" data-command="back" aria-label="一マス後ろへ"><svg viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></svg></button><button id="side-right" class="side-step" type="button" tabindex="-1" data-command="strafeRight" aria-label="右へ一マス"><svg viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></svg></button></div>
@@ -327,6 +324,143 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
  for(const name of ['gesturestart','gesturechange'])document.addEventListener(name,e=>{if(!bookOpen())e.preventDefault();},{passive:false});
 </script>
 <script type="module">
+// 遊び心地の調整卓 (D032): every number that decides how grid travel feels, in one place, for all the islands together.
+//
+// To change the game for good, change the first number of a line here, or let `npm run tune -- "<link>"` do it.
+// To try numbers while playing, open the page with ?tune=1: the panel (tune.js) moves these same values at once.
+// ?tune=turn.quarter:0.8,look.fov:52 starts with those two changed, so a link carries a whole set. Nothing is stored.
+//
+// Not here on purpose: the size of a cell and the room around a body (they decide which ways are open, so the maps and
+// their checks depend on them), and the free walking of ?grid=0, which movement.js keeps as it was.
+// No DOM, WebGL or audio.
+//
+// Each line: id: [value, lowest, highest, step, unit, short name, what it does]
+const FEEL_TABLE=Object.freeze({
+ walk:{title:'歩く',knobs:{
+  flick:[.45,.2,.9,.01,'秒','一歩の長さ','はじいて進む一歩、横歩き、後ろ歩きにかける時間'],
+  rest:[.1,0,.5,.01,'秒','一歩のあとの間','押したままのとき、次の一歩までの休み'],
+  runAfter:[3,0,8,1,'歩','走り出すまで','遠い島で、押したまま何歩あるくと走り出すか'],
+  run:[.4,.18,.8,.01,'秒','走る一歩','遠い島で走っているとき、1マスにかける時間'],
+  glide:[.4,.18,.8,.01,'秒','キーで歩く一歩','キーを押し続けたとき、1マスにかける時間'],
+  quick:[.29,.15,.6,.01,'秒','Shiftの一歩','Shiftを押しながら歩くとき、1マスにかける時間'],
+  bump:[.26,.1,.6,.01,'秒','行き止まり','壁に軽く触れて戻る動きの時間']
+ }},
+ turn:{title:'向きを変える',knobs:{
+  quarter:[.7,.3,1.4,.01,'秒','90度の時間','左右へはじいて、向きが変わりきるまで'],
+  about:[.95,.4,1.8,.01,'秒','振り返る時間','Xキーで後ろを向くまで'],
+  rise:[.8,.3,2,.05,'','出だし','小さいほどすぐ動き出し、大きいほどゆっくり動き出す'],
+  settle:[2.4,1,4,.1,'','止まりぎわ','大きいほど、終わりの減速が長くやわらかい'],
+  pause:[.2,0,.6,.01,'秒','続けて回る間','押し続けて回るとき、90度ごとの休み'],
+  chain:[.8,.4,1,.01,'','次を受けはじめる所','回り終わる前に次のはじきをつなげる位置（1で終わりまで待つ）']
+ }},
+ look:{title:'押し込んで見る',knobs:{
+  hold:[.12,.06,.4,.01,'秒','押し込みの長さ','この時間じっと押すと、拡大がはじまる'],
+  fov:[48,30,66,1,'度','拡大したときの画角','小さいほど大きく拡大する（ふだんは68度）'],
+  zoomIn:[4.2,1.5,12,.1,'','近づく速さ','大きいほど速く拡大する'],
+  zoomOut:[5.4,1.5,12,.1,'','もどる速さ','大きいほど速くもとの大きさにもどる'],
+  slide:[340,120,700,10,'px','見渡す重さ','指をこの長さすべらせると90度ぶん。大きいほどゆっくり見渡す'],
+  limit:[.5,.2,.9,.05,'×90度','見渡せる幅','左右に見渡せる限界（0.5で45度）'],
+  follow:[12,3,30,.5,'','目のついてくる速さ','すべらせた指に、目がついてくる速さ'],
+  back:[6,2,20,.5,'','正面へもどる速さ','指をはなしたあと、正面へもどる速さ']
+ }},
+ touch:{title:'指の感じ方',knobs:{
+  swipe:[22,8,60,1,'px','はじきと見なす長さ','これより長くすべらせると、はじいたことになる'],
+  still:[10,3,24,1,'px','動いていないと見なす幅','これより小さい指のぶれは無視する']
+ }},
+ eye:{title:'目の高さ',knobs:{
+  height:[1.63,1.1,2.2,.01,'m','目の高さ','地面から目までの高さ'],
+  settle:[.1,.03,.4,.01,'秒','坂でのやわらかさ','坂や段で、目の高さが追いつくまで'],
+  lift:[.16,0,.3,.01,'','縦画面の見上げ','大きいほど、縦画面で足もとより先の景色が広く入る']
+ }},
+ air:{title:'空気の移り変わり',knobs:{
+  home:[.7,.1,3,.05,'','はじめの島の空','門をくぐったあと、空の色が変わる速さ'],
+  far:[.42,.1,3,.02,'','遠い島の空','区域をまたいだあと、空と光が変わる速さ'],
+  dwell:[.6,.1,2,.05,'秒','区域が変わるまで','遠い島で、隣の区域に入ってから曲と名前が変わるまで']
+ }},
+ words:{title:'言葉',knobs:{
+  place:[3.8,1.5,8,.1,'秒','地名の長さ','区域や場所の名前が出ている時間'],
+  still:[1.6,.4,4,.1,'秒','景色の言葉まで','立ち止まってから、景色の言葉が出るまで']
+ }},
+ sound:{title:'音',knobs:{
+  music:[1,0,2,.05,'','曲','流れている曲の大きさ。0で鳴らない'],
+  sea:[.32,0,1,.02,'','波と風','ずっと鳴っている波と風の大きさ'],
+  steps:[.45,0,1.2,.05,'','足音','歩いたときの足音の大きさ'],
+  fade:[1.6,.4,5,.1,'秒','曲の入れ替わり','前の曲から次の曲へ、重なりながら替わる時間']
+ }}
+});
+
+// The values the game reads, as FEEL.turn.quarter. Read them when they are used, never into a constant, so a change
+// made while playing is felt at once.
+const FEEL={};
+const FEEL_KNOBS=[];
+for(const [group,{title,knobs}] of Object.entries(FEEL_TABLE)){
+ FEEL[group]={};
+ for(const [name,[value,min,max,step,unit,label,note]] of Object.entries(knobs)){
+  FEEL[group][name]=value;FEEL_KNOBS.push(Object.freeze({id:group+'.'+name,group,name,title,value,min,max,step,unit,label,note}));
+ }
+}
+const byId=new Map(FEEL_KNOBS.map(k=>[k.id,k]));
+// A value on its own step and inside its range, without the tails of binary fractions.
+function feelRound(knob,value){
+ const n=Math.round((value-knob.min)/knob.step),v=Math.min(knob.max,Math.max(knob.min,knob.min+n*knob.step));
+ return Number(v.toFixed(4));
+}
+function setFeel(id,value){
+ const knob=byId.get(id),v=Number(value);if(!knob||!Number.isFinite(v)||value==='')return false;
+ FEEL[knob.group][knob.name]=feelRound(knob,v);return true;
+}
+function resetFeel(){for(const k of FEEL_KNOBS)FEEL[k.group][k.name]=k.value;}
+// "turn.quarter:0.8,look.fov:52" — only what differs from the shipped values, in the order of the table.
+const feelText=()=>FEEL_KNOBS.filter(k=>FEEL[k.group][k.name]!==k.value).map(k=>k.id+':'+FEEL[k.group][k.name]).join(',');
+// Anything unknown or unreadable is left out; the rest still applies. Returns how many values were taken.
+function readFeel(text){
+ let taken=0;for(const part of String(text||'').split(',')){const at=part.indexOf(':');if(at>0&&setFeel(part.slice(0,at).trim(),part.slice(at+1).trim()))taken++;}
+ return taken;
+}
+
+// The register of the far islands (D032). One entry says everything the first island needs to know before it can send
+// someone over: the files, the ride, and the words along the way. island.js, the travel book and the single file are all
+// put together from it, so a new island is its own files, one entry here, and the ride standing on the shore (island.js).
+// docs/BUILDING.md goes through it step by step. No DOM, WebGL or audio; Node reads this file too, when it builds.
+//
+// id       the name in ?stage=, and the first of its own files: <id>.js, which exports `create` below
+// files    its modules in the order they need one another; the last one is <id>.js
+// by       the ride: ferry, bus or sail (island.js draws it, and its mark on the map)
+// board    who speaks and what is said, facing the ride: here, and at each of its own stops
+// crossing the words in the mist on the way there (and on the way to its other stops)
+const ISLANDS=Object.freeze([
+ {id:'bay',create:'createBayStage',by:'ferry',files:['bay-map.js','bay-landmarks.js','bay-scenery.js','bay-music.js','bay.js'],
+  crossing:{bay:['夕凪の湾へ','THE BAY OF EVENING CALM'],point:['夕凪の突端へ','TOYOSU POINT']},
+  board:{bay:['銀いろの渡し舟','近い未来の、水びたしの街まで。\nもう一歩、前へ。'],
+   'bay>island':['銀いろの渡し舟','凪の島へ帰る舟です。\nもう一歩、前へ。'],
+   'bay>point':['夕浜の渡し舟','はじめの桟橋まで、ひとまわり。\nもう一歩、前へ。']},
+  ashore:['桟橋の先で','橋は、あの夕日のほう。\n道は、ふり返ったところから。'],
+  fails:['今日は、舟が出ないようです','島に残って、もう少し歩こう。'],
+  book:{out:'渡し舟で\n夕凪の湾へ',home:'渡し舟で、凪の島へ帰る',whole:'湾',
+   note:'橋から団地まで、13の区域。歩くにつれて空と音楽が変わります。右上の矢印は北。',
+   credit:['book-credit','湾の海岸線は「国土数値情報（行政区域）」（国土交通省）を加工してつくりました。街並みは想像上の未来です。']}},
+ {id:'green',create:'createGreenStage',by:'bus',files:['green-map.js','green-parks.js','green-scenery.js','green.js'],
+  crossing:{green:['緑雨の台へ','THE TERRACE OF GREEN RAIN']},
+  board:{green:['古いボンネットバス','雲の上の、なつかしい団地まで。\nもう一歩、前へ。'],
+   'green>island':['古いボンネットバス','凪の島へ帰るバスです。\nもう一歩、前へ。']},
+  ashore:['終点で、バスを降りて','並木の道は、まっすぐ西へ。\n棟のあいだにも、道はあります。'],
+  fails:['今日は、バスが来ないようです','島に残って、もう少し歩こう。'],
+  book:{out:'古いバスで\n緑雨の台へ',home:'古いバスで、凪の島へ帰る',whole:'台地',
+   note:'番号の棟と十九の公園、12の季節。歩くにつれて空と音楽が変わります。右上の矢印は北。',
+   credit:['green-credit','棟と道は © OpenStreetMap contributors（ODbL）と Overture Maps、西の山は公開の標高データを加工。自転車置き場は国土地理院の空中写真を参考にしました。景色は空想です。']}},
+ {id:'dawn',create:'createDawnStage',by:'sail',files:['dawn-map.js','dawn-land.js','dawn-folk.js','dawn-myth.js','dawn-scenery.js','dawn-look.js','dawn-music.js','dawn.js'],
+  crossing:{dawn:['明けもどろの島へ','THE ISLAND OF THE DAWN FLOWER']},
+  board:{dawn:['ひとつ帆の舟','南の海の、神さまの島まで。\nもう一歩、前へ。'],
+   'dawn>island':['ひとつ帆の舟','凪の島へ帰る舟です。\nもう一歩、前へ。']},
+  ashore:['南の浜に、舟を寄せて','白い鳥が、ひとところを回っている。\nまずは、その下まで。'],
+  fails:['今日は、風が合わないようです','島に残って、もう少し歩こう。'],
+  book:{out:'帆かけ舟で\n明けもどろへ',home:'帆かけ舟で、凪の島へ帰る',whole:'島',
+   note:'白い鳥の輪の下に、糸がひとすじ。見つけると、道がふえます。地図の白い丸が、次の場所。',
+   credit:['dawn-credit','琉球の神話や歌、手わざから着想した架空の島です。実在の聖地や祭りを写したものではありません。']}}
+].map(island=>Object.freeze(island)));
+// What the far islands share: fetched with the first of them, and put into the single file once.
+const SHARED_FILES=Object.freeze(['bay-mesh.js','bay-render.js','bay-signs.js','stage.js','green-look.js','green-music.js']);
+
 // Issue #38: authored exploration geometry, independent of rendering/input/audio.
 const WATARI_BRIDGE=Object.freeze({minX:30.5,maxX:113,z:15,halfWidth:3.6});
 const WATARI_BOUNDS=Object.freeze({minX:96,maxX:272,minZ:-128,maxZ:64});
@@ -767,7 +901,14 @@ class JourneyNotices {
 // No DOM, WebGL or audio. The world supplies walkable(), height() and the swept move() of CollisionWorld.
 // 7.5 m cells. A held walk glides through cells at a constant 18.75 m/s (Shift: about 26 m/s);
 // it eases in from rest and eases out when the finger or key lets go, instead of pausing at every cell.
-const CELL=7.5,GRID_ORIGIN=Object.freeze([8,30]),STEP_SECONDS=.4,QUICK_STEP_SECONDS=.29,TURN_SECONDS=.7,TURN_AROUND_SECONDS=.95,TURN_REPEAT_PAUSE=.2,TURN_CHAIN=.8,SLOW_STEP_SECONDS=.45,SLOW_REST_SECONDS=.1,STROLL_STEP_SECONDS=.52,SIDE_STEP_SECONDS=.46,BUMP_SECONDS=.26,EYE_HEIGHT=1.63,EYE_SETTLE_SECONDS=.1,EYE_FLOOR=1.4,EYE_SPREAD=2.6;
+// How long everything takes is set in feel.js, and read there at the moment it is used (D032). The names below are the
+// values as shipped, for the checks.
+const CELL=7.5,GRID_ORIGIN=Object.freeze([8,30]),STROLL_STEP_SECONDS=.52,SIDE_STEP_SECONDS=.46,EYE_SPREAD=2.6;
+// However steep the ground, the eye never comes closer to it than this much under its usual height.
+const EYE_DROP=.23;
+const {glide:STEP_SECONDS,quick:QUICK_STEP_SECONDS,flick:SLOW_STEP_SECONDS,rest:SLOW_REST_SECONDS,bump:BUMP_SECONDS}=FEEL.walk;
+const {quarter:TURN_SECONDS,about:TURN_AROUND_SECONDS,pause:TURN_REPEAT_PAUSE,chain:TURN_CHAIN}=FEEL.turn;
+const {height:EYE_HEIGHT,settle:EYE_SETTLE_SECONDS}=FEEL.eye;
 // Headings are compass quarters: 0 north (-z), 1 east (+x), 2 south (+z), 3 west (-x).
 // A grid cell keeps this much room around the body at its centre, so no step stops with your nose on a rock (D018).
 const GRID_CLEARANCE=1.2;
@@ -779,9 +920,15 @@ function nearestHeading(yaw){return ((Math.round(-yaw/(Math.PI/2))%4)+4)%4;}
 // rises continuously from zero, as t^0.8), peaks early and then slows down gently over a long second part, coming to
 // rest with zero speed and zero deceleration. Speed profile t^0.8 (1-t)^2.4 over 0.7 s, integrated into a lookup table:
 // half-way after about 0.23 s (as quick to answer as before), 90% at 0.43 s, then a slow, soft settle.
-const TURN_PROFILE=((()=>{const n=512,out=new Float64Array(n+1);let sum=0;const v=t=>Math.pow(t,.8)*(1-t)**2.4;
- for(let k=1;k<=n;k++){sum+=(v((k-1)/n)+v(k/n))/2;out[k]=sum;}for(let k=0;k<=n;k++)out[k]/=sum;return out;})());
-const turnEase=t=>{if(t<=0)return 0;if(t>=1)return 1;const f=t*(TURN_PROFILE.length-1),k=Math.floor(f);return TURN_PROFILE[k]+(TURN_PROFILE[k+1]-TURN_PROFILE[k])*(f-k);};
+// The two exponents are turn.rise and turn.settle in feel.js; the table is worked out again only when they change.
+let turnProfile=null,profiledFor=null;
+function profile(){
+ const {rise,settle}=FEEL.turn,key=rise+','+settle;if(key===profiledFor)return turnProfile;
+ const n=512,out=new Float64Array(n+1),v=t=>Math.pow(t,rise)*(1-t)**settle;let sum=0;
+ for(let k=1;k<=n;k++){sum+=(v((k-1)/n)+v(k/n))/2;out[k]=sum;}for(let k=0;k<=n;k++)out[k]/=sum;
+ profiledFor=key;return turnProfile=out;
+}
+const turnEase=t=>{if(t<=0)return 0;if(t>=1)return 1;const p=profile(),f=t*(p.length-1),k=Math.floor(f);return p[k]+(p[k+1]-p[k])*(f-k);};
 // Cubic Hermite from 0 to 1 with start/end slopes m0/m1 (in units of the whole move per duration).
 function hermite(w,m0,m1){const w2=w*w,w3=w2*w;return (w3-2*w2+w)*m0+(-2*w3+3*w2)+(w3-w2)*m1;}
 function hermiteSlope(w,m0,m1){return (3*w*w-4*w+1)*m0+(6*w-6*w*w)+(3*w*w-2*w)*m1;}
@@ -805,7 +952,7 @@ class GridWalker {
  eyeHeight(x,z){
   const h=this.world.height,r=EYE_SPREAD;let sum=h(x,z)*2,weight=2;
   for(const k of [1,.5])for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const w=k===1?.6:1;sum+=h(x+dx*r*k,z+dz*r*k)*w;weight+=w;}
-  return sum/weight+EYE_HEIGHT;
+  return sum/weight+FEEL.eye.height;
  }
  center(i,j){return [this.origin[0]+i*this.cell,this.origin[1]+j*this.cell];}
  cellOf(x,z){return [Math.round((x-this.origin[0])/this.cell),Math.round((z-this.origin[1])/this.cell)];}
@@ -829,13 +976,14 @@ class GridWalker {
  // Starts a command. Returns 'step', 'turn', 'blocked', or null while a previous action is still playing.
  // hold: the input is still held, so the step leaves its cell at full speed instead of slowing to a stop.
  // slow: one eased cell (a flicked side-step or step back), with a short rest before the next one.
+ // run: a held flick on a far island, once it has broken into a run (D029).
  // stroll: the held-press walk forward, gliding without stops at a gentler pace.
  // look: the current look-around offset (radians); a turn starts from where the view already is and lands on the heading.
  // side: a flicked side-step; held, it glides on sideways like the walk forward, at a calmer pace.
  // chain: a fresh turn asked for during the last part of a turn (TURN_CHAIN) carries straight on from where the view is,
  // instead of waiting for the landing and the pause (D022).
- command(name,{quick=false,hold=false,slow=false,stroll=false,side=false,look=0,chain=false}={}){
-  const chaining=chain&&this.action!==null&&this.action.kind==='turn'&&TURN_COMMANDS.has(name)&&this.action.t>=this.action.duration*TURN_CHAIN;
+ command(name,{quick=false,hold=false,slow=false,run=false,stroll=false,side=false,look=0,chain=false}={}){
+  const chaining=chain&&this.action!==null&&this.action.kind==='turn'&&TURN_COMMANDS.has(name)&&this.action.t>=this.action.duration*FEEL.turn.chain;
   // The pause after a turn only spaces out repeated turns: a step may start straight away.
   if((this.action!==null&&!chaining)||!COMMANDS.includes(name)||(this.cooldown>0&&TURN_COMMANDS.has(name))||(slow&&this.rest>0))return null;
   const carry=this.carry;this.carry=null;
@@ -844,17 +992,17 @@ class GridWalker {
    // An about-face always turns to the right, through a full half turn.
    // The yaw stays continuous (it may pass beyond ±2π): snapping it back to headingYaw() at the end of a turn
    // jumped a full circle, and the camera, interpolating between frames, drew one frame facing elsewhere.
-   const delta=target-quarters*Math.PI/2-from,base=quarters===2?TURN_AROUND_SECONDS:TURN_SECONDS;
+   const delta=target-quarters*Math.PI/2-from,base=quarters===2?FEEL.turn.about:FEEL.turn.quarter;
    this.heading=(this.heading+quarters+4)%4;this.turns++;this.yaw=from;
    this.action={kind:'turn',t:0,duration:Math.max(.22,base*Math.abs(delta)/(Math.abs(quarters)*Math.PI/2)),fromYaw:from,deltaYaw:delta};return 'turn';
   }
   const [dx,dz]=HEADINGS[(this.heading+MOVE_OFFSET[name])%4],ni=this.i+dx,nj=this.j+dz;
   const [ax,az]=this.center(this.i,this.j),[bx,bz]=this.center(ni,nj);
   if(!this.canStep(this.i,this.j,ni,nj)){
-   this.bumps++;this.action={kind:'bump',t:0,duration:BUMP_SECONDS,ax,az,dx,dz};return 'blocked';
+   this.bumps++;this.action={kind:'bump',t:0,duration:FEEL.walk.bump,ax,az,dx,dz};return 'blocked';
   }
   this.i=ni;this.j=nj;this.visited.add(this.key(ni,nj));this.steps++;
-  const duration=slow?SLOW_STEP_SECONDS:side?SIDE_STEP_SECONDS:stroll?STROLL_STEP_SECONDS:quick?QUICK_STEP_SECONDS:STEP_SECONDS;
+  const {flick,quick:hurry,run:running,glide}=FEEL.walk,duration=slow?flick:side?SIDE_STEP_SECONDS:stroll?STROLL_STEP_SECONDS:quick?hurry:run?running:glide;
   // Arriving speed carries into a step in the same direction, so a held walk never pauses between cells.
   const m0=!slow&&carry&&carry.dx===dx&&carry.dz===dz?Math.min(1.6,carry.speed*duration/this.cell):0;
   this.action={kind:'step',t:0,duration,ax,az,bx,bz,dx,dz,s0:0,m0,m1:hold&&!slow?1:0,slow};
@@ -884,10 +1032,10 @@ class GridWalker {
  // tracked without lagging below it, while the averaging removes the jolts at triangle edges. A floor keeps the eye
  // clear of crests; it is part of the target, so it is eased in rather than snapped.
  followGround(dt){
-  const target=Math.max(this.eyeHeight(this.x,this.z),this.world.height(this.x,this.z)+EYE_FLOOR);
-  const k=1-Math.exp(-dt/EYE_SETTLE_SECONDS),raw=this.groundTarget===undefined?0:(target-this.groundTarget)/dt;this.groundTarget=target;
+  const target=Math.max(this.eyeHeight(this.x,this.z),this.world.height(this.x,this.z)+FEEL.eye.height-EYE_DROP);
+  const settle=FEEL.eye.settle,k=1-Math.exp(-dt/settle),raw=this.groundTarget===undefined?0:(target-this.groundTarget)/dt;this.groundTarget=target;
   this.groundRate=(this.groundRate||0)+(raw-(this.groundRate||0))*k;
-  this.y+=(target+this.groundRate*EYE_SETTLE_SECONDS-this.y)*k;
+  this.y+=(target+this.groundRate*settle-this.y)*k;
  }
  // Advances the current animation. Returns the action kind that finished during this update, if any.
  update(dt){
@@ -903,8 +1051,8 @@ class GridWalker {
   if(a.kind==='step'){this.travelled=Math.hypot(this.x-px,this.z-pz);this.speed=this.travelled/dt;}
   if(a.t<a.duration)return null;
   // Land exactly on the grid: no accumulated drift after hundreds of steps.
-  if(a.kind==='turn'){this.yaw=Math.round((a.fromYaw+a.deltaYaw)/(Math.PI/2))*(Math.PI/2);this.cooldown=TURN_REPEAT_PAUSE;}
-  else{[this.x,this.z]=this.center(this.i,this.j);if(a.slow)this.rest=SLOW_REST_SECONDS;}
+  if(a.kind==='turn'){this.yaw=Math.round((a.fromYaw+a.deltaYaw)/(Math.PI/2))*(Math.PI/2);this.cooldown=FEEL.turn.pause;}
+  else{[this.x,this.z]=this.center(this.i,this.j);if(a.slow)this.rest=FEEL.walk.rest;}
   if(a.kind==='step'&&a.m1>0)this.carry={dx:a.dx,dz:a.dz,speed:(1-a.s0)*a.m1*this.cell/a.duration,spare:Math.max(0,spare),frame:dt};
   this.action=null;return a.kind;
  }
@@ -966,10 +1114,10 @@ function keyCommand(code){return KEY_COMMANDS[code]||null;}
 // - Walking forward and then sliding sideways in the same touch looks too.
 // - Side-steps are not gestures: the page's two faint corner buttons do them.
 // A flick that lands while a step is still playing is kept and acted on next. A short still tap is one step forward.
-const SWIPE_DISTANCE=22,TAP_DISTANCE=10,HOLD_SECONDS=.12,TAP_SECONDS=HOLD_SECONDS,LOOK_PIXELS_PER_QUARTER=340,LOOK_LIMIT_QUARTERS=.5;
+const {swipe:SWIPE_DISTANCE,still:TAP_DISTANCE}=FEEL.touch,{hold:HOLD_SECONDS,slide:LOOK_PIXELS_PER_QUARTER,limit:LOOK_LIMIT_QUARTERS}=FEEL.look;
 const FLICK={up:'forward',down:'back',left:'turnLeft',right:'turnRight'},HELD={up:'forward',down:'back',left:'look',right:'look'};
 function swipeDirection(dx,dy){
- if(Math.hypot(dx,dy)<SWIPE_DISTANCE)return null;
+ if(Math.hypot(dx,dy)<FEEL.touch.swipe)return null;
  return Math.abs(dy)>=Math.abs(dx)?(dy<0?'up':'down'):(dx<0?'left':'right');
 }
 function swipeCommand(dx,dy,held=false){const d=swipeDirection(dx,dy);return d?(held?HELD:FLICK)[d]:null;}
@@ -983,7 +1131,7 @@ class GridGesture {
  // How far the eyes have turned, in quarters (positive = right), always inside LOOK_LIMIT_QUARTERS either way.
  // A glance, not a turn (D017): it follows the finger one to one at first and then leans softly into the limit, like a
  // head turning as far as is comfortable, so it never reaches the next direction. Only a flick turns.
- get look(){if(!this.glancing)return 0;const q=this.aim+(this.command==='look'?(this.x-this.lookOrigin)/LOOK_PIXELS_PER_QUARTER:0);return LOOK_LIMIT_QUARTERS*Math.tanh(q/LOOK_LIMIT_QUARTERS);}
+ get look(){if(!this.glancing)return 0;const q=this.aim+(this.command==='look'?(this.x-this.lookOrigin)/FEEL.look.slide:0),limit=FEEL.look.limit;return limit*Math.tanh(q/limit);}
  // A glance is under way from the press-in click (still, or sliding sideways) until the finger lifts or starts to walk.
  get glancing(){return this.held&&(this.command==='look'||(this.armed&&this.command===null));}
  reset(){const id=this.clearOwner();this.contacts.clear();this.blocked=false;return id;}
@@ -1003,17 +1151,17 @@ class GridGesture {
  // A still press that has lasted HOLD_SECONDS arms the held mode. Returns true once, when it arms (time to click).
  // aim: where the finger rests, as a look in quarters (the page measures it), so the glance leans toward that spot.
  arm(now,aim=0){
-  if(!this.held||this.armed||this.moved||this.command||now-this.started<HOLD_SECONDS)return false;
+  if(!this.held||this.armed||this.moved||this.command||now-this.started<FEEL.look.hold)return false;
   this.armed=true;this.aim=aim;this.lookOrigin=this.x;return true;
  }
  move(e,now){
   if(e.pointerId!==this.id)return false;
   if(e.pointerType==='mouse'&&(e.buttons&1)===0){this.end(e,now);return false;}
   const dx=e.clientX-this.origin.x,dy=e.clientY-this.origin.y;
-  if(Math.hypot(dx,dy)>TAP_DISTANCE)this.moved=true;
+  if(Math.hypot(dx,dy)>FEEL.touch.still)this.moved=true;
   const direction=swipeDirection(dx,dy);
   // Each new slide direction decides once, on the events' own times: early is a flick, after HOLD_SECONDS it is held.
-  if(direction!==this.segment){this.segment=direction;this.careful=!!direction&&now-this.started>=HOLD_SECONDS;}
+  if(direction!==this.segment){this.segment=direction;this.careful=!!direction&&now-this.started>=FEEL.look.hold;}
   const sideways=direction==='left'||direction==='right';
   // A sideways slide after a press-in looks (a quick one turns, below). From a still start the look is measured from the
   // touch origin, after a walk from where the finger is then, so the view never jumps.
@@ -1033,7 +1181,7 @@ class GridGesture {
   this.contacts.delete(e.pointerId);if(!this.contacts.size)this.blocked=false;
   if(e.pointerId!==this.id)return false;
   // A quick sideways flick turns, decided only now that the finger has lifted.
-  const tap=!this.lookOnly&&!this.moved&&!this.command&&now-this.started<TAP_SECONDS,unacted=this.command&&this.command!=='look'&&!this.acted?this.command:null;
+  const tap=!this.lookOnly&&!this.moved&&!this.command&&now-this.started<FEEL.look.hold,unacted=this.command&&this.command!=='look'&&!this.acted?this.command:null;
   this.clearOwner();return tap?'tap':unacted||true;
  }
 }
@@ -1493,7 +1641,7 @@ function playVoice(ctx,out,voice,midi,time,seconds,gain=1){
 
 // Plays one track at a time and crossfades on region changes. tick() schedules a short lookahead window from the
 // game loop, so nothing runs while the page is paused, hidden or muted (the context is suspended then).
-const CROSSFADE_SECONDS=1.6,LOOKAHEAD_SECONDS=.35;
+const LOOKAHEAD_SECONDS=.35;
 class RegionMusic {
  constructor(ctx,destination,{level=1}={}){
   this.ctx=ctx;this.bus=ctx.createGain();this.bus.gain.value=level;this.bus.connect(destination);this.playing=null;this.fading=[];this.cache=new Map();this.library=TRACKS;
@@ -1508,9 +1656,9 @@ class RegionMusic {
  play(id){
   if(!this.library[id]||this.playing?.id===id)return false;
   const now=this.ctx.currentTime;
-  if(this.playing){const old=this.playing;old.gain.gain.cancelScheduledValues(now);old.gain.gain.setValueAtTime(old.gain.gain.value,now);old.gain.gain.linearRampToValueAtTime(0,now+CROSSFADE_SECONDS);old.until=now+CROSSFADE_SECONDS;this.fading.push(old);}
+  if(this.playing){const old=this.playing;old.gain.gain.cancelScheduledValues(now);old.gain.gain.setValueAtTime(old.gain.gain.value,now);old.gain.gain.linearRampToValueAtTime(0,now+FEEL.sound.fade);old.until=now+FEEL.sound.fade;this.fading.push(old);}
   let data=this.cache.get(id);if(!data){const track=this.library[id];data=track.compose?track.compose():trackEvents(track);this.cache.set(id,data);}
-  const gain=this.ctx.createGain();gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(1,now+CROSSFADE_SECONDS);gain.connect(this.bus);
+  const gain=this.ctx.createGain();gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(1,now+FEEL.sound.fade);gain.connect(this.bus);
   // A piece may ask for more air around it (D030); the echo changes slowly, under the crossfade.
   this.wet.gain.setTargetAtTime?.(this.library[id].air??.19,now,.7);
   this.playing={id,data,gain,beatSeconds:60/this.library[id].bpm,start:now+.12,index:0,loop:0};
@@ -1532,7 +1680,7 @@ class RegionMusic {
   }
  }
  // Lets the current piece fade away with nothing after it, for a crossing between islands.
- rest(){if(!this.playing)return;const now=this.ctx.currentTime,old=this.playing;old.gain.gain.cancelScheduledValues(now);old.gain.gain.setValueAtTime(old.gain.gain.value,now);old.gain.gain.linearRampToValueAtTime(0,now+CROSSFADE_SECONDS);old.until=now+CROSSFADE_SECONDS;this.fading.push(old);this.playing=null;}
+ rest(){if(!this.playing)return;const now=this.ctx.currentTime,old=this.playing;old.gain.gain.cancelScheduledValues(now);old.gain.gain.setValueAtTime(old.gain.gain.value,now);old.gain.gain.linearRampToValueAtTime(0,now+FEEL.sound.fade);old.until=now+FEEL.sound.fade;this.fading.push(old);this.playing=null;}
  // After a long suspend, restart the loop from now instead of racing through missed notes.
  resync(){const now=this.ctx.currentTime;for(const t of [this.playing,...this.fading])if(t){t.start=now+.1;t.index=0;t.loop=0;}}
 }
@@ -1714,6 +1862,8 @@ function buildWatariScenery(api){
 // Dungeon-crawler travel is the default (producer decision 2026-11-04): the same island, one grid cell at a time.
 // ?grid=0 keeps the earlier free walking for comparison and its regression checks.
 const GRID_MODE=new URLSearchParams(location.search).get('grid')!=='0';
+// A link may carry its own numbers for the feel of the game (D032): ?tune=turn.quarter:0.8,look.fov:52
+const TUNING=new URLSearchParams(location.search).get('tune');if(TUNING!==null)readFeel(TUNING);
 // The first area's ground takes level steps that match the walk (D020), before anything reads a height.
 if(GRID_MODE)useGridTerrain(GRID_ORIGIN,CELL);
 const canvas=document.querySelector('#world'),gl=canvas.getContext('webgl',{antialias:true,alpha:false,powerPreference:'high-performance'});
@@ -1950,27 +2100,26 @@ const obstacles=[],steppingStones=[];
 // near plane never enters the model, even looking along a wall in landscape (aspect up to 2.4). About 0.11 m.
 const CAMERA_FOV=68,CAMERA_NEAR=.18,WALL_MARGIN=nearPlaneMargin(CAMERA_NEAR,CAMERA_FOV,2.4);
 // Looking around after a press-in narrows the view a little toward the distance (D020); free walking keeps 68 always.
-const LOOK_FOV=48;let viewFov=CAMERA_FOV;
+let viewFov=CAMERA_FOV;
 // The zoom magnifies around the pressed spot itself (D024), like a pinch: that spot stays under the finger while the
 // scene grows around it. zoomAnchor is the spot in normalised device coordinates (x right, y up).
 const zoomAnchor=[0,0];const zoomScale=()=>Math.tan(CAMERA_FOV*Math.PI/360)/Math.tan(viewFov*Math.PI/360);
 // D027: the zoom moves like a slow lens rather than a snap. Its amount is a critically damped spring on the logarithm of
 // the magnification, so it starts from rest, gathers gently and settles without overshoot, and a release mid-way turns
 // back smoothly. The view's own anchor follows the pressed spot; it only glides when a new press lands mid-zoom.
-const ZOOM_MAX=Math.tan(CAMERA_FOV*Math.PI/360)/Math.tan(LOOK_FOV*Math.PI/360),ZOOM_IN_RATE=4.2,ZOOM_OUT_RATE=5.4;
 let zoomLevel=0,zoomSpeed=0;const viewAnchor=[0,0];
 function updateZoom(dt,looking){
- const target=looking?1:0,w=looking?ZOOM_IN_RATE:ZOOM_OUT_RATE,e=zoomLevel-target,decay=Math.exp(-w*dt),carry=zoomSpeed+w*e;
+ const target=looking?1:0,w=looking?FEEL.look.zoomIn:FEEL.look.zoomOut,e=zoomLevel-target,decay=Math.exp(-w*dt),carry=zoomSpeed+w*e;
  zoomLevel=target+(e+carry*dt)*decay;zoomSpeed=(zoomSpeed-carry*w*dt)*decay;
  if(zoomLevel<0){zoomLevel=0;zoomSpeed=Math.max(0,zoomSpeed);}if(zoomLevel>1){zoomLevel=1;zoomSpeed=Math.min(0,zoomSpeed);}
  if(!looking&&zoomLevel<1e-3&&Math.abs(zoomSpeed)<.02){zoomLevel=0;zoomSpeed=0;}
  if(zoomLevel<.02){viewAnchor[0]=zoomAnchor[0];viewAnchor[1]=zoomAnchor[1];}
  else{const a=1-Math.exp(-dt*5);viewAnchor[0]+=(zoomAnchor[0]-viewAnchor[0])*a;viewAnchor[1]+=(zoomAnchor[1]-viewAnchor[1])*a;}
- viewFov=zoomLevel===0?CAMERA_FOV:Math.atan(Math.tan(CAMERA_FOV*Math.PI/360)/ZOOM_MAX**zoomLevel)*360/Math.PI;
+ viewFov=zoomLevel===0?CAMERA_FOV:Math.atan(Math.tan(CAMERA_FOV*Math.PI/360)*(Math.tan(FEEL.look.fov*Math.PI/360)/Math.tan(CAMERA_FOV*Math.PI/360))**zoomLevel)*360/Math.PI;
 }
 // Portrait grid travel lifts the horizon a little (a lens shift, D023): the view keeps its 68 degrees but shows more of
 // the land ahead and less empty sky, above the bottom bar. Free walking and landscape screens keep a centred horizon.
-const portraitShift=()=>GRID_MODE?clamp((canvas.height/canvas.width-1)*.14,0,.16):0;
+const portraitShift=()=>GRID_MODE?clamp((canvas.height/canvas.width-1)*.875,0,1)*FEEL.eye.lift:0;
 const addCircle=(x,z,r,kind='solid')=>obstacles.push(circleCollider(x,z,r,kind));
 const addBox=(x,z,hx,hz,kind='solid')=>obstacles.push(boxCollider(x,z,hx,hz,kind));
 function rock(x,z,s){let y=terrainHeight(x,z);sphere(x,y+s*.23,z,s,s*.55,s*.72,pal.stone,7,4);if(s>.7&&y>.3)addCircle(x,z,s*.6);}
@@ -2830,7 +2979,7 @@ if(GRID_MODE){
 const areaRegionAt=(x,z)=>{const [i,j]=cellIndex(x,z);return areaRegions.get(areaKey(i,j))||SHORE_REGION;};
 const regionTracker=new RegionTracker(GRID_MODE?.45:.7,GRID_MODE?(x,z,current)=>watariRegionAt(x,z,current)||areaRegionAt(x,z):undefined),skyMood={low:new Float32Array(SHORE_REGION.sky[0]),high:new Float32Array(SHORE_REGION.sky[1]),fog:1,stars:0,clouds:0},announcedRegions=new Set();
 let music=null;
-function announceRegion(region){if(!announcedRegions.has(region.id)&&showNotice('place','region:'+region.id,region.name,region.en,3.8))announcedRegions.add(region.id);}
+function announceRegion(region){if(!announcedRegions.has(region.id)&&showNotice('place','region:'+region.id,region.name,region.en,FEEL.words.place))announcedRegions.add(region.id);}
 function updateRegion(dt){
  if(stage){
   const entered=stage.updateRegion(player.x,player.z,dt);
@@ -2839,8 +2988,8 @@ function updateRegion(dt){
   music?.tick();return;
  }
  const entered=regionTracker.update(player.x,player.z,dt),region=regionTracker.current;
- if(entered){music?.play(region.track);if(entered!==SHORE_REGION&&!entered.quiet&&!announcedRegions.has(entered.id)&&showNotice('place','region:'+entered.id,entered.name,entered.en,3.8))announcedRegions.add(entered.id);}
- const k=1-Math.exp(-dt*.7);
+ if(entered){music?.play(region.track);if(entered!==SHORE_REGION&&!entered.quiet&&!announcedRegions.has(entered.id)&&showNotice('place','region:'+entered.id,entered.name,entered.en,FEEL.words.place))announcedRegions.add(entered.id);}
+ const k=1-Math.exp(-dt*FEEL.air.home);
  for(let i=0;i<3;i++){skyMood.low[i]+=(region.sky[0][i]-skyMood.low[i])*k;skyMood.high[i]+=(region.sky[1][i]-skyMood.high[i])*k;}
  skyMood.fog+=((region.fogScale??1)-skyMood.fog)*k;skyMood.stars+=((region.stars??0)-skyMood.stars)*k;skyMood.clouds+=((region.id.startsWith('watari')?1:0)-skyMood.clouds)*k;
  music?.tick();
@@ -2863,7 +3012,7 @@ function gridUpdate(dt){
  // sliding sideways moves the eyes from there, easing into 45 degrees either way, and only the eyes: the heading never
  // changes by looking; a flick turns. Letting go settles the view gently back on the heading.
  const looking=gridGesture.glancing;
- lookYaw+=(-gridGesture.look*Math.PI/2-lookYaw)*(1-Math.exp(-dt*(looking?12:6)));
+ lookYaw+=(-gridGesture.look*Math.PI/2-lookYaw)*(1-Math.exp(-dt*(looking?FEEL.look.follow:FEEL.look.back)));
  // Settled means settled: the easing would otherwise creep toward zero forever.
  if(!looking&&Math.abs(lookYaw)<1e-4)lookYaw=0;
  // The glance leans a little into the distance, and eases back out when the finger lifts.
@@ -2887,17 +3036,17 @@ function gridUpdate(dt){
    // Touch walks deliberately (D016): every touch step, and the side-step buttons, is one eased cell with a short rest,
    // so holding on walks cell by cell rather than gliding. Flicked turns and steps back act once per slide.
    const fromGesture=!fresh&&gridGesture.held&&command===gridGesture.available(),fromSide=!fresh&&!fromGesture&&sideHeld===command;
-   // The far islands are places to run through (D029): there a held upward flick breaks into a glide after three walked cells.
-   const run=!!stage&&fromGesture&&command==='forward'&&strides>=3;
+   // The far islands are places to run through (D029): there a held upward flick breaks into a run after a few walked cells.
+   const run=!!stage&&fromGesture&&command==='forward'&&strides>=FEEL.walk.runAfter;
    const slow=(fromGesture||fromSide)&&!TURN_COMMANDS.has(command)&&!run;
    // A turn starts from where the glance already is, and the glance hands over to it, so the view never jumps.
-   const result=walker.command(command,{quick:keys.has('ShiftLeft')||keys.has('ShiftRight'),slow,look:TURN_COMMANDS.has(command)?lookYaw:0,hold:command===held&&!slow&&!(fromGesture&&ONE_SHOT.has(command))});
+   const result=walker.command(command,{quick:keys.has('ShiftLeft')||keys.has('ShiftRight'),slow,run,look:TURN_COMMANDS.has(command)?lookYaw:0,hold:command===held&&!slow&&!(fromGesture&&ONE_SHOT.has(command))});
    if(result==='turn')lookYaw=0;
    const newFlick=fromGesture&&strides===0;
    if(result)strides=result==='step'&&fromGesture&&command==='forward'?strides+1:0;
    if(result&&!fresh&&gridGesture.held)gridGesture.take(command);
    if(result&&fromSide)sideActed=true;
-   if(result==='step'){const [x,z]=walker.center(walker.i,walker.j);footstep(surfaceAt(x,z),CELL/STEP_SECONDS);}
+   if(result==='step'){const [x,z]=walker.center(walker.i,walker.j);footstep(surfaceAt(x,z),CELL/FEEL.walk.glide);}
    // Boarding is a choice: a new press or flick does it at once, while a walk held on into the boat only stops there.
    if(result==='blocked'&&command==='forward'&&(fresh||newFlick||berthReady>.35)&&berthAhead())cross(berthAhead());
    if(result==='blocked'&&stage)hintShut(command);
@@ -2927,7 +3076,8 @@ function hintShut(command){
 }
 // D029, D030: the far islands. Facing a ferry or the old bus shows where it goes; one more step forward boards it. Their
 // scenery, music and shaders are fetched and built only then, behind a bank of mist, so the first island starts as before.
-const farParts={};
+// Each island's words and files are in the register (islands.js); what stands here is only where its ride waits.
+const farParts={"feel.js":{FEEL,FEEL_TABLE,FEEL_KNOBS,setFeel,resetFeel,feelText}};
 function sharedParts(){
  const bay=farParts;if(bay["stage.js"])return bay;
  bay["bay-mesh.js"]=(()=>{
@@ -3393,6 +3543,7 @@ return {paintBaySigns};
  bay["stage.js"]=(()=>{
 // What every far island has in common (D029, D030): a walker on its own cells, moods that blend from region to region,
 // a chart, and a picture quality that follows the machine. bay.js and green.js only say what is theirs.
+const {FEEL}=bay["feel.js"];
 const {max,min,exp,atan,sin,cos,hypot,round}=Math;
 const MOOD_COLOURS=['sunColour','cloudLit','cloudShade','light','shade'];
 function createStage(plan,{GridWalker,visible}){
@@ -3437,8 +3588,8 @@ function createStage(plan,{GridWalker,visible}){
   get progress(){return plan.progress?.()||null;},
   updateRegion(x,z,dt){
    const next=regionAt(x,z);let entered=null;
-   if(next===region)candidate=null;else{if(candidate!==next){candidate=next;heldFor=0;}heldFor+=dt;if(heldFor>=.6){region=entered=next;candidate=null;}}
-   const m=region.mood,k=1-exp(-dt*.42);for(let b=0;b<4;b++)for(let q=0;q<3;q++)mood.bands[b][q]+=(m.bands[b][q]-mood.bands[b][q])*k;for(const n of MOOD_COLOURS)for(let q=0;q<3;q++)mood[n][q]+=(m[n][q]-mood[n][q])*k;for(const n of MOOD_NUMBERS)mood[n]+=(m[n]-mood[n])*k;
+   if(next===region)candidate=null;else{if(candidate!==next){candidate=next;heldFor=0;}heldFor+=dt;if(heldFor>=FEEL.air.dwell){region=entered=next;candidate=null;}}
+   const m=region.mood,k=1-exp(-dt*FEEL.air.far);for(let b=0;b<4;b++)for(let q=0;q<3;q++)mood.bands[b][q]+=(m.bands[b][q]-mood.bands[b][q])*k;for(const n of MOOD_COLOURS)for(let q=0;q<3;q++)mood[n][q]+=(m[n][q]-mood[n][q])*k;for(const n of MOOD_NUMBERS)mood[n]+=(m[n]-mood[n])*k;
    return entered;
   },
   render(view,time,w,h,dt=0){
@@ -3877,7 +4028,8 @@ return {readChord,readBars,chordLine,piece,GREEN_TRACKS};
  })();
  return bay;
 }
-const loadBay=async()=>{
+const farIslands={
+ bay:async()=>{
  const bay=sharedParts();if(bay["bay.js"])return bay["bay.js"];
  bay["bay-map.js"]=(()=>{
 // The second island: the ruined bay (Toyosu, Ariake, Daiba, the bridge and the Shibaura loop). Pure data and rules:
@@ -4940,8 +5092,8 @@ function createBayStage({gl,reduced,GridWalker,visible}){
 return {BAY_NAME,createBayStage};
  })();
  return bay["bay.js"];
-};
-const loadGreen=async()=>{
+ },
+ green:async()=>{
  const bay=sharedParts();if(bay["green.js"])return bay["green.js"];
  bay["green-map.js"]=(()=>{
 // The third island, "the terrace of green rain" (D030): the plan and the rules, with no DOM, WebGL or audio.
@@ -5966,8 +6118,8 @@ function createGreenStage({gl,reduced,GridWalker,visible}){
 return {GREEN_NAME,createGreenStage};
  })();
  return bay["green.js"];
-};
-const loadDawn=async()=>{
+ },
+ dawn:async()=>{
  const bay=sharedParts();if(bay["dawn.js"])return bay["dawn.js"];
  bay["dawn-map.js"]=(()=>{
 // The island of the dawn flower (D031): the plan, the heights, the seven threads and what they open. Pure rules, no DOM.
@@ -7480,28 +7632,14 @@ function createDawnStage({gl,reduced,GridWalker,visible}){
 return {DAWN_NAME,createDawnStage};
  })();
  return bay["dawn.js"];
+ }
 };
-const STAGES={
- bay:{load:loadBay,build:module=>module.createBayStage,by:'ferry',whole:'湾',home:'渡し舟で、凪の島へ帰る',
-  note:'橋から団地まで、13の区域。歩くにつれて空と音楽が変わります。右上の矢印は北。',
-  ashore:['桟橋の先で','橋は、あの夕日のほう。\n道は、ふり返ったところから。'],fails:['今日は、舟が出ないようです','島に残って、もう少し歩こう。']},
- green:{load:loadGreen,build:module=>module.createGreenStage,by:'bus',whole:'台地',home:'古いバスで、凪の島へ帰る',
-  note:'番号の棟と十九の公園、12の季節。歩くにつれて空と音楽が変わります。右上の矢印は北。',
-  ashore:['終点で、バスを降りて','並木の道は、まっすぐ西へ。\n棟のあいだにも、道はあります。'],fails:['今日は、バスが来ないようです','島に残って、もう少し歩こう。']},
- dawn:{load:loadDawn,build:module=>module.createDawnStage,by:'sail',whole:'島',home:'帆かけ舟で、凪の島へ帰る',
-  note:'白い鳥の輪の下に、糸がひとすじ。見つけると、道がふえます。地図の白い丸が、次の場所。',
-  ashore:['南の浜に、舟を寄せて','白い鳥が、ひとところを回っている。\nまずは、その下まで。'],fails:['今日は、風が合わないようです','島に残って、もう少し歩こう。']}
-};
-const homeWalker=walker,crossingNode=document.querySelector('#crossing'),BERTH_WORDS={
- bay:['銀いろの渡し舟','近い未来の、水びたしの街まで。\nもう一歩、前へ。'],
- green:['古いボンネットバス','雲の上の、なつかしい団地まで。\nもう一歩、前へ。'],
- 'bay>island':['銀いろの渡し舟','凪の島へ帰る舟です。\nもう一歩、前へ。'],
- 'bay>point':['夕浜の渡し舟','はじめの桟橋まで、ひとまわり。\nもう一歩、前へ。'],
- 'green>island':['古いボンネットバス','凪の島へ帰るバスです。\nもう一歩、前へ。'],
- dawn:['ひとつ帆の舟','南の海の、神さまの島まで。\nもう一歩、前へ。'],
- 'dawn>island':['ひとつ帆の舟','凪の島へ帰る舟です。\nもう一歩、前へ。']};
-const CROSSING_WORDS={bay:['夕凪の湾へ','THE BAY OF EVENING CALM'],green:['緑雨の台へ','THE TERRACE OF GREEN RAIN'],dawn:['明けもどろの島へ','THE ISLAND OF THE DAWN FLOWER'],island:['凪の島へ','NAGI'],point:['夕凪の突端へ','TOYOSU POINT']};
-const BERTHS=new Map([[FERRY_BERTH.i+','+FERRY_BERTH.j,'bay'],[BUS_STOP.i+','+BUS_STOP.j,'green'],[SAIL_BERTH.i+','+SAIL_BERTH.j,'dawn']]),built={},fetched={};
+const loadIsland=id=>farIslands[id]();
+const STAGES=Object.fromEntries(ISLANDS.map(island=>[island.id,island]));
+const RIDES={ferry:{berth:FERRY_BERTH,back:[0,0],mark:drawBoat},bus:{berth:BUS_STOP,back:[BUS_STOP.i-1,BUS_STOP.j],mark:drawBus},sail:{berth:SAIL_BERTH,back:[SAIL_BERTH.i-1,SAIL_BERTH.j],mark:drawSail}};
+const homeWalker=walker,crossingNode=document.querySelector('#crossing'),BERTH_WORDS=Object.assign({},...ISLANDS.map(island=>island.board));
+const CROSSING_WORDS=Object.assign({island:['凪の島へ','NAGI']},...ISLANDS.map(island=>island.crossing));
+const BERTHS=new Map(ISLANDS.map(({id,by})=>[RIDES[by].berth.i+','+RIDES[by].berth.j,id])),built={},fetched={};
 let stage=null,crossing=null,berthReady=0,berthHinted=null,ashore=0,strides=0;
 const berthAt=(i,j)=>stage?stage.berthAt(i,j):BERTHS.get(i+','+j)||null;
 function berthAhead(){const [dx,dz]=HEADINGS[walker.heading];return berthAt(walker.i+dx,walker.j+dz);}
@@ -7513,12 +7651,12 @@ function watchBerths(dt){
  berthReady+=dt;if(!stage)fetchStage(to).catch(()=>{});
  if(berthHinted!==to&&berthReady>.25&&showNotice('scene','berth:'+to,...BERTH_WORDS[stage?stage.id+'>'+to:to],4.5))berthHinted=to;
 }
-function fetchStage(id){return fetched[id]||=STAGES[id].load().catch(error=>{fetched[id]=null;throw error;});}
+function fetchStage(id){return fetched[id]||=loadIsland(id).catch(error=>{fetched[id]=null;throw error;});}
 async function openStage(id){
  const module=await fetchStage(id);
  // Two frames, so the mist and its words are on the screen before the long build.
  await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
- if(!built[id]){built[id]=STAGES[id].build(module)({gl,reduced,GridWalker,visible});music?.add(built[id].tracks);}
+ if(!built[id]){built[id]=module[STAGES[id].create]({gl,reduced,GridWalker,visible});music?.add(built[id].tracks);}
  return built[id];
 }
 function goAshore(next,to){
@@ -7527,7 +7665,7 @@ function goAshore(next,to){
  if(stage)walker=stage.arrive(to);
  else{
   // Off the ferry at the landing, off the bus on the grass beside its stop, or off the little sail on the shore by it.
-  const [i,j]=from==='green'?[BUS_STOP.i-1,BUS_STOP.j]:from==='dawn'?[SAIL_BERTH.i-1,SAIL_BERTH.j]:[0,0];
+  const [i,j]=RIDES[STAGES[from]?.by]?.back||[0,0];
   walker=homeWalker;Object.assign(walker,{i,j,heading:0,action:null,carry:null,cooldown:0,rest:0,speed:0,yaw:0});[walker.x,walker.z]=walker.center(i,j);walker.y=walker.eyeHeight(walker.x,walker.z);
   regionTracker.current=SHORE_REGION;regionTracker.candidate=null;skyMood.low.set(SHORE_REGION.sky[0]);skyMood.high.set(SHORE_REGION.sky[1]);skyMood.fog=1;skyMood.stars=skyMood.clouds=0;
  }
@@ -7538,7 +7676,7 @@ async function cross(to){
  if(crossing||!walker||contextLost)return;
  crossing=to;resetInput();notices.clear();paintNotices();music?.rest();
  const [title,en]=CROSSING_WORDS[to],pause=ms=>new Promise(done=>setTimeout(done,ms)),since=performance.now();
- crossingNode.querySelector('b').textContent=title;crossingNode.querySelector('small').textContent=en;{const by=STAGES[STAGES[to]?to:stage?.id]?.by;for(const kind of ['bus','sail'])crossingNode.classList.toggle('by-'+kind,by===kind);}crossingNode.hidden=false;void crossingNode.offsetWidth;crossingNode.classList.add('misty');
+ crossingNode.querySelector('b').textContent=title;crossingNode.querySelector('small').textContent=en;{const by=STAGES[STAGES[to]?to:stage?.id]?.by;for(const kind of Object.keys(RIDES))crossingNode.classList.toggle('by-'+kind,by===kind);}crossingNode.hidden=false;void crossingNode.offsetWidth;crossingNode.classList.add('misty');
  let failed=false;
  try{
   await pause(reduced?200:950);
@@ -7577,7 +7715,7 @@ function update(dt){
   // On the grid a place is announced from any cell that touches it, even a small one.
   if(Math.hypot(player.x-x,player.z-z)>=(GRID_MODE?Math.max(r,CELL*.8):r))continue;
   shownPlaces.add(name);
-  if(!announcedPlaces.has(name)&&showNotice('place',name,name,en,3.8))announcedPlaces.add(name);
+  if(!announcedPlaces.has(name)&&showNotice('place',name,name,en,FEEL.words.place))announcedPlaces.add(name);
  }
  for(const scene of stage?stage.scenes:scenes){
   if(seenScenes.has(scene.id))continue;
@@ -7585,7 +7723,7 @@ function update(dt){
   const facing=(-Math.sin(player.yaw)*dx-Math.cos(player.yaw)*dz)/Math.max(dist,.01);
   if(dist<scene.radius&&facing>.45&&player.actualSpeed<.5&&!inputHeld()&&!(walker&&walker.action)){
    const dwell=(sceneDwell.get(scene.id)||0)+dt;sceneDwell.set(scene.id,dwell);
-   if(dwell>1.6&&showNotice('scene',scene.id,scene.name,scene.words,readingSeconds(scene.words)))seenScenes.add(scene.id);
+   if(dwell>FEEL.words.still&&showNotice('scene',scene.id,scene.name,scene.words,readingSeconds(scene.words)))seenScenes.add(scene.id);
   }else sceneDwell.delete(scene.id);
  }
  // The quiet travelling state lingers 0.8 s, so the travel-book button does not blink between single steps.
@@ -7686,14 +7824,14 @@ function openBook(){
  note.textContent=district+here.name+'　／　曲「'+(stage?stage.tracks:TRACKS)[here.track].title+'」';
  // On the first island both ways out are offered; on a far one, the way home by whatever brought you.
  const far=stage&&STAGES[stage.id];
- for(const [id,by,out] of [['#take-ferry','ferry','渡し舟で\n夕凪の湾へ'],['#take-bus','bus','古いバスで\n緑雨の台へ'],['#take-sail','sail','帆かけ舟で\n明けもどろへ']]){const b=document.querySelector(id);b.hidden=!GRID_MODE||!!far&&far.by!==by;b.textContent=far?far.home:out;}
- document.querySelector('#book-credit').hidden=stage?.id!=='bay';document.querySelector('#green-credit').hidden=stage?.id!=='green';document.querySelector('#dawn-credit').hidden=stage?.id!=='dawn';
+ for(const {by,book} of ISLANDS){const b=document.querySelector('#take-'+by);b.hidden=!GRID_MODE||!!far&&far.by!==by;b.textContent=far?far.book.home:book.out;}
+ for(const {id,book} of ISLANDS)document.querySelector('#'+book.credit[0]).hidden=stage?.id!==id;
  {const row=document.querySelector('#book-threads'),p=stage?.progress;row.hidden=!p;if(p){row.replaceChildren(...p.threads.map(t=>{const s=document.createElement('i');s.style.setProperty('--dye',t.colour);s.classList.toggle('held',t.held);return s;}));row.setAttribute('aria-label','見つけた糸　'+p.found+' / '+p.of);}}
  document.querySelector('#book-rest').hidden=!!stage;
  if(GRID_MODE){
-  document.querySelector('.district-note').textContent=far?far.note:DISTRICT_NOTE;
+  document.querySelector('.district-note').textContent=far?far.book.note:DISTRICT_NOTE;
   // Two rows read differently on a far island: a held flick runs there, and the map shows the whole of it.
-  const moves=document.querySelectorAll('.moves dd');moves[0].textContent=stage?'一歩前へ（押し続けて走る）':'一歩前へ（押したままで続く）';moves[6].textContent=(far?far.whole:'区画')+'全体 ⇄ 近く';
+  const moves=document.querySelectorAll('.moves dd');moves[0].textContent=stage?'一歩前へ（押し続けて走る）':'一歩前へ（押したままで続く）';moves[6].textContent=(far?far.book.whole:'区画')+'全体 ⇄ 近く';
  }
  if(GRID_MODE&&here===areaRegions.get('-1,-1')){
   note.append(document.createElement('br'),'南東の白い石をたどって、環の下から海の方へ。');
@@ -7716,7 +7854,12 @@ travelBook.addEventListener('keydown',e=>{
  if(e.shiftKey&&document.activeElement===first){e.preventDefault();lastButton.focus();}
  else if(!e.shiftKey&&document.activeElement===lastButton){e.preventDefault();first.focus();}
 });
-if(GRID_MODE)for(const [id,to] of [['#take-ferry','bay'],['#take-bus','green'],['#take-sail','dawn']]){const button=document.querySelector(id);button.hidden=false;button.addEventListener('click',()=>{closeBook();cross(stage?'island':to);});}
+// One ride out for every island in the register, and the line that says what it was made from.
+for(const {id,by,book} of ISLANDS){
+ const button=document.createElement('button'),credit=document.createElement('p');button.id='take-'+by;button.type='button';button.textContent=book.out;button.hidden=!GRID_MODE;
+ button.addEventListener('click',()=>{closeBook();cross(stage?'island':id);});document.querySelector('.book-rides').append(button);
+ credit.id=book.credit[0];credit.className='book-footnote';credit.textContent=book.credit[1];credit.hidden=true;document.querySelector('#resume-journey').before(credit);
+}
 document.querySelector('#sound-toggle').addEventListener('click',e=>{
  muted=!muted;e.currentTarget.setAttribute('aria-pressed',String(muted));e.currentTarget.textContent=muted?'音を聴く':'音を休める';
  if(muted)suspendAudio();else resumeAudio();
@@ -7732,7 +7875,7 @@ for(const event of ['contextmenu','selectstart','dragstart'])document.addEventLi
 for(const event of ['gesturestart','gesturechange','gestureend'])document.addEventListener(event,e=>{if(started)e.preventDefault();},{passive:false});
 canvas.addEventListener('touchstart',e=>{if(started)e.preventDefault();},{passive:false});
 canvas.addEventListener('touchmove',e=>{if(started)e.preventDefault();},{passive:false});
-let holdClicks=0,audioCtx,master,footBuffers={},footDistance=0,feetMoving=false,footSide=0,footstepCount=0,lastFootSurface=null;
+let holdClicks=0,audioCtx,master,seaGains=null,footBuffers={},footDistance=0,feetMoving=false,footSide=0,footstepCount=0,lastFootSurface=null;
 // Footsteps follow each drawn ribbon's own half-width (1.45 m or 4.2 m) plus the original 0.15 m margin.
 const onRoad=(x,z)=>roadSegments.some(r=>distanceToRoute(x,z,[r.ends])<r.w+.15);
 function surfaceAt(x,z){
@@ -7765,17 +7908,22 @@ function audio(){try{
  for(let i=0;i<v.length;i++){b=(b+(Math.random()*2-1)*.018)/1.018;v[i]=b*3;}
  const noise=audioCtx.createBufferSource();noise.buffer=buffer;noise.loop=true;
  const filter=audioCtx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=650;
- const gain=audioCtx.createGain();gain.gain.value=.32;noise.connect(filter);filter.connect(gain);gain.connect(master);noise.start();
- const lfo=audioCtx.createOscillator(),lg=audioCtx.createGain();lfo.frequency.value=.09;lg.gain.value=.12;lfo.connect(lg);lg.connect(gain.gain);lfo.start();
+ const gain=audioCtx.createGain();gain.gain.value=FEEL.sound.sea;noise.connect(filter);filter.connect(gain);gain.connect(master);noise.start();
+ const lfo=audioCtx.createOscillator(),lg=audioCtx.createGain();lfo.frequency.value=.09;lg.gain.value=FEEL.sound.sea*.375;lfo.connect(lg);lg.connect(gain.gain);lfo.start();seaGains=[gain.gain,lg.gain];
  for(const surface of ['sand','grass','stone'])footBuffers[surface]=[makeFootBuffer(surface,0),makeFootBuffer(surface,1)];
- music=new RegionMusic(audioCtx,master);for(const far of Object.values(built))music.add(far.tracks);music.play((stage?stage.region:regionTracker.current).track);
+ music=new RegionMusic(audioCtx,master,{level:FEEL.sound.music});for(const far of Object.values(built))music.add(far.tracks);music.play((stage?stage.region:regionTracker.current).track);
  audioCtx.resume().catch(()=>{});
 }catch{}}
+// The two levels that sound all the time follow the tuning panel; everything else reads feel.js when it next happens.
+function retuneSound(){
+ if(!audioCtx||!music)return;const to=(param,value)=>param.setTargetAtTime(value,audioCtx.currentTime,.08);
+ to(music.bus.gain,FEEL.sound.music);to(seaGains[0],FEEL.sound.sea);to(seaGains[1],FEEL.sound.sea*.375);
+}
 function footstep(surface,speed){
  if(!audioCtx||audioCtx.state!=='running'||!footBuffers[surface])return;
  const source=audioCtx.createBufferSource(),gain=audioCtx.createGain();
  source.buffer=footBuffers[surface][footSide%2];source.playbackRate.value=.94+Math.random()*.12;
- gain.gain.value=.45+Math.min(speed/RUN_SPEED,1)*.3;
+ gain.gain.value=FEEL.sound.steps*(1+Math.min(speed/RUN_SPEED,1)*2/3);
  source.connect(gain);
  let pan;
  if(audioCtx.createStereoPanner){pan=audioCtx.createStereoPanner();pan.pan.value=footSide%2?.1:-.1;gain.connect(pan);pan.connect(master);}else gain.connect(master);
@@ -7827,7 +7975,7 @@ function drawAutomap(){
  const w=size-14,h=size-MAP_HEAD-7,box=Math.min(w,h),frame={c,size,ratio,ox:7+(w-box)/2,oy:MAP_HEAD+(h-box)/2,box};
  if(automapMode==='area'){
   if(!stage){drawDistrict(frame);return;}
-  stage.drawChart(frame,drawArrow,BERTH_MARKS[STAGES[stage.id].by]);mapHeader(c,size,stage.name);
+  stage.drawChart(frame,drawArrow,RIDES[STAGES[stage.id].by].mark);mapHeader(c,size,stage.name);
   automap.setAttribute('aria-label','地図（全体）：'+stage.name+'、'+HEADING_NAMES[walker.heading]+'を向いています。タップで近くの地図へ。');return;
  }
  const radius=5,unit=box/(radius*2+1),i0=walker.i-radius,j0=walker.j-radius,n=radius*2+1;
@@ -7854,7 +8002,7 @@ function drawAutomap(){
   let seen=false;for(let dj=-1;dj<=1&&!seen;dj++)for(let di=-1;di<=1;di++)if(walker.visited.has((i+di)+','+(j+dj))){seen=true;break;}
   if(seen){c.beginPath();c.arc(X(i)+unit/2,Y(j)+unit/2,unit*.28,0,Math.PI*2);c.fill();}
  }
- for(let j=j0;j<j0+n;j++)for(let i=i0;i<i0+n;i++){const to=berthAt(i,j);if(to)BERTH_MARKS[STAGES[STAGES[to]?to:stage.id].by](c,X(i)+unit/2,Y(j)+unit/2,unit*.42);}
+ for(let j=j0;j<j0+n;j++)for(let i=i0;i<i0+n;i++){const to=berthAt(i,j);if(to)RIDES[STAGES[STAGES[to]?to:stage.id].by].mark(c,X(i)+unit/2,Y(j)+unit/2,unit*.42);}
  drawArrow(c,X(walker.i)+unit/2,Y(walker.j)+unit/2,unit*.9);
  mapHeader(c,size,HEADING_NAMES[walker.heading]+'向き · 近く');
  automap.setAttribute('aria-label','地図（近く）：'+HEADING_NAMES[walker.heading]+'を向いています。歩いたマス '+walker.visited.size+'。タップで区画全体の地図へ。');
@@ -7888,7 +8036,6 @@ function drawSail(c,x,y,s){
  c.fillStyle='#f4f1e2';c.beginPath();c.moveTo(x-s*1.3,y+s*.1);c.quadraticCurveTo(x,y+s*1.3,x+s*1.3,y+s*.1);c.closePath();c.fill();
  c.fillStyle='#e0784f';c.beginPath();c.moveTo(x-s*.2,y-s*1.5);c.quadraticCurveTo(x+s*1.3,y-s*.8,x+s*.9,y-s*.1);c.lineTo(x-s*.2,y-s*.1);c.closePath();c.fill();
 }
-const BERTH_MARKS={ferry:drawBoat,bus:drawBus,sail:drawSail};
 function mapHeader(c,size,label){
  c.font='600 10.5px system-ui,-apple-system,sans-serif';c.textBaseline='middle';c.fillStyle='rgba(243,240,226,.88)';
  c.textAlign='left';c.fillText(label,8,MAP_HEAD/2+1);
@@ -7966,6 +8113,83 @@ const allowBegin=()=>{ready=true;if(!contextLost){beginButton.disabled=false;beg
 const directStage=GRID_MODE&&new URLSearchParams(location.search).get('stage');
 if(directStage&&Object.hasOwn(STAGES,directStage))openStage(directStage).then(next=>{if(!contextLost)goAshore(next,'first');},error=>console.warn('Starting on the first island.',error)).then(allowBegin);
 else allowBegin();
+// ?tune=1 brings the tuning panel (D032): the numbers of feel.js under your thumb while you walk. Nobody else ever loads it.
+const loadTune=async()=>{
+ const bay=farParts;
+ bay["tune.js"]=(()=>{
+// The tuning panel (D032). It is fetched only when the page is opened with ?tune, for the producer and whoever builds the
+// game: the numbers of feel.js as sliders in the upper part of the screen, while the lower half goes on walking. The
+// address always holds what has been changed, so a reload keeps it and a copied link hands it on. Nothing is stored.
+const {FEEL,FEEL_TABLE,FEEL_KNOBS,setFeel,resetFeel,feelText}=bay["feel.js"];
+const STYLE=`
+#tune{position:fixed;z-index:3;top:calc(var(--safe-top) + 8px);left:max(8px,var(--safe-left));right:max(8px,var(--safe-right));max-width:430px;color:#f3f0e2;font:12px/1.5 'Hiragino Kaku Gothic ProN',system-ui,sans-serif;pointer-events:none}
+#tune button{min-width:0;min-height:44px;margin:0;padding:0 12px;border:1px solid #f3f0e23d;border-radius:8px;background:#24404ad9;color:inherit;font:inherit;letter-spacing:.02em;pointer-events:auto;touch-action:manipulation}
+#tune [hidden]{display:none!important}
+#tune>button{display:block;margin:0 52px 0 auto}
+#tune .sheet{display:flex;flex-direction:column;max-height:calc(46dvh - var(--safe-top) - 8px);border:1px solid #f3f0e233;border-radius:12px;background:#1b3038eb;box-shadow:0 6px 24px #0f1c2266;pointer-events:auto;overflow:hidden}
+#tune .top{display:flex;gap:6px;padding:6px}#tune .top select{flex:1;min-width:0;min-height:44px;padding:0 10px;border:1px solid #f3f0e23d;border-radius:8px;background:#24404a;color:inherit;font-family:inherit;font-size:16px;font-weight:600}
+#tune .rows{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:0 10px;-webkit-overflow-scrolling:touch}
+#tune .row{padding:7px 0 9px;border-top:1px solid #f3f0e21f}
+#tune .row b{font-weight:600}#tune .row output{float:right;font-variant-numeric:tabular-nums}#tune .row.changed output{color:#ffc98a}#tune .row small{display:block;color:#f3f0e2a8;font-size:10.5px;line-height:1.5}
+#tune .line{display:grid;grid-template-columns:44px 1fr 44px;gap:8px;align-items:center;margin-top:3px}#tune .line button{padding:0;font-size:18px}
+#tune input{width:100%;height:44px;margin:0;accent-color:#ffbb77;touch-action:pan-y;pointer-events:auto}
+#tune .foot{display:flex;gap:6px;padding:6px;border-top:1px solid #f3f0e21f}#tune .foot button{flex:1;padding:0 4px}
+#tune .said{padding:0 10px 8px;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+.reading #tune,body:not(.playing) #tune{display:none}
+@media(max-height:600px) and (orientation:landscape){#tune{right:auto;width:300px}#tune .sheet{max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 96px)}}
+`;
+const make=(tag,props={},...children)=>{const n=Object.assign(document.createElement(tag),props);n.append(...children);return n;};
+const show=(knob,v)=>v+(knob.unit?' '+knob.unit:'');
+// The address with the current values in it; the rest of it stays as it was.
+function tunedAddress(){
+ const url=new URL(location.href),rest=url.search.replace(/^\?/,'').split('&').filter(p=>p&&!/^tune(=|$)/.test(p));
+ url.search='?'+[...rest,'tune='+(feelText()||'1')].join('&');return url.href;
+}
+function openTunePanel({canvas,changed}){
+ const rows=new Map(),list=make('div',{className:'rows'}),said=make('div',{className:'said',hidden:true}),pick=make('select');
+ pick.setAttribute('aria-label','調整する項目');
+ for(const [group,{title}] of Object.entries(FEEL_TABLE))pick.append(make('option',{value:group,textContent:title}));
+ const refresh=()=>{
+  for(const [knob,row] of rows){const v=FEEL[knob.group][knob.name],own=v===knob.value;row.node.classList.toggle('changed',!own);row.range.value=v;row.out.textContent=show(knob,v)+(own?'':'（もと '+knob.value+'）');}
+  for(const o of pick.options){const n=FEEL_KNOBS.filter(k=>k.group===o.value&&FEEL[k.group][k.name]!==k.value).length;o.textContent=FEEL_TABLE[o.value].title+(n?'　●'+n:'');}
+ };
+ // The keys go back to the walk as soon as a finger or the mouse lets go of the panel.
+ let touched=false;const walkOn=()=>{if(touched&&!/^(SELECT)$/.test(document.activeElement?.tagName||''))canvas.focus({preventScroll:true});touched=false;};
+ // The address follows once a slider rests: Safari refuses more than about a hundred changes of it in half a minute.
+ let writing=0;const settle=()=>{said.hidden=true;refresh();changed();clearTimeout(writing);writing=setTimeout(()=>{try{history.replaceState(null,'',tunedAddress());}catch{}},150);};
+ const set=(knob,v)=>{if(setFeel(knob.id,v))settle();};
+ for(const knob of FEEL_KNOBS){
+  const now=()=>FEEL[knob.group][knob.name],out=make('output'),range=make('input',{type:'range',min:knob.min,max:knob.max,step:knob.step});
+  range.setAttribute('aria-label',knob.label+'：'+knob.note);range.addEventListener('input',()=>set(knob,range.value));
+  // A finger that lands on a slider but goes up or down is scrolling the list: the browser then takes the touch over, and
+  // whatever the slider made of it is put back.
+  let held=null;range.addEventListener('pointerdown',()=>{held=now();},true);range.addEventListener('pointercancel',()=>{if(held!==null&&held!==now())set(knob,held);held=null;});
+  const by=(sign,text,name)=>{const b=make('button',{type:'button',textContent:text});b.setAttribute('aria-label',knob.label+name);b.addEventListener('click',()=>set(knob,now()+sign*knob.step));return b;};
+  const node=make('div',{className:'row'},out,make('b',{textContent:knob.label}),make('small',{textContent:knob.note}),make('div',{className:'line'},by(-1,'−','を下げる'),range,by(1,'＋','を上げる')));
+  node.dataset.group=knob.group;node.dataset.knob=knob.id;rows.set(knob,{node,out,range});list.append(node);
+ }
+ const turnTo=group=>{for(const [knob,{node}] of rows)node.hidden=knob.group!==group;list.scrollTop=0;};
+ pick.addEventListener('change',()=>{turnTo(pick.value);pick.blur();canvas.focus({preventScroll:true});});
+ const button=(text,action)=>{const b=make('button',{type:'button',textContent:text});b.addEventListener('click',action);return b;};
+ const sheet=make('section',{className:'sheet'}),tab=button('調整',()=>open(true));sheet.setAttribute('aria-label','遊び心地の調整');
+ const open=on=>{sheet.hidden=!on;tab.hidden=on;};
+ const copy=button('リンクをコピー',async()=>{
+  const link=tunedAddress();let copied=false;try{await navigator.clipboard.writeText(link);copied=true;}catch{}
+  said.textContent=copied?'コピーしました。このリンクを渡すと、同じ手ざわりで始まります。':link;said.hidden=false;
+ });
+ sheet.append(make('div',{className:'top'},pick,button('たたむ',()=>open(false))),list,said,make('div',{className:'foot'},copy,button('ぜんぶ戻す',()=>{resetFeel();settle();})));
+ const root=make('div',{id:'tune'},make('style',{textContent:STYLE}),tab,sheet);
+ // Nothing pressed here reaches the island underneath.
+ // (the page swallows a quick second tap elsewhere, so that it never zooms; here two quick taps are two steps).
+ root.addEventListener('touchend',e=>e.stopPropagation());root.addEventListener('pointerdown',()=>{touched=true;});root.addEventListener('pointerup',()=>setTimeout(walkOn));root.addEventListener('pointercancel',()=>setTimeout(walkOn));
+ document.body.append(root);turnTo(pick.value);refresh();open(false);return root;
+}
+
+return {tunedAddress,openTunePanel};
+ })();
+ return bay["tune.js"];
+};
+if(TUNING!==null&&GRID_MODE)loadTune().then(({openTunePanel})=>openTunePanel({canvas,changed:retuneSound})).catch(error=>console.warn('No tuning panel today.',error));
 // A lost GPU context leaves a blank island: release input, stop footsteps, greetings and sound, and ask for a reload.
 canvas.addEventListener('webglcontextlost',()=>{
  contextLost=true;resetInput();notices.clear();paintNotices();suspendAudio();document.body.classList.remove('travelling');beginButton.disabled=true;
