@@ -29,7 +29,8 @@ window._bayQA={
  said:()=>[document.querySelector('#speaker').textContent,document.querySelector('#words').textContent],
  pixel(x,y){paint(0);const p=new Uint8Array(4);gl.readPixels(canvas.width*x|0,canvas.height*y|0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);return [...p];},
  async signs(){const at=n=>import(new URL('dist/'+n,location.origin+'/').href),[s,p,m]=await Promise.all(['dawn-scenery.js','bay-signs.js','dawn-map.js'].map(at)),built=s.buildDawnScenery({amount:()=>1,next:()=>null}),out=p.paintBaySigns(built.signs,built.lightDirection,m.dawnWorld.height,true);return [out.dropped,out.count];},
- go(i,j,h){walker.action=null;walker.i=i;walker.j=j;[walker.x,walker.z]=walker.center(i,j);walker.y=walker.eyeHeight(walker.x,walker.z);walker.heading=h;walker.yaw=-h*Math.PI/2;},
+ // The eyes go along at once, as on arrival: a look() straight after must not show the place just left.
+ go(i,j,h){walker.action=null;walker.i=i;walker.j=j;[walker.x,walker.z]=walker.center(i,j);walker.y=walker.eyeHeight(walker.x,walker.z);walker.heading=h;walker.yaw=-h*Math.PI/2;Object.assign(player,{x:walker.x,y:walker.y,z:walker.z,yaw:walker.yaw});resetCameraHistory();},
  // What is on the screen: how many different colours a grid of pixels has, and whether WebGL is content.
  look(){paint(0);const w=canvas.width,h=canvas.height,p=new Uint8Array(4),seen=new Set();for(let a=1;a<12;a++)for(let b=1;b<12;b++){gl.readPixels(w*a/12|0,h*b/12|0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);seen.add((p[0]>>3)+','+(p[1]>>3)+','+(p[2]>>3));}return {colours:seen.size,error:gl.getError(),vertices:drawnVertices,calls:drawCalls};},
  async peaks(){
@@ -79,7 +80,7 @@ try:
    overlay=page.evaluate("(()=>{const n=document.querySelector('#crossing');return [n.hidden,n.classList.contains('misty'),n.classList.contains('by-sail'),n.classList.contains('by-bus'),n.querySelector('b').textContent]})()");assert overlay==[False,True,True,False,'明けもどろの島へ'],overlay
    sail(page,'dawn');assert page.evaluate('[nagi.region,nagi.musicTrack,nagi.grid.i,nagi.grid.j,nagi.grid.heading,nagi.grid.steps]')==['lagoon','noon',32,60,0,0]
    page.wait_for_function("document.querySelector('#place-jp').textContent==='真昼の礁湖'",timeout=15000)
-   view=page.evaluate('_bayQA.look()');assert view['error']==0 and view['colours']>25 and view['vertices']>20000,view;checks.append(('arrival',view))
+   view=page.evaluate('_bayQA.look()');assert view['error']==0 and view['colours']>25 and 20000<view['vertices']<1750000,view;checks.append(('arrival',view))
    page.wait_for_function("document.querySelector('#crossing').hidden",timeout=10000);painted(page)
 
    for n in range(1,3):page.keyboard.press('w');settled(page,f'nagi.grid.steps==={n}')

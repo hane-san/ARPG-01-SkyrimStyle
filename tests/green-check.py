@@ -28,7 +28,8 @@ window._bayQA={
  eye:()=>walker.y,
  pixel(x,y){paint(0);const p=new Uint8Array(4);gl.readPixels(canvas.width*x|0,canvas.height*y|0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);return [...p];},
  async signs(){const at=n=>import(new URL('dist/'+n,location.origin+'/').href),[s,p,m]=await Promise.all(['green-scenery.js','bay-signs.js','green-map.js'].map(at)),built=s.buildGreenScenery(),out=p.paintBaySigns(built.signs,built.lightDirection,m.greenWorld.height,true);return [out.dropped,out.count];},
- go(i,j,h){walker.action=null;walker.i=i;walker.j=j;[walker.x,walker.z]=walker.center(i,j);walker.y=walker.eyeHeight(walker.x,walker.z);walker.heading=h;walker.yaw=-h*Math.PI/2;},
+ // The eyes go along at once, as on arrival: a look() straight after must not show the place just left.
+ go(i,j,h){walker.action=null;walker.i=i;walker.j=j;[walker.x,walker.z]=walker.center(i,j);walker.y=walker.eyeHeight(walker.x,walker.z);walker.heading=h;walker.yaw=-h*Math.PI/2;Object.assign(player,{x:walker.x,y:walker.y,z:walker.z,yaw:walker.yaw});resetCameraHistory();},
  // What is on the screen: how many different colours a grid of pixels has, and whether WebGL is content.
  look(){paint(0);const w=canvas.width,h=canvas.height,p=new Uint8Array(4),seen=new Set();for(let a=1;a<12;a++)for(let b=1;b<12;b++){gl.readPixels(w*a/12|0,h*b/12|0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);seen.add((p[0]>>3)+','+(p[1]>>3)+','+(p[2]>>3));}return {colours:seen.size,error:gl.getError(),vertices:drawnVertices,calls:drawCalls};},
  async peaks(){
