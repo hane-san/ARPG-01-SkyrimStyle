@@ -5,7 +5,8 @@
   "type": "module",
   "description": "A quiet first person island exploration prototype",
   "scripts": {
-    "check": "node scripts/sync-display-name.mjs --check && node --check dist/feel.js && node --check dist/islands.js && node --check dist/tune.js && node --check dist/island.js && node --check dist/movement.js && node --check dist/journey.js && node --check dist/grid.js && node --check dist/regions.js && node --check dist/music.js && node --check dist/watari.js && node --check dist/watari-scenery.js && node --check dist/bay-map.js && node --check dist/bay-mesh.js && node --check dist/bay-landmarks.js && node --check dist/bay-scenery.js && node --check dist/bay-render.js && node --check dist/bay-signs.js && node --check dist/bay-music.js && node --check dist/bay.js && node --check dist/stage.js && node --check dist/green-map.js && node --check dist/green-parks.js && node --check dist/green-scenery.js && node --check dist/green-look.js && node --check dist/green-music.js && node --check dist/green.js && node --check dist/dawn-map.js && node --check dist/dawn-land.js && node --check dist/dawn-folk.js && node --check dist/dawn-myth.js && node --check dist/dawn-scenery.js && node --check dist/dawn-look.js && node --check dist/dawn-music.js && node --check dist/dawn.js && node --test tests/*.test.js",
+    "check": "node scripts/check.mjs",
+    "check:browser": "python3 tests/all.py",
     "dev": "python3 -m http.server 4173 --directory dist",
     "build": "node scripts/build.mjs",
     "sync:display-name": "npm run build",

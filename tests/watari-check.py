@@ -1,13 +1,7 @@
 """Bridge and folded island acceptance against production WebGL/collision; no shipped QA access."""
-import atexit,hashlib,json,math,os,subprocess,time
-from pathlib import Path
-from playwright.sync_api import sync_playwright
-
-root=Path(__file__).resolve().parents[1]
-port=4181
-server=subprocess.Popen(['python3','-m','http.server',str(port),'--bind','127.0.0.1','--directory',str(root)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-atexit.register(server.terminate);time.sleep(.4)
-assert server.poll() is None,'Watari QA server could not start'
+import hashlib,json
+from kit import launch,root,serve,sync_playwright
+base=serve()
 probe=r'''
 const watariQAData=await import('./watari.js'+new URL(import.meta.url).search);
 const watariQARegions=(await import('./regions.js'+new URL(import.meta.url).search)).WATARI_REGIONS;
@@ -77,10 +71,10 @@ def original_layout(page,grid):
  assert actual==expected,('original layout changed',grid,actual,expected)
 
 with sync_playwright() as pw:
- browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),headless=True,args=['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+ browser=launch(pw)
  context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
  page=context.new_page();page.set_default_timeout(60000);errors=[];page.on('pageerror',lambda e:errors.append(str(e)));install(page)
- page.goto(f'http://127.0.0.1:{port}/',wait_until='networkidle');page.wait_for_function('!!window._watariQA');page.locator('#begin').tap();page.wait_for_function("getComputedStyle(document.querySelector('#arrival')).visibility==='hidden'")
+ page.goto(base,wait_until='networkidle');page.wait_for_function('!!window._watariQA');page.locator('#begin').tap();page.wait_for_function("getComputedStyle(document.querySelector('#arrival')).visibility==='hidden'")
  assert page.evaluate('nagi.grid.cell')==7.5
  original_layout(page,True)
  graph=page.evaluate('_watariQA.graph()')
@@ -131,7 +125,7 @@ with sync_playwright() as pw:
  page.close();context.close()
  # ?grid=0 uses the production continuous movement and the same walkable bridge, both ways.
  free=browser.new_page(viewport={'width':390,'height':844});free.set_default_timeout(60000);free.on('pageerror',lambda e:errors.append(str(e)));install(free)
- free.goto(f'http://127.0.0.1:{port}/?grid=0',wait_until='networkidle');free.wait_for_function('!!window._watariQA');free.locator('#begin').click();free.wait_for_function("getComputedStyle(document.querySelector('#arrival')).visibility==='hidden'")
+ free.goto(base+'?grid=0',wait_until='networkidle');free.wait_for_function('!!window._watariQA');free.locator('#begin').click();free.wait_for_function("getComputedStyle(document.querySelector('#arrival')).visibility==='hidden'")
  assert free.evaluate('nagi.grid') is None
  original_layout(free,False)
  free.evaluate('_watariQA.go(30.5,15,1)');assert free.evaluate('_watariQA.bridgeEdges()')==[]
