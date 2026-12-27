@@ -7,6 +7,7 @@ const {journeyScenes,landscapeColor,readingSeconds,JourneyNotices}=await import(
 const {REGIONS,HOME_REGIONS,FAR_REGIONS,FAR_ROAD,SHORE_REGION,RegionTracker,watariRegionAt}=await import('./regions.js'+new URL(import.meta.url).search);
 const {WATARI_BRIDGE,WATARI_DECK_ROWS,watariRoutes,onWatariBridge,watariDeckHeight}=await import('./watari.js'+new URL(import.meta.url).search);
 const {buildWatariScenery}=await import('./watari-scenery.js'+new URL(import.meta.url).search);
+const {BYWAYS,buildByways,cloudShade}=await import('./byways.js'+new URL(import.meta.url).search);
 const {RegionMusic,TRACKS}=await import('./music.js'+new URL(import.meta.url).search);
 const {ONE_SHOT,TURN_COMMANDS,GRID_CLEARANCE,CELL,GRID_ORIGIN,HEADING_NAMES,HEADINGS,AREA_SIZE,areaOf,areaKey,areaStart,edgeKey,planGates,carveMaze,GridWalker,GridGesture,keyCommand,automapCells,gridRoute,gridCells,createLanes}=await import('./grid.js'+new URL(import.meta.url).search);
 // Dungeon-crawler travel is the default (producer decision 2026-11-04): the same island, one grid cell at a time.
@@ -22,7 +23,8 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const vs=`attribute vec3 aP,aN,aC;uniform mat4 uVP;uniform vec3 uOffset,uEye;uniform float uYaw,uRoll,uTime,uWater;varying vec3 vC,vN,vP;varying float vD;void main(){float c=cos(uYaw),s=sin(uYaw),cr=cos(uRoll),sr=sin(uRoll);mat3 r=mat3(c,0.,-s,0.,1.,0.,s,0.,c)*mat3(cr,sr,0.,-sr,cr,0.,0.,0.,1.);vec3 p=r*aP+uOffset;if(uWater>.5)p.y+=.055*sin(p.x*.35+uTime*.45)+.04*cos(p.z*.46-uTime*.38);vP=p;vN=r*aN;vC=aC;vD=length(p-uEye);gl_Position=uVP*vec4(p,1.);}`;
 const fs=`precision highp float;
 varying vec3 vC,vN,vP;varying float vD;
-uniform float uTime,uWater,uFogScale;uniform vec3 uFog,uEye,uMoon,uZenith;
+uniform float uTime,uWater,uFogScale,uShade;uniform vec3 uFog,uEye,uMoon,uZenith;
+${cloudShade}
 void main(){
  float facing=abs(dot(normalize(vN),normalize(vec3(-.4,.85,.3))));
  vec3 col=vC*(.71+.29*facing);
@@ -42,6 +44,7 @@ void main(){
  }else{
   col+=mix((uZenith-vec3(.42,.42,.36))*.078,vec3(.016,.012,.005),facing);
  }
+ if(uShade>0.)col*=1.-uShade*cloudShade(vP.xz,uTime);
  float d=vD*uFogScale;
  float fog=1.-exp(-d*.00135);
  fog+=.085*smoothstep(26.,205.,d)*(1.-fog);
@@ -49,7 +52,7 @@ void main(){
 }`;
 function shader(type,source){const sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh;}
 function program(v,f){const p=gl.createProgram();gl.attachShader(p,shader(gl.VERTEX_SHADER,v));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));return p;}
-const prog=program(vs,fs),loc={};for(const n of ['uVP','uOffset','uEye','uYaw','uRoll','uTime','uWater','uFog','uFogScale','uMoon','uZenith'])loc[n]=gl.getUniformLocation(prog,n);
+const prog=program(vs,fs),loc={};for(const n of ['uVP','uOffset','uEye','uYaw','uRoll','uTime','uWater','uFog','uFogScale','uShade','uMoon','uZenith'])loc[n]=gl.getUniformLocation(prog,n);
 const attrs=['aP','aN','aC'].map(n=>gl.getAttribLocation(prog,n));
 const skyProg=program(`attribute vec2 a;varying vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,.9999,1.);}`,`precision highp float;varying vec2 v;uniform float yaw,aspect,tanHalfFov,skyStars,skyClouds,skyShift,skyZoom;uniform vec2 skyAnchor;uniform vec3 moonDirection,skyLow,skyHigh;
 void main(){
@@ -166,7 +169,7 @@ const reserved=(x,z)=>RESERVED.some(([x0,x1,z0,z1])=>x>=x0&&x<=x1&&z>=z0&&z<=z1)
 if(GRID_MODE)for(const [x0,x1,z0,z1] of RESERVED){const [i0,j0]=cellIndex(x0,z0),[i1,j1]=cellIndex(x1,z1);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const [x,z]=cellCentre(i,j);if(reserved(x,z))claimedCells.add(i+','+j);}}
 // The avenue's poplars take the cells beside the landing road before anything else can.
 const avenueSpots=[];
-if(GRID_MODE){const cells=gridCells(routes[0],GRID_ORIGIN,CELL,walkable);for(let k=1;k<cells.length-1;k++){const [i,j]=cells[k],[pi,pj]=cells[k-1],z=cellCentre(i,j)[1];if(z>25||z<4||k%2)continue;const di=i-pi,dj=j-pj;for(const side of [-1,1]){const a=i-dj*side,b=j+di*side,key=a+','+b;const [x,zz]=cellCentre(a,b);if(!roadCells.has(key)&&!claimedCells.has(key)&&walkable(x,zz)){claimedCells.add(key);avenueSpots.push([x,zz]);}}}}
+if(GRID_MODE){const cells=gridCells(routes[0],GRID_ORIGIN,CELL,walkable);for(let k=1;k<cells.length-1;k++){const [i,j]=cells[k],[pi,pj]=cells[k-1],z=cellCentre(i,j)[1];if(z>25||z<4||k%2)continue;const di=i-pi,dj=j-pj;for(const side of [-1,1]){const a=i-dj*side,b=j+di*side,key=a+','+b;const [x,zz]=cellCentre(a,b);if(!roadCells.has(key)&&!claimedCells.has(key)&&walkable(x,zz)){claimedCells.add(key);if(key!==BYWAYS.cloister.join(','))avenueSpots.push([x,zz]);}}}}
 // Free walking (?grid=0) keeps the original open landing road: the avenue is a grid-mode piece only.
 const path=travelRoutes[0];
 const tintBlend=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
@@ -286,9 +289,10 @@ for(let i=0;i<64;i++){const x=rnd(-29,29),z=rnd(-30,27);if(terrainHeight(x,z)<1.
 // Surreal plants: striped umbrella fungi and curled sea ferns.
 function mushroom(x,z,s,hue=0){const y=terrainHeight(x,z),c=[pal.purple,pal.pink,pal.blue][hue];cone(x,y,z,.1*s,.15*s,1.65*s,pal.cream,8);sphere(x,y+1.65*s,z,.9*s,.37*s,.9*s,c,18,6);for(let j=0;j<3;j++)torus(x,y+(1.68+j*.09)*s,z,(.78-j*.19)*s,.025*s,j%2?pal.cream:pal.pink);for(let i=0;i<5;i++){const a=i*1.26;sphere(x+Math.cos(a)*.44*s,y+1.94*s,z+Math.sin(a)*.44*s,.07*s,.025*s,.07*s,pal.cream,5,3);}addCircle(x,z,.12*s,'plant');}
 mushroom=gridProp(mushroom);
+const PASSAGE=cellCentre(...BYWAYS.cloister);
 function fern(x,z,s){const y=terrainHeight(x,z);for(let i=0;i<4;i++){const a=i*1.5,dx=Math.cos(a),dz=Math.sin(a);let p=[x,y,z];for(let j=1;j<=8;j++){const t=j/8,b=[x+dx*Math.sin(t*2.6)*.8*s,y+t*2.1*s,z+dz*Math.sin(t*2.6)*.8*s];branch(p,b,.035*s,j%2?pal.purple:pal.pink);if(j>2&&j<7)sphere(b[0]+dz*.18*s,b[1],b[2]-dx*.18*s,.21*s,.07*s,.11*s,j%2?pal.blue:pal.pink,6,3);p=b;}sphere(p[0],p[1],p[2],.13*s,.14*s,.13*s,pal.cream,7,4);}}
 for(const [x,z,s,c] of [[-4,24,1.25,0],[-6,23,.65,1],[-3,22,.7,2],[15,21,1.45,1],[17,19,.75,0],[19,22,.5,2],[-14,6,1.6,0],[-16,7,.9,2],[-13,8,.6,1],[9,-4,1.1,0],[10,-7,.65,1],[-24,-10,1.4,2],[-46,22,1.2,1]])if(!reserved(x,z))mushroom(x,z,s,c);
-for(let i=0;i<34;i++){const x=rnd(-28,28),z=rnd(-29,30);if(terrainHeight(x,z)>1&&routeDistance(x,z)>2.4&&!reserved(x,z))fern(...besideLane(x,z,1.2),rnd(.45,.9));}
+for(let i=0;i<34;i++){const x=rnd(-28,28),z=rnd(-29,30);if(terrainHeight(x,z)>1&&routeDistance(x,z)>2.4&&!reserved(x,z)){const at=besideLane(x,z,1.2),s=rnd(.45,.9);if(!GRID_MODE||Math.hypot(at[0]-PASSAGE[0],at[1]-PASSAGE[1])>6.4)fern(...at,s);}}
 // Tiny pastel grass, flowers, and salt-worn pebbles.
 for(let i=0;i<600;i++){const x=rnd(-34,34),z=rnd(-38,38),y=terrainHeight(x,z);if(y<1||routeDistance(x,z)<2)continue;const s=rnd(.12,.35),c=i%5===0?pal.pink:hex('a0b393');tri([x-.09,y,z],[x,y+s,z],[x+.09,y,z],c);tri([x,y,z-.09],[x,y+s,z],[x,y,z+.09],c);if(i%11===0)sphere(x,y+s,z,.07,.06,.07,pal.cream,5,3);}
 // Torii, with a subdued vermilion pigment washed by sea air.
@@ -302,7 +306,8 @@ lantern=gridProp(lantern,undefined,true);
 for(const p of [[-6,-8],[-1,-8],[19,12],[26,12],[-29,22]])lantern(...p);
 for(let i=0;i<18;i++)box(7.5,.35,33+i*.5,2.1,.12,.43,hex(i%2?'a6a895':'b1b09c'));for(const z of [34,37,40])for(const x of [6.4,8.6]){cone(x,-1,z,.1,.08,2,pal.bark);}
 // An old mooring ring and a few ribbons at the far end of the sandbar.
-cone(-48,terrainHeight(-48,22),22,.1,.08,2.8,pal.bark);for(let i=0;i<3;i++){const x=-48+i*.24,y=terrainHeight(-48,22)+2.65;quad([x,y,22],[x+.15,y,22],[x+.22,y-.8,22.1],[x+.06,y-.92,22.1],[pal.pink,pal.purple,pal.cream][i]);}
+// On the grid it stands beside the window that frames the sea there (D036).
+{const [mx,mz]=GRID_MODE?[-46.9,26.1]:[-48,22],my=GRID_MODE?Math.max(-.6,terrainHeight(mx,mz)):terrainHeight(mx,mz);cone(mx,my,mz,.1,.08,2.8,pal.bark);for(let i=0;i<3;i++){const x=mx+i*.24,y=my+2.65;quad([x,y,mz],[x+.15,y,mz],[x+.22,y-.8,mz+.1],[x+.06,y-.92,mz+.1],[pal.pink,pal.purple,pal.cream][i]);}}
 const world=batch();
 // Northern scenery is split into small batches, so a phone need not draw plants behind it.
 const scenery=[];
@@ -634,17 +639,18 @@ sceneryBatch(3,14,16);
  for(const x of posts)for(const z of [z0,z1])branch([x,y+wall,z],[x,y+ridge,zm],.05,frame);
  for(let x=x0+.7;x<x1-.5;x+=1.5)for(const z of [z0,z1])quad([x,y+wall+.02,z],[x+.22,y+wall+.02,z],[x+.22,y+ridge,zm],[x,y+ridge,zm],glint);
  // Low glazed sills along both long sides: the house is entered from either gable end.
- for(const z of [z0,z1]){box(gx,terrainHeight(gx,z)-.2,z,3*C,.75,.22,hex('d4d6c8'));addBox(gx,z,1.5*C,.11,'greenhouse-sill');}
- for(let x=x0+.4;x<x1;x+=.9)for(const z of [z0,z1])branch([x,terrainHeight(x,z)+.5,z],[x,y+wall,z],.015,glint);
+ for(const z of [z0,z1])for(const [x,half] of GRID_MODE&&z===z0?[[gx-(1.5*C+1.55)/2,(1.5*C-1.55)/2],[gx+(1.5*C+1.55)/2,(1.5*C-1.55)/2]]:[[gx,1.5*C]]){box(x,terrainHeight(gx,z)-.2,z,2*half,.75,.22,hex('d4d6c8'));addBox(x,z,half,.11,'greenhouse-sill');}
+ // Grid travel leaves a doorway in the middle of the north side (D036).
+ for(let x=x0+.4;x<x1;x+=.9)for(const z of [z0,z1]){const door=GRID_MODE&&z===z0&&Math.abs(x-gx)<1.55;branch([x,door?y+2.7:terrainHeight(x,z)+.5,z],[x,y+wall,z],.015,glint);}
  // Geometric beds and a still basin take the far row.
  for(const bx of [gx-C,gx+C]){const by=terrainHeight(bx,zB),half=C*.34;box(bx,by-.1,zB,half*2,.55,half*2,hex('a99f88'));for(let i=0;i<5;i++)for(let j=0;j<5;j++){const fx=bx-half*.8+i*half*.4,fz=zB-half*.8+j*half*.4,c=[pal.pink,pal.purple,pal.cream,pal.blue][(i+j)%4];branch([fx,by+.45,fz],[fx,by+.95,fz],.02,pal.olive);sphere(fx,by+1,fz,.2,.14,.2,c,6,3);}addBox(bx,zB,half,half,'greenhouse-bed');}
  {const by=terrainHeight(gx,zB),half=C*.3;box(gx,by-.1,zB,half*2,.6,half*2,pal.stone);quad([gx-half+.2,by+.52,zB-half+.2],[gx+half-.2,by+.52,zB-half+.2],[gx+half-.2,by+.52,zB+half-.2],[gx-half+.2,by+.52,zB+half-.2],hex('acd0d2'));cone(gx,by+.5,zB,.18,.1,1.1,pal.cream,7);sphere(gx,by+1.6,zB,.32,.2,.32,pal.cream,8,4);addCircle(gx,zB,half,'greenhouse-basin');}
- // Hanging pots along the aisle.
- for(let x=x0+2.2;x<x1;x+=2.25){branch([x,y+wall,zA],[x,y+wall-.9,zA],.012,pal.bark);sphere(x,y+wall-1.05,zA,.24,.2,.24,pal.olive,7,4);}
+ // Hanging pots along the aisle; on the grid they hang to either side of the way.
+ for(let x=x0+2.2,k=0;x<x1;x+=2.25,k++){if(GRID_MODE&&Math.abs(x-gx)<1)continue;const z=zA+(GRID_MODE?(k%2?-1.8:1.8):0);branch([x,y+wall,z],[x,y+wall-.9,z],.012,pal.bark);sphere(x,y+wall-1.05,z,.24,.2,.24,pal.olive,7,4);}
  sceneryBatch(gx,zm,Math.hypot(1.5*C,C)+1.5);
- // Gravel aisle along the open row (a ground decal).
- for(let x=x0;x<x1;x+=1.5)quad([x,terrainHeight(x,zA-1.3)+.03,zA-1.3],[x,terrainHeight(x,zA+1.3)+.03,zA+1.3],[x+1.5,terrainHeight(x+1.5,zA+1.3)+.03,zA+1.3],[x+1.5,terrainHeight(x+1.5,zA-1.3)+.03,zA-1.3],hex((x*2|0)%2?'ddd5c3':'d6cfbe'));
- sceneryBatch(gx,zA,1.5*C+2,true);
+ // Gravel aisle along the open row (a ground decal). On the grid byways.js lays the floor instead.
+ if(!GRID_MODE)for(let x=x0;x<x1;x+=1.5)quad([x,terrainHeight(x,zA-1.3)+.03,zA-1.3],[x,terrainHeight(x,zA+1.3)+.03,zA+1.3],[x+1.5,terrainHeight(x+1.5,zA+1.3)+.03,zA+1.3],[x+1.5,terrainHeight(x+1.5,zA-1.3)+.03,zA-1.3],hex((x*2|0)%2?'ddd5c3':'d6cfbe'));
+ if(!GRID_MODE)sceneryBatch(gx,zA,1.5*C+2,true);
 }
 // 3. The sky hamlet: small houses, a laundry line, a little glass pyramid, an outdoor table and islands afloat.
 {
@@ -698,7 +704,7 @@ sceneryBatch(3,14,16);
  for(const s of [-1,1]){const [lx,lz]=across(s*leg),ly=terrainHeight(lx,lz);for(let k=0;k<4;k++)sphere(lx+(acrossX?s*.08*k:(k%2?.18:-.18)),ly+.9+k*1.3,lz+(acrossX?(k%2?.18:-.18):s*.08*k),1.25-k*.07,.9,1.1,hex(k%2?'9aa39c':'aeb3a6'),8,4);addCircle(lx,lz,1.1,'windgate');}
  for(let k=0;k<=8;k++){const a=Math.PI*k/8,[ax,az]=across(-Math.cos(a)*leg);sphere(ax,y+5.5+Math.sin(a)*1.7,az,.95,.72,1,hex(k%2?'a4aca3':'b6b9ab'),7,4);}
  for(const [dx,dz,h] of [[-6,-4,4.2],[6.5,2,5],[-5.5,5,3.2],[5.5,-5,3.6]]){const p=spot(x+dx,z+dz);if(!p||routeDistance(p[0],p[1])<2)continue;cone(p[0],terrainHeight(p[0],p[1]),p[1],.85,.12,h,hex('a2aaa2'),6);addCircle(p[0],p[1],.7,'wind-spire');}
- sceneryBatch(x,z,14);
+ sceneryBatch(x,z,18);
 }
 // 7. The snow-ridge cliff: low parapet stones along the headland's edge face the far snow ridge.
 {
@@ -724,7 +730,7 @@ sceneryBatch(3,14,16);
   for(let k=0;k<16;k++){const a=k/16*Math.PI*2,r=vrnd(.8,1.5),top=[x+.2+Math.cos(a)*r*.6,y+3.7,z+Math.sin(a)*r*.6];branch(top,[x+.2+Math.cos(a)*r,y+vrnd(1,1.8),z+Math.sin(a)*r],.035,k%3?hex('a9bf98'):hex('b9b7cf'));}addCircle(x,z,.25,'willow');}
  // Painted, not mirrored: small patches only a step away from the sea's own colour.
  for(let i=0;i<40;i++){const x=vrnd(28,44),z=vrnd(-53,-41);if(terrainHeight(x,z)>-.35)continue;seaDisc(x,z,vrnd(.4,.9),tintBlend(hex('a5c2be'),[hex('cfc7df'),hex('bcd6d1'),hex('dccbd2'),hex('c3d7b6')][i%4],.55),7);}
- sceneryBatch(32,-48,18);
+ sceneryBatch(32,-48,19);
 }
 // 11. A Sunday shore: still figures with parasols, round clipped trees, boats, and ground painted in dots.
 {
@@ -732,7 +738,7 @@ sceneryBatch(3,14,16);
  for(const [tx2,tz2] of [[39.5,-64.5],[30.5,-60]]){const p=spot(tx2,tz2);if(!p)continue;const y=terrainHeight(p[0],p[1]);branch([p[0],y,p[1]],[p[0],y+2.2,p[1]],.1,pal.bark);sphere(p[0],y+3,p[1],1.15,1.15,1.15,hex('8fa48a'),10,6);addCircle(p[0],p[1],.12,'tree');}
  for(const [bx,bz,c] of [[40,-50,pal.pink],[46,-48.5,pal.cream]]){box(bx,.02,bz,.9,.35,2.4,hex('a38f78'));branch([bx,.35,bz],[bx,2.6,bz],.03,pal.bark);tri([bx,.6,bz],[bx,2.5,bz],[bx,.6,bz+1.4],c);}
  const dots=[hex('d9a7a0'),hex('9fb5c9'),hex('e1cf98'),hex('a5c09a'),hex('c4a8cf')];
- sceneryBatch(40,-58,16);
+ sceneryBatch(40,-58,29);
  // Dots on a jittered lattice: they never overlap, so no two coplanar colours fight for a pixel.
  for(let gx=32;gx<47;gx+=.5)for(let gz=-66;gz<-56;gz+=.5){if(vrnd(0,1)<.45)continue;const x=gx+vrnd(.1,.4),z=gz+vrnd(.1,.4),y=terrainHeight(x,z);if(y<.5||routeDistance(x,z)<1.7)continue;const d=.09;quad([x-d,y+.03,z-d],[x+d,y+.03,z-d],[x+d,y+.03,z+d],[x-d,y+.03,z+d],dots[(((gx*2+gz*6)|0)%5+5)%5]);}
  sceneryBatch(40,-61,12,true);
@@ -789,6 +795,9 @@ if(GRID_MODE){
  for(const side of [-1,1])addBox((minX+maxX-3.75)/2,z+side*w,(maxX-minX-3.75)/2,.16,'bridge-rail');
  sceneryBatch((minX+maxX)/2,z,43);
 }
+// The byways of the small island (D036): where one step or one turn changes what is seen. Grid travel only.
+const hangings=[];
+if(GRID_MODE)buildByways({box,cone,sphere,branch,quad,tri,height:terrainHeight,hex,sceneryBatch,addBox,addCircle,cellCentre,CELL,hang:(x,y,z,phase)=>hangings.push({...batch(),x,z,r:2,offset:new Float32Array([x,y,z]),phase})});
 buildWatariScenery({box,cone,sphere,branch,torus,quad,tri,height,hex,sceneryBatch,addBox,addCircle,WALL_MARGIN,claimCell:GRID_MODE?claimCell:null,routeDistance:watariRouteDistance});
 
 // Low wooden fences run along stretches of the grid roads, so a road reads as a path to follow. They stand on the cell
@@ -806,7 +815,7 @@ if(GRID_MODE){
    if(roadCells.has(nkey)||approachKept.has(nkey)||!walkable(nx,nz)||nearPlace(nx,nz))continue;
    // About three sides in five are fenced, decided by a fixed pattern so the gaps stay where they are.
    const hash=((i*73856093)^(j*19349663)^((di+2)*83492791)^((dj+2)*2654435761))>>>0;
-   if(hash%5>=3)continue;
+   if(hash%5>=3||BYWAYS.faced.includes(key+'>'+nkey))continue;
    const bx=cx+di*C/2,bz=cz+dj*C/2,ax=dj!==0,side=key+'>'+nkey;blockedSides.add(side);
    const tileKey=Math.floor(bx/64)+','+Math.floor(bz/64);let list=buckets.get(tileKey);if(!list)buckets.set(tileKey,list=[]);list.push([bx,bz,ax]);
    addBox(bx,bz,ax?C/2:.06,ax?.06:C/2,'fence');
@@ -1053,8 +1062,13 @@ let stageScale=1;
 // The picture is upright on every screen, at most three wide to four high (D034); the style sheet keeps the same shape.
 const FRAME=3/4;
 function resize(){const d=Math.min(devicePixelRatio||1,1.5)*stageScale,w=Math.round(Math.min(innerWidth,innerHeight*FRAME)*d),h=Math.round(innerHeight*d);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}addEventListener('resize',resize);resize();
-function vp(){const k=zoomScale(),f=k/Math.tan(CAMERA_FOV*Math.PI/360),aspect=canvas.width/canvas.height,n=CAMERA_NEAR,far=2600,proj=[f/aspect,0,0,0,0,f,0,0,-viewAnchor[0]*(1-k),-(k*portraitShift()+viewAnchor[1]*(1-k)),(far+n)/(n-far),-1,0,0,2*far*n/(n-far),0];const c=Math.cos(camera.yaw),s=Math.sin(camera.yaw),view=[c,0,s,0,0,1,0,0,-s,0,c,0,-c*camera.x+s*camera.z,-camera.y,-s*camera.x-c*camera.z,1],out=new Float32Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++){let v=0;for(let k=0;k<4;k++)v+=proj[k*4+i]*view[j*4+k];out[j*4+i]=v;}return out;}
-const DRAW_ORIGIN=[0,0,0],WORLD_SCENERY_BOUNDS={x:0,z:-25,r:100},CAMERA_AXES=['x','y','z','yaw'];
+// On the grid the eye would rest exactly on lines that the sea and the ground are cut along. A triangle with a corner exactly
+// beside the eye has no place in the picture, and the renderer then smears it over up to half of it (D036). So the picture is
+// taken from two centimetres beside the line. One is already enough; a few millimetres are not. The far islands need none of
+// it: their ground is cut differently, and there the same shift would only roughen the paving.
+const EYE_ASIDE=GRID_MODE?[.023,.019]:[0,0];
+function vp(){const ex=camera.x+EYE_ASIDE[0],ez=camera.z+EYE_ASIDE[1];const k=zoomScale(),f=k/Math.tan(CAMERA_FOV*Math.PI/360),aspect=canvas.width/canvas.height,n=CAMERA_NEAR,far=2600,proj=[f/aspect,0,0,0,0,f,0,0,-viewAnchor[0]*(1-k),-(k*portraitShift()+viewAnchor[1]*(1-k)),(far+n)/(n-far),-1,0,0,2*far*n/(n-far),0];const c=Math.cos(camera.yaw),s=Math.sin(camera.yaw),view=[c,0,s,0,0,1,0,0,-s,0,c,0,-c*ex+s*ez,-camera.y,-s*ex-c*ez,1],out=new Float32Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++){let v=0;for(let k=0;k<4;k++)v+=proj[k*4+i]*view[j*4+k];out[j*4+i]=v;}return out;}
+const DRAW_ORIGIN=[0,0,0],CLOUD_SHADE=.15,WORLD_SCENERY_BOUNDS={x:0,z:-25,r:100},CAMERA_AXES=['x','y','z','yaw'];
 let drawnVertices=0,drawCalls=0;const {face,visible}=createSight(CAMERA_FOV);
 function draw(b,offset=DRAW_ORIGIN,yaw=0,water=0,roll=0){gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);for(let i=0;i<3;i++){gl.enableVertexAttribArray(attrs[i]);gl.vertexAttribPointer(attrs[i],3,gl.FLOAT,false,36,i*12);}gl.uniform3fv(loc.uOffset,offset);gl.uniform1f(loc.uYaw,yaw);gl.uniform1f(loc.uRoll,roll);gl.uniform1f(loc.uWater,water);gl.drawArrays(gl.TRIANGLES,0,b.count);drawnVertices+=b.count;drawCalls++;}
 function render(dt=0){
@@ -1069,11 +1083,14 @@ function render(dt=0){
  gl.uniform1f(skyLoc.yaw,camera.yaw);gl.uniform1f(skyLoc.aspect,canvas.width/canvas.height);gl.uniform1f(skyLoc.tanHalfFov,Math.tan(CAMERA_FOV*Math.PI/360));gl.uniform1f(skyLoc.skyShift,portraitShift());gl.uniform1f(skyLoc.skyZoom,zoomScale());gl.uniform2f(skyLoc.skyAnchor,viewAnchor[0],viewAnchor[1]);gl.uniform3fv(skyLoc.moonDirection,MOON_DIRECTION);gl.uniform3fv(skyLoc.skyLow,skyMood.low);gl.uniform3fv(skyLoc.skyHigh,skyMood.high);gl.uniform1f(skyLoc.skyStars,skyMood.stars);gl.uniform1f(skyLoc.skyClouds,skyMood.clouds);gl.drawArrays(gl.TRIANGLES,0,3);
  gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);gl.uniformMatrix4fv(loc.uVP,false,vp());gl.uniform3f(loc.uEye,camera.x,camera.y,camera.z);gl.uniform1f(loc.uTime,reduced?0:time);gl.uniform3fv(loc.uFog,skyMood.low);gl.uniform3fv(loc.uMoon,MOON_DIRECTION);gl.uniform3fv(loc.uZenith,skyMood.high);
  // The far snow ridge keeps its shape through a thinner haze; everything else uses the ordinary fog.
- gl.uniform1f(loc.uFogScale,.32);draw(mountains);gl.uniform1f(loc.uFogScale,skyMood.fog);
+ gl.uniform1f(loc.uShade,0);gl.uniform1f(loc.uFogScale,.32);draw(mountains);gl.uniform1f(loc.uFogScale,skyMood.fog);
+ // The shadows of the clouds cross the land and the sea of grid travel (D036); the clouds themselves have none.
+ if(GRID_MODE)gl.uniform1f(loc.uShade,CLOUD_SHADE);
  draw(distant);draw(sea,DRAW_ORIGIN,0,1);for(const chunk of terrainChunks)if(visible(chunk))draw(chunk);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-1);for(const chunk of roadChunks)if(visible(chunk))draw(chunk);gl.disable(gl.POLYGON_OFFSET_FILL);draw(foam);
  if(visible(WORLD_SCENERY_BOUNDS,650))draw(world);
- for(const chunk of scenery){if(!visible(chunk))continue;if(chunk.decal){gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-2,-2);draw(chunk);gl.disable(gl.POLYGON_OFFSET_FILL);}else draw(chunk);}draw(clouds);
+ for(const chunk of scenery){if(!visible(chunk))continue;if(chunk.decal){gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-2,-2);draw(chunk);gl.disable(gl.POLYGON_OFFSET_FILL);}else draw(chunk);}gl.uniform1f(loc.uShade,0);draw(clouds);if(GRID_MODE)gl.uniform1f(loc.uShade,CLOUD_SHADE);
  for(const sail of movingSails)if(visible(sail))draw(sail,sail.offset,0,0,reduced?sail.phase:time*.065+sail.phase);
+ for(const h of hangings)if(visible(h,90))draw(h,h.offset,0,0,reduced?0:.07*Math.sin(time*1.15+h.phase)+.035*Math.sin(time*2.3+h.phase*2.1));
  for(const flock of seabirds){
   if(!visible(flock,550))continue;
   const phase=reduced?0:time*.055;
@@ -1296,7 +1313,7 @@ function update(dt){
   stepMotion(player,input,dt,collisionWorld);
   updateFootsteps(player.travelled,dt);
  }
- updateRegion(dt);
+ updateRegion(dt);updateNearSounds(dt);
  if(walker)watchBerths(dt);
  for(const npc of stage?stage.npcs:npcs){
   const dist=Math.hypot(player.x-npc.x,player.z-npc.z);
@@ -1480,12 +1497,15 @@ for(const event of ['contextmenu','selectstart','dragstart'])document.addEventLi
 for(const event of ['gesturestart','gesturechange','gestureend'])document.addEventListener(event,e=>{if(started)e.preventDefault();},{passive:false});
 canvas.addEventListener('touchstart',e=>{if(started)e.preventDefault();},{passive:false});
 canvas.addEventListener('touchmove',e=>{if(started)e.preventDefault();},{passive:false});
-let holdClicks=0,audioCtx,master,seaGains=null,footBuffers={},footDistance=0,feetMoving=false,footSide=0,footstepCount=0,lastFootSurface=null;
+let holdClicks=0,audioCtx,master,nearBus,seaGains=null,footBuffers={},footDistance=0,feetMoving=false,footSide=0,footstepCount=0,lastFootSurface=null;
 // Footsteps follow each drawn ribbon's own half-width (1.45 m or 4.2 m) plus the original 0.15 m margin.
 const onRoad=(x,z)=>roadSegments.some(r=>distanceToRoute(x,z,[r.ends])<r.w+.15);
+// The floors of the stone passage and of the glass house (D036).
+const inCell=(x,z,[i,j])=>GRID_MODE&&cellIndex(x,z).join()===i+','+j;
+const paved=(x,z)=>inCell(x,z,BYWAYS.cloister)||[-1,0,1].some(d=>inCell(x,z,[BYWAYS.glasshouse[0]+d,BYWAYS.glasshouse[1]]));
 function surfaceAt(x,z){
  if(stage)return stage.surfaceAt(x,z);
- if(onWatariBridge(x,z))return 'stone';
+ if(onWatariBridge(x,z)||paved(x,z))return 'stone';
  if((Math.abs(x-sx)<2.35&&Math.abs(z-sz)<1.9)||steppingStones.some(([a,b])=>((x-a)/.38)**2+((z-b)/.29)**2<1))return 'stone';
  if(height(x,z)<1.05||onRoad(x,z))return 'sand';
  return 'grass';
@@ -1509,6 +1529,7 @@ function makeFootBuffer(surface,variant){
 }
 function audio(){try{
  audioCtx=new(window.AudioContext||window.webkitAudioContext)();master=audioCtx.createGain();master.gain.value=MASTER_LEVEL;master.connect(audioCtx.destination);
+ nearBus=audioCtx.createGain();nearBus.gain.value=FEEL.sound.near;nearBus.connect(master);
  const buffer=audioCtx.createBuffer(1,audioCtx.sampleRate*4,audioCtx.sampleRate),v=buffer.getChannelData(0);let b=0;
  for(let i=0;i<v.length;i++){b=(b+(Math.random()*2-1)*.018)/1.018;v[i]=b*3;}
  const noise=audioCtx.createBufferSource();noise.buffer=buffer;noise.loop=true;
@@ -1522,7 +1543,7 @@ function audio(){try{
 // The two levels that sound all the time follow the tuning panel; everything else reads feel.js when it next happens.
 function retuneSound(){
  if(!audioCtx||!music)return;const to=(param,value)=>param.setTargetAtTime(value,audioCtx.currentTime,.08);
- to(music.bus.gain,FEEL.sound.music);to(seaGains[0],FEEL.sound.sea);to(seaGains[1],FEEL.sound.sea*.375);
+ to(music.bus.gain,FEEL.sound.music);to(nearBus.gain,FEEL.sound.near);to(seaGains[0],FEEL.sound.sea);to(seaGains[1],FEEL.sound.sea*.375);
 }
 function footstep(surface,speed){
  if(!audioCtx||audioCtx.state!=='running'||!footBuffers[surface])return;
@@ -1532,8 +1553,37 @@ function footstep(surface,speed){
  source.connect(gain);
  let pan;
  if(audioCtx.createStereoPanner){pan=audioCtx.createStereoPanner();pan.pan.value=footSide%2?.1:-.1;gain.connect(pan);pan.connect(master);}else gain.connect(master);
- source.onended=()=>{source.disconnect();gain.disconnect();if(pan)pan.disconnect();};
+ const echoes=!stage&&inCell(player.x,player.z,BYWAYS.cloister)?stoneEcho(source,gain.gain.value):[];
+ source.onended=()=>{source.disconnect();gain.disconnect();if(pan)pan.disconnect();setTimeout(()=>{for(const node of echoes)node.disconnect();},600);};
  source.start();footSide++;footstepCount++;lastFootSurface=surface;
+}
+// Sounds that belong to one spot go through a quiet bus of their own (D036): steps come back twice from the vault of the
+// stone passage, and the vessels under the eaves of the hut ring now and then for whoever stands near.
+function stoneEcho(source,level){
+ const nodes=[];
+ for(const [delay,share] of [[.12,.5],[.27,.24]]){
+  const late=audioCtx.createDelay(.4),dull=audioCtx.createBiquadFilter(),g=audioCtx.createGain();
+  late.delayTime.value=delay;dull.type='lowpass';dull.frequency.value=1500;g.gain.value=level*share*2;
+  source.connect(late);late.connect(dull);dull.connect(g);g.connect(nearBus);nodes.push(late,dull,g);
+ }
+ return nodes;
+}
+const HUT=GRID_MODE?cellCentre(...BYWAYS.hut):null,VESSELS=[659.26,880,987.77,1174.66,1318.51];
+let nextRing=2,rings=0;
+function updateNearSounds(dt){
+ if(!HUT||stage||!audioCtx||audioCtx.state!=='running')return;
+ const d=Math.hypot(player.x-HUT[0],player.z-HUT[1]);if(d>15){nextRing=Math.min(nextRing,1.2);return;}
+ nextRing-=dt;if(nextRing>0)return;
+ nextRing=2.2+Math.random()*4.2;rings++;
+ const level=.075*(1-d/15)**1.5,count=1+(Math.random()*2.4|0);
+ for(let k=0;k<count;k++){
+  const t=audioCtx.currentTime+.02+k*(.16+Math.random()*.2),f=VESSELS[Math.random()*VESSELS.length|0];
+  for(const [ratio,share,length] of [[1,1,2.4],[2.76,.22,.9]]){
+   const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.value=f*ratio;
+   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(level*share/(1+k*.4),t+.008);g.gain.exponentialRampToValueAtTime(.00005,t+length);
+   o.connect(g);g.connect(nearBus);o.start(t);o.stop(t+length+.02);o.onended=()=>{o.disconnect();g.disconnect();};
+  }
+ }
 }
 function updateFootsteps(distance,dt){
  if(distance<.0008){footDistance=0;feetMoving=false;return;}
