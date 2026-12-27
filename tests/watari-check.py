@@ -1,6 +1,6 @@
 """Bridge and folded island acceptance against production WebGL/collision; no shipped QA access."""
 import hashlib,json
-from kit import launch,root,serve,sync_playwright
+from kit import SPARING,add_code,launch,root,serve,sync_playwright
 base=serve()
 probe=r'''
 const watariQAData=await import('./watari.js'+new URL(import.meta.url).search);
@@ -51,13 +51,11 @@ window._watariQA={
   for(const [x,z] of points){let stuck=0;while(Math.hypot(x-player.x,z-player.z)>.2){const before=[player.x,player.z];player.yaw=Math.atan2(player.x-x,player.z-z);player.yawRate=0;update(1/60);count++;if(Math.hypot(player.x-before[0],player.z-before[1])<.0001)stuck++;else stuck=0;if(stuck>20||count>6000){keys.clear();throw Error('Free bridge blocked near '+[player.x,player.z]+' to '+[x,z]);}}}
   keys.clear();resetMotion(player);return {count,x:player.x,z:player.z};
  },
- view(h){if(walker){walker.heading=Math.round(h)%4;walker.yaw=-h*Math.PI/2;}player.yaw=-h*Math.PI/2;resetCameraHistory();render();return {vertices:drawnVertices,calls:drawCalls,error:gl.getError(),eye:player.y,ground:height(player.x,player.z)};}
+ view(h){if(walker){walker.heading=Math.round(h)%4;walker.yaw=-h*Math.PI/2;}player.yaw=-h*Math.PI/2;resetCameraHistory();paintNow();return {vertices:drawnVertices,calls:drawCalls,error:gl.getError(),eye:player.y,ground:height(player.x,player.z)};}
 };
 '''
-source=(root/'dist/island.js').read_text()+probe
-
-def install(page):
- page.route('**/island.js?*',lambda r:r.fulfill(status=200,content_type='application/javascript',body=source))
+# Walks and layout need no pictures; every picture that is looked at is painted on purpose, in view().
+def install(page):add_code(page,SPARING+probe)
 
 def close(a,b,tolerance=.01):return all(abs(x-y)<tolerance for x,y in zip(a,b))
 

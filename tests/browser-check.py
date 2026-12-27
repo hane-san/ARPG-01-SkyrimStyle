@@ -1,6 +1,6 @@
 """Gameplay regression checks: native touch gestures, motion, sound, and desktop keys."""
 import os,argparse,json,math,sys
-from kit import ENTRY,launch,root,serve,side_by_side,sync_playwright
+from kit import ENTRY,SPARING,add_code,launch,root,serve,side_by_side,sync_playwright
 parser=argparse.ArgumentParser();parser.add_argument('--url');parser.add_argument('--smoke',action='store_true');parser.add_argument('--greeting-only',action='store_true');parser.add_argument('--alone',action='store_true');args=parser.parse_args()
 # This is the entry point CI knows: without --alone it runs this file's own part beside everything that hangs on it (the
 # project-path rehearsal, the tuning panel and the parts of the far islands), each with a server and a browser of its own.
@@ -48,7 +48,9 @@ with sync_playwright() as p:
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.add_init_script(audio_probe)
  page.add_init_script("const setMatrix=WebGLRenderingContext.prototype.uniformMatrix4fv;WebGLRenderingContext.prototype.uniformMatrix4fv=function(l,t,v){window._nagiVP=Array.from(v);return setMatrix.call(this,l,t,v);};")
- page.goto(free,wait_until='networkidle');page.wait_for_function('!!window.nagi',timeout=30000)
+ # Keys, fingers, layout and sound are looked at here, so the pictures are painted sparingly. The game exactly as it ships,
+ # painting every frame, is walked by --smoke and, on today's path, by rename-check.py.
+ add_code(page,SPARING);page.goto(free,wait_until='networkidle');page.wait_for_function('!!window.nagi',timeout=30000)
  assert page.evaluate('!!window.nagi'),errors
 
  assert page.evaluate('nagi.release')=='2026-10-18-movement-core'
@@ -113,7 +115,7 @@ with sync_playwright() as p:
  # Real CDP touch events exercise pointer capture and cancellation on a mobile viewport.
  context=browser.new_context(viewport={'width':390,'height':844},device_scale_factor=1,is_mobile=True,has_touch=True)
  mobile=context.new_page();mobile.add_init_script("addEventListener('pointerdown',e=>window._lastMovementPointer=e.pointerId,true);");mobile.on('pageerror',lambda e:errors.append(str(e)))
- mobile.goto(free,wait_until='networkidle');mobile.wait_for_function('!!window.nagi',timeout=30000);mobile.screenshot(path=str(root/'mobile.png'))
+ add_code(mobile,SPARING);mobile.goto(free,wait_until='networkidle');mobile.wait_for_function('!!window.nagi',timeout=30000);mobile.screenshot(path=str(root/'mobile.png'))
  cdp=context.new_cdp_session(mobile)
  title=mobile.locator('h1').bounding_box();x=title['x']+30;y=title['y']+30
  cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y,'id':1}]});mobile.wait_for_timeout(1200);cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})

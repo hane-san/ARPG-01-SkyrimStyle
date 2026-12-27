@@ -1,6 +1,6 @@
 """Native touch input drives the production motion core through the full acceleration window."""
 import json
-from kit import launch,root,serve,sync_playwright
+from kit import add_code,launch,serve,sync_playwright
 # Test-only access, appended to an intercepted response, never to a shipped asset.
 probe='''
 window._controlsQA={
@@ -13,7 +13,7 @@ window._controlsQA={
 with sync_playwright() as p:
  browser=launch(p)
  context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True);page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
- page.route('**/island.js?*',lambda r:r.fulfill(status=200,content_type='application/javascript',body=(root/'dist/island.js').read_text()+probe))
+ add_code(page,probe)
  page.goto(serve()+'?grid=0',wait_until='networkidle');page.wait_for_function('!!window._controlsQA');page.locator('#begin').tap();page.wait_for_function('getComputedStyle(document.querySelector("#arrival")).visibility === "hidden"')
  cdp=context.new_cdp_session(page)
  def touch(kind,y=705):cdp.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[] if kind=='touchEnd' else [{'x':195,'y':y,'id':1}]})
