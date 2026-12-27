@@ -39,6 +39,12 @@ SPARING="""
 const paintNow=render;let paintAgain=0;
 render=dt=>{if(performance.now()<paintAgain)return;paintNow(dt);paintAgain=performance.now()+400;};
 """
+# ONCE paints one picture for every shape of the window and every island, for a check of what lies over the picture. The
+# browser reports a turned phone with its next frame, so a check that turns it must not keep the painter busy (D034).
+ONCE="""
+const paintNow=render;let due=true,drawn=null;addEventListener('resize',()=>{due=true;});
+render=dt=>{if(!due&&drawn===stage)return;due=false;drawn=stage;paintNow(dt);};
+"""
 # ASKED goes further and paints only what the check asks for: frames(n) lets the game's own loop paint the next n, and
 # look() paints one more and reads it back.
 ASKED="""

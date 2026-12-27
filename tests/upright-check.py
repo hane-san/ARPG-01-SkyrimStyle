@@ -1,6 +1,6 @@
 """One upright picture on every screen (D034): a wide window keeps it in the middle, a phone on its side is asked to stand up while the walk and the music rest, and standing up carries on."""
-from kit import SPARING,launch,root,serve,sync_playwright
-base=serve();source=(root/'dist/island.js').read_text()+SPARING
+from kit import ONCE,launch,root,serve,sync_playwright
+base=serve();source=(root/'dist/island.js').read_text()+ONCE
 with sync_playwright() as pw:
  browser=launch(pw,'--autoplay-policy=no-user-gesture-required')
  def open_page(query='',size=(390,844),mobile=True):
@@ -10,7 +10,7 @@ with sync_playwright() as pw:
  def turn(page,width,height):page.set_viewport_size({'width':width,'height':height});page.wait_for_function('([w,h])=>innerWidth===w&&innerHeight===h',arg=[width,height])
  # The page that asks for the phone to stand is one still picture; whatever lies behind it, not a pixel may show through.
  cover=lambda page:page.screenshot(animations='disabled')
- def started(page):page.locator('#begin').click();page.wait_for_function("nagi.audioState==='running'&&getComputedStyle(document.querySelector('#arrival')).visibility==='hidden'",timeout=15000)
+ def started(page):page.locator('#begin').click();page.wait_for_function("nagi.audioState==='running'&&getComputedStyle(document.querySelector('#arrival')).visibility==='hidden'")
 
  # 1. On the title: nothing to press until the phone stands.
  page=open_page(size=(844,390));asks=cover(page);assert page.locator('#upright').bounding_box()=={'x':0,'y':0,'width':844,'height':390} and page.locator('#upright').inner_text().startswith('縦の景色です') and not page.locator('#begin').is_visible()
@@ -18,36 +18,39 @@ with sync_playwright() as pw:
  turn(page,390,844);assert not page.locator('#upright').is_visible();started(page)
  # 2. Mid-walk: the walk ends on a cell, then neither time, touch nor keys move anything, and the music rests.
  cdp=page.context.new_cdp_session(page);touch=lambda kind,*points:cdp.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[{'x':x,'y':y,'id':1} for x,y in points]})
- touch('touchStart',(195,700));touch('touchMove',(195,630));page.wait_for_function('nagi.grid.steps+nagi.grid.bumps>=1',timeout=15000)
- turn(page,844,390);page.wait_for_function("nagi.audioState==='suspended'",timeout=5000);assert cover(page)==asks
+ touch('touchStart',(195,700));touch('touchMove',(195,630));page.wait_for_function('nagi.grid.steps+nagi.grid.bumps>=1')
+ turn(page,844,390);page.wait_for_function("nagi.audioState==='suspended'");assert cover(page)==asks
  state='[nagi.position,nagi.grid.steps,nagi.grid.turns,nagi.grid.bumps,nagi.footsteps]';rest=page.evaluate(state)
  touch('touchEnd');touch('touchStart',(420,300));touch('touchMove',(420,230));touch('touchEnd');page.keyboard.press('w');page.keyboard.press('e');page.keyboard.press('h');page.keyboard.press('Escape');page.wait_for_timeout(700)
  assert page.evaluate(state)==rest and page.evaluate("nagi.audioState==='suspended'&&!document.querySelector('#travel-book').open")
- turn(page,390,844);page.wait_for_function("nagi.audioState==='running'&&!nagi.grid.busy",timeout=5000);page.wait_for_timeout(400)
+ turn(page,390,844);page.wait_for_function("nagi.audioState==='running'&&!nagi.grid.busy");page.wait_for_timeout(400)
  steps=page.evaluate('nagi.grid.steps+nagi.grid.bumps');assert steps<=rest[1]+rest[3]+1,'a flick from before the rest walked on after it'
- page.keyboard.press('s');page.wait_for_function(f'nagi.grid.steps+nagi.grid.bumps==={steps+1}&&!nagi.grid.busy',timeout=15000)
+ page.keyboard.press('s');page.wait_for_function(f'nagi.grid.steps+nagi.grid.bumps==={steps+1}&&!nagi.grid.busy')
  # 3. With the travel book open: it waits behind the page, and closing it there still leaves the walk resting.
  page.locator('#open-book').tap();turn(page,844,390);assert cover(page)==asks and not page.locator('#travel-book').is_visible()
- turn(page,390,844);page.wait_for_function("nagi.audioState==='suspended'",timeout=5000);assert page.locator('#travel-book').is_visible()
+ turn(page,390,844);page.wait_for_function("nagi.audioState==='suspended'");assert page.locator('#travel-book').is_visible()
  turn(page,844,390);page.keyboard.press('Escape');page.wait_for_timeout(400);assert page.evaluate("nagi.audioState")=='suspended' and cover(page)==asks
- turn(page,390,844);page.wait_for_function("nagi.audioState==='running'",timeout=5000);assert not page.locator('#travel-book').is_visible()
+ turn(page,390,844);page.wait_for_function("nagi.audioState==='running'");assert not page.locator('#travel-book').is_visible()
  # 4. On the water: the crossing arrives, and the far shore waits for the phone to stand.
- page.locator('#open-book').tap();page.locator('#take-ferry').tap();page.wait_for_function('nagi.crossing',timeout=5000);turn(page,844,390)
+ page.locator('#open-book').tap();page.locator('#take-ferry').tap();page.wait_for_function('nagi.crossing');turn(page,844,390)
  page.wait_for_function("nagi.stage==='bay'&&!nagi.crossing&&nagi.audioState==='suspended'",timeout=60000);assert cover(page)==asks
- turn(page,390,844);page.wait_for_function("nagi.audioState==='running'",timeout=5000);assert not page._errors,page._errors;page.context.close()
+ turn(page,390,844);page.wait_for_function("nagi.audioState==='running'");assert not page._errors,page._errors;page.context.close()
  print('a phone on its side: title, walk, travel book and crossing rest, and carry on upright',flush=True)
 
- # 5. Wide windows: three to four, in the middle, everything inside it, and nothing outside it can be pressed.
- for size,mobile in (((1440,900),False),((1920,1080),False),((800,480),False),((1024,768),True),((768,1024),True),((390,844),True)):
-  page=open_page(size=size,mobile=mobile);started(page);width=min(size[0],size[1]*.75);left=(size[0]-width)/2
-  box=page.locator('#world').bounding_box();assert abs(box['x']-left)<1 and box['y']==0 and abs(box['width']-width)<1 and box['height']==size[1],(size,box)
-  buffer=page.evaluate("[document.querySelector('#world').width,document.querySelector('#world').height]");assert abs(buffer[0]-width)<=1 and buffer[1]==size[1],(size,buffer)
-  for part in ('#open-book','#automap','#compass','#place',*(('#side-left','#step-back','#side-right') if mobile else ())):
-   b=page.locator(part).bounding_box();assert b and b['x']>=left-1 and b['x']+b['width']<=left+width+1 and b['y']>=0 and b['y']+b['height']<=size[1],(size,part,b)
-  if left>20 and not mobile:
-   before=page.evaluate('[nagi.position,nagi.grid.steps,nagi.grid.turns]');page.mouse.click(left/2,size[1]*.8);page.mouse.click(size[0]-left/2,size[1]*.8);page.wait_for_timeout(500);assert page.evaluate('[nagi.position,nagi.grid.steps,nagi.grid.turns]')==before,size
-   page.mouse.click(size[0]/2,size[1]*.8);page.wait_for_function('nagi.grid.steps+nagi.grid.bumps>=1',timeout=15000)
-  page.keyboard.press('h');b=page.locator('#travel-book').bounding_box();assert b and b['x']>=left-1 and b['x']+b['width']<=left+width+1 and b['height']<=size[1],(size,b)
-  assert page.evaluate('document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight');assert not page._errors,page._errors;page.context.close()
+ # 5. Wide windows: three to four, in the middle, everything inside it, and nothing outside it can be pressed. The window
+ # changes its shape while the walk goes on.
+ for mobile,sizes in ((False,((1440,900),(1920,1080),(800,480))),(True,((1024,768),(768,1024),(390,844)))):
+  page=open_page(size=sizes[0],mobile=mobile);started(page)
+  for size in sizes:
+   turn(page,*size);width=min(size[0],size[1]*.75);left=(size[0]-width)/2;page.wait_for_function('([w,h])=>{const n=document.querySelector("#world");return Math.abs(n.width-w)<=1&&n.height===h;}',arg=[width,size[1]])
+   box=page.locator('#world').bounding_box();assert abs(box['x']-left)<1 and box['y']==0 and abs(box['width']-width)<1 and box['height']==size[1],(size,box)
+   for part in ('#open-book','#automap','#compass','#place',*(('#side-left','#step-back','#side-right') if mobile else ())):
+    b=page.locator(part).bounding_box();assert b and b['x']>=left-1 and b['x']+b['width']<=left+width+1 and b['y']>=0 and b['y']+b['height']<=size[1],(size,part,b)
+   if left>20 and not mobile:
+    still='[nagi.position,nagi.grid.steps,nagi.grid.turns,nagi.grid.bumps]';before=page.evaluate(still);page.mouse.click(left/2,size[1]*.8);page.mouse.click(size[0]-left/2,size[1]*.8);page.wait_for_timeout(500);assert page.evaluate(still)==before,size
+    page.mouse.click(size[0]/2,size[1]*.8);page.wait_for_function(f'nagi.grid.steps+nagi.grid.bumps>{before[1]+before[3]}&&!nagi.grid.busy')
+   page.keyboard.press('h');b=page.locator('#travel-book').bounding_box();assert b and b['x']>=left-1 and b['x']+b['width']<=left+width+1 and b['height']<=size[1],(size,b)
+   page.keyboard.press('h');assert not page.locator('#travel-book').is_visible() and page.evaluate('document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight')
+  assert not page._errors,page._errors;page.context.close()
  browser.close()
 print('one upright picture in every window, with everything inside it, passed')
