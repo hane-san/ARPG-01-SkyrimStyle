@@ -92,8 +92,9 @@ function sweepBox(x,z,dx,dz,o,r){
  return best;
 }
 export class CollisionWorld {
- constructor(obstacles=[],{height=()=>1,walkable=()=>true,radius=PLAYER_RADIUS,cellSize=8}={}){
-  this.height=height;this.walkable=walkable;this.radius=radius;this.cellSize=cellSize;
+ // `floor` tells where one stands on something built over the land (D039); nowhere, unless a world says so.
+ constructor(obstacles=[],{height=()=>1,walkable=()=>true,floor=()=>false,radius=PLAYER_RADIUS,cellSize=8}={}){
+  this.height=height;this.walkable=walkable;this.floor=floor;this.radius=radius;this.cellSize=cellSize;
   // Immutable snapshot: rebuild this index if scene props are added or moved.
   this.obstacles=Object.freeze(obstacles.map(o=>Object.freeze(Array.isArray(o)?circleCollider(o[0],o[1],o[2]):{...o})));
   if(!(radius>=0&&cellSize>0&&Number.isFinite(radius)&&Number.isFinite(cellSize)))throw new TypeError('Invalid collision world dimensions');

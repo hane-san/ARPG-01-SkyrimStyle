@@ -1,14 +1,14 @@
 const {FEEL,readFeel}=await import('./feel.js'+new URL(import.meta.url).search);
 const {ISLANDS}=await import('./islands.js'+new URL(import.meta.url).search);
 const {createSight}=await import('./sight.js'+new URL(import.meta.url).search);
-const {useGridTerrain,START_LANDFORMS,terrainHeight,height,walkable,clamp,smooth,routes,landmarks,distanceToRoute,WORLD_BOUNDS,monuments,expeditionRoute,valleyRoute,easternRoute,saltRoute,MOON_DIRECTION}=await import('./terrain.js'+new URL(import.meta.url).search);
+const {useGridTerrain,START_LANDFORMS,terrainHeight,terrainStep,northGround,landBefore,onFloor,height,walkable,clamp,smooth,routes,landmarks,distanceToRoute,WORLD_BOUNDS,monuments,expeditionRoute,valleyRoute,easternRoute,saltRoute,MOON_DIRECTION}=await import('./terrain.js'+new URL(import.meta.url).search);
 const {CRUISE_SPEED,footStride,nearPlaneMargin,CollisionWorld,circleCollider,boxCollider,GestureInput,createMotionState,resetMotion,stepMotion,readMovementInput}=await import('./movement.js'+new URL(import.meta.url).search);
 const {journeyScenes,landscapeColor,readingSeconds,JourneyNotices}=await import('./journey.js'+new URL(import.meta.url).search);
 const {REGIONS,HOME_REGIONS,FAR_REGIONS,FAR_ROAD,SHORE_REGION,RegionTracker,watariRegionAt}=await import('./regions.js'+new URL(import.meta.url).search);
 const {WATARI_BRIDGE,WATARI_DECK_ROWS,watariRoutes,onWatariBridge,watariDeckHeight}=await import('./watari.js'+new URL(import.meta.url).search);
 const {buildWatariScenery}=await import('./watari-scenery.js'+new URL(import.meta.url).search);
 const {BYWAYS,WHEEL_RATE,buildByways,cloudShade,bowlShade}=await import('./byways.js'+new URL(import.meta.url).search);
-const {NORTHWAYS,leafShade,buildNorthways}=await import('./northways.js'+new URL(import.meta.url).search);
+const {NORTHWAYS,POOL_POSTS,leafShade,stillWater,buildNorthways}=await import('./northways.js'+new URL(import.meta.url).search);
 const {RegionMusic,TRACKS}=await import('./music.js'+new URL(import.meta.url).search);
 const {ONE_SHOT,TURN_COMMANDS,GRID_CLEARANCE,CELL,GRID_ORIGIN,HEADING_NAMES,HEADINGS,AREA_SIZE,areaOf,areaKey,areaStart,edgeKey,planGates,carveMaze,GridWalker,GridGesture,keyCommand,automapCells,gridRoute,gridCells,createLanes}=await import('./grid.js'+new URL(import.meta.url).search);
 // Dungeon-crawler travel is the default (producer decision 2026-11-04): the same island, one grid cell at a time.
@@ -29,6 +29,7 @@ uniform float uTime,uWater,uFogScale,uShade;uniform vec3 uFog,uEye,uMoon,uZenith
 ${cloudShade}
 ${bowlShade(...BYWAYS.bowl.map((n,k)=>GRID_ORIGIN[k]+n*CELL))}
 ${leafShade(...ROOTS,terrainHeight(...ROOTS)+5.2)}
+${stillWater(northGround())}
 void main(){
  float facing=abs(dot(normalize(vN),normalize(vec3(-.4,.85,.3))));
  vec3 col=vC*(.71+.29*facing);
@@ -45,6 +46,7 @@ void main(){
   float path=smoothstep(.991,1.,parallel+.0018*wave);
   float silver=path*(.035+.18*smoothstep(.36,.92,ripple+.42*wave));
   col+=vec3(1.,.98,.89)*silver*(1.-smoothstep(.28,.69,abs(ray.y)));
+  col=stillWater(col,vP.xz,ray,uFog,uZenith,uTime);
  }else{
   col+=mix((uZenith-vec3(.42,.42,.36))*.078,vec3(.016,.012,.005),facing);
  }
@@ -195,7 +197,9 @@ function terrainColor(x,z){
 
  if(h>=1.8)col=landscapeColor(x,z,col);
  const wr=watariRegionAt(x,z);if(x>96&&wr){const colors={watariCoast:'ddd7be',watariForest:'688c6f',watariRed:'b77961',watariFlowers:'a6b780',watariCanal:'99aaa7',watariLibrary:'a9a0b3',watariTemple:'c5b498',watariStars:'7c8b9a',watariCliff:'9caeac'};col=hex(h<1.5?'d2c8b0':colors[wr.id]);}
- const v=x>64&&z>=-128?(Math.sin(x*13.17+z*47.31)*43758.5453%1)*.012:rnd(-.012,.012);return col.map(c=>clamp(c+v,0,1));
+ // The hollow in the north (D039): the turf turns pale where the flowers stand close, so its rim is a white line from afar.
+ const north=northGround();if(north&&terrainStep(x,z)===2&&z<-128){const d=north.ring(x,z);col=tintBlend(col,hex('f3f0e6'),.92*smooth(9.5,11.8,d)*(1-smooth(15.5,19.5,d)));col=tintBlend(col,hex('b9b39d'),(1-smooth(.1,.42,h))*(1-smooth(3,6,north.beyondPool(x,z))));}
+ const v=x>64&&(z>=-128||terrainStep(x,z)===2)?(Math.sin(x*13.17+z*47.31)*43758.5453%1)*.012:rnd(-.012,.012);return col.map(c=>clamp(c+v,0,1));
 }
 // Clip path ribbons to the exact ground triangles: continuous paths without hovering over hills.
 const roadSegments=[];
@@ -227,11 +231,18 @@ for(let tz=WORLD_BOUNDS.minZ;tz<WORLD_BOUNDS.maxZ;tz+=64)for(let tx=WORLD_BOUNDS
  // Preserve two-metre detail in the original island, with a light eight-metre distant mesh.
  const step=tx>=-64&&tx<320&&tz>=-128?2:8;
  const tileRoads=roadSegments.filter(r=>r.maxX>=tx&&r.minX<=tx+64&&r.maxZ>=tz&&r.minZ<=tz+64);
- for(let z=tz;z<tz+64;z+=step)for(let x=tx;x<tx+64;x+=step){
+ const patch=(x,z,step)=>{
   const a=[x,terrainHeight(x,z),z],b=[x+step,terrainHeight(x+step,z),z],c=[x+step,terrainHeight(x+step,z+step),z+step],d=[x,terrainHeight(x,z+step),z+step];
   // The bridge is an elevated structural floor above water, never a terrain embankment.
-  if(Math.max(a[1],b[1],c[1],d[1])<-.2)continue;
+  if(Math.max(a[1],b[1],c[1],d[1])<-.2)return;
   tri(a,d,b,terrainColor(x+step/3,z+step/3));tri(b,d,c,terrainColor(x+step*.66,z+step*.66));
+ };
+ for(let z=tz;z<tz+64;z+=step)for(let x=tx;x<tx+64;x+=step){
+  if(terrainStep(x+step/2,z+step/2)===step){patch(x,z,step);continue;}
+  // Finer ground in the north (D039). The two random numbers the old, coarse square took are still taken, so that everything
+  // that is scattered after it stays where it has always been.
+  if(Math.max(landBefore(x,z),landBefore(x+step,z),landBefore(x+step,z+step),landBefore(x,z+step))>=-.2){rnd();rnd();}
+  for(let b=0;b<step;b+=2)for(let a=0;a<step;a+=2)patch(x+a,z+b,2);
  }
  if(data.length)terrainChunks.push({...batch(),x:tx+32,z:tz+32,r:46});
  for(let z=tz;z<tz+64;z+=step)for(let x=tx;x<tx+64;x+=step)for(const road of tileRoads){
@@ -804,7 +815,7 @@ const hangings=[],falls=[];
 if(GRID_MODE)buildByways({box,cone,sphere,branch,quad,tri,height:terrainHeight,hex,sceneryBatch,addBox,addCircle,cellCentre,CELL,hang:(x,y,z,phase,yaw=0,swing=1)=>hangings.push({...batch(),x,z,r:2,offset:new Float32Array([x,y,z]),phase,yaw,swing}),
  turn:(x,y,z,r,rate)=>movingSails.push({...batch(),x,z,r,offset:new Float32Array([x,y,z]),phase:0,rate}),
  fall:(x,y,z,period,speed,r)=>falls.push({...batch(),x,z,r,offset:new Float32Array([x,y,z]),top:y,period,speed})});
-if(GRID_MODE)buildNorthways({box,cone,sphere,branch,quad,tri,height:terrainHeight,hex,sceneryBatch,addBox,addCircle,cellCentre,CELL});
+if(GRID_MODE)buildNorthways({box,cone,sphere,branch,quad,tri,height:terrainHeight,hex,sceneryBatch,addBox,addCircle,cellCentre,CELL,north:northGround()});
 buildWatariScenery({box,cone,sphere,branch,torus,quad,tri,height,hex,sceneryBatch,addBox,addCircle,WALL_MARGIN,claimCell:GRID_MODE?claimCell:null,routeDistance:watariRouteDistance});
 
 // Low wooden fences run along stretches of the grid roads, so a road reads as a path to follow. They stand on the cell
@@ -917,7 +928,7 @@ if(GRID_MODE){
 }
 for(const [x,z,y] of [[-66,14,30],[-345,-330,65],[1105,-680,85]])seabirds.push({x,z,y,r:65,offset:new Float32Array(3)});
 const RUN_SPEED=CRUISE_SPEED,GREETING_RADIUS=4.8;
-const collisionWorld=new CollisionWorld(obstacles,{height,walkable});
+const collisionWorld=new CollisionWorld(obstacles,{height,walkable,floor:onFloor});
 const player=createMotionState(8,30,.25);player.y=height(8,30)+1.65;
 // Grid cells are 3 m, centred on the landing; the walker faces north up the island.
 let walker=GRID_MODE?new GridWalker(collisionWorld,{origin:GRID_ORIGIN,cell:CELL,heading:0,clearance:GRID_CLEARANCE,exempt:(i,j)=>roadCells.has(i+','+j)}):null;
@@ -925,7 +936,10 @@ if(walker){player.yaw=walker.yaw;player.y=walker.y;}
 // D025: districts of 20 x 20 cells, as a dungeon has floors. Each border is a hedge, open only at gates: wherever a road
 // crosses, and wherever else the ground beyond could not otherwise be reached. Watari keeps its own authored layout beyond
 // its bridge, so no border runs through it. A hedge maze with a folk-art centrepiece stands in one district.
-const watariCells=new Map(),watariCell=(i,j)=>{const k=i+','+j;let v=watariCells.get(k);if(v===undefined){const [x,z]=cellCentre(i,j);v=!!watariRegionAt(x,z);watariCells.set(k,v);}return v;};
+// The spit of sand in the north (D039) reaches into the strip of sea that counts as Watari; whoever walks there is still in the
+// north, under its sky.
+const WATARI_NORTH=GRID_ORIGIN[1]-20.5*CELL,watariHere=(x,z,current)=>GRID_MODE&&z<WATARI_NORTH?null:watariRegionAt(x,z,current);
+const watariCells=new Map(),watariCell=(i,j)=>{const k=i+','+j;let v=watariCells.get(k);if(v===undefined){const [x,z]=cellCentre(i,j);v=!!watariHere(x,z);watariCells.set(k,v);}return v;};
 const crossesArea=(i,j,ni,nj)=>areaKey(i,j)!==areaKey(ni,nj)&&!watariCell(i,j)&&!watariCell(ni,nj);
 // The suspended dial. A small independent circuit on the slope east of the maze.
 // Local coordinates run east and south. Paths are bidirectional even on the first visit.
@@ -1160,7 +1174,7 @@ if(GRID_MODE){
  });
 }
 const areaRegionAt=(x,z)=>{const [i,j]=cellIndex(x,z);return areaRegions.get(areaKey(i,j))||SHORE_REGION;};
-const regionTracker=new RegionTracker(GRID_MODE?.45:.7,GRID_MODE?(x,z,current)=>watariRegionAt(x,z,current)||areaRegionAt(x,z):undefined),skyMood={low:new Float32Array(SHORE_REGION.sky[0]),high:new Float32Array(SHORE_REGION.sky[1]),fog:1,stars:0,clouds:0},announcedRegions=new Set();
+const regionTracker=new RegionTracker(GRID_MODE?.45:.7,GRID_MODE?(x,z,current)=>watariHere(x,z,current)||areaRegionAt(x,z):undefined),skyMood={low:new Float32Array(SHORE_REGION.sky[0]),high:new Float32Array(SHORE_REGION.sky[1]),fog:1,stars:0,clouds:0},announcedRegions=new Set();
 let music=null;
 function announceRegion(region){if(!announcedRegions.has(region.id)&&showNotice('place','region:'+region.id,region.name,region.en,FEEL.words.place))announcedRegions.add(region.id);}
 function updateRegion(dt){
@@ -1517,7 +1531,7 @@ const inCell=(x,z,[i,j])=>GRID_MODE&&cellIndex(x,z).join()===i+','+j;
 const paved=(x,z)=>inCell(x,z,BYWAYS.cloister)||[-1,0,1].some(d=>inCell(x,z,[BYWAYS.glasshouse[0]+d,BYWAYS.glasshouse[1]]));
 function surfaceAt(x,z){
  if(stage)return stage.surfaceAt(x,z);
- if(onWatariBridge(x,z)||paved(x,z))return 'stone';
+ if(onWatariBridge(x,z)||onFloor(x,z)||paved(x,z))return 'stone';
  if((Math.abs(x-sx)<2.35&&Math.abs(z-sz)<1.9)||steppingStones.some(([a,b])=>((x-a)/.38)**2+((z-b)/.29)**2<1))return 'stone';
  if(height(x,z)<1.05||onRoad(x,z))return 'sand';
  return 'grass';
@@ -1588,7 +1602,7 @@ let nextRing=2,rings=0;
 const RUNNING_WATER=GRID_MODE?[[...cellCentre(...BYWAYS.aqueduct[4]),.8],[...cellCentre(...BYWAYS.wheel),1],[...cellCentre(...BYWAYS.aqueduct[2]),.35]]:[];
 const PINWHEEL_SAILS=GRID_MODE?[[PINWHEELS[0],PINWHEELS[1]-CELL,4,.3],[PINWHEELS[0],PINWHEELS[1]+CELL,6,1.4]]:[];
 // Further north (D038) the wind is heard in the clefts of the wall, and in the crown of the great tree.
-const CLEFTS=GRID_MODE?NORTHWAYS.clefts.map((j,k)=>[...cellCentre(NORTHWAYS.wall,j),[.8,1,.6][k],k*2.1]):[],CROWN=GRID_MODE?[...ROOTS,1,.8]:null;
+const CLEFTS=GRID_MODE?NORTHWAYS.clefts.map((j,k)=>[...cellCentre(NORTHWAYS.wall,j),[.8,1,.6][k],k*2.1]).concat([[...cellCentre(...NORTHWAYS.lookout),.9,4.4]]):[],CROWN=GRID_MODE?[...ROOTS,1,.8]:null;
 let nearLoops=null,nearTick=0,paddle=0,knocks=0;const nearLevels={water:0,sails:0,wind:0,leaves:0};
 function openNearSounds(){
  if(!GRID_MODE)return;

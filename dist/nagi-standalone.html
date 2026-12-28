@@ -535,6 +535,50 @@ function watariDeckHeight(x,z=15){
  const d=watariDeckVertex(ax+dx,az+dz);return d+(c-d)*(1-u)+(b-d)*(1-v);
 }
 
+// The ground of the northern byways (Issue #21, D038, D039): a hollow, a spit of sand with still water behind it, and floors
+// that carry the walker over water and over the edge of the gorge. Grid travel only: useGridTerrain asks for it, and without
+// it the land is the old one. Pure numbers, nothing is drawn here. Places are given in cells; terrain.js and northways.js share them.
+const NORTHLAND=Object.freeze({
+ // Two-metre ground instead of eight, in metres: west, east, north, south, all of them multiples of eight. All that changes
+ // lies within it, but for the spit's southern flank, which runs on into the fine ground that has always been there.
+ fine:[112,216,-224,-128],
+ // The hollow of white flowers: how low its floor lies, how high its rim is, and how far from the middle it all happens.
+ hollow:{at:[22,-29],floor:2.6,rim:6.2,flat:2.6,crest:12.5,outer:29},
+ // A spit of sand grows from the beach and curls round; the water behind it is still.
+ spit:{line:[[16.5,-25.4],[16.7,-24],[17.1,-22.8],[18.2,-21.5],[19.6,-21],[22,-21],[23.6,-21.1],[24.4,-21.9]],top:.85,crest:2.3,fall:.32},
+ pool:{at:[20.7,-22.55],reach:[26,9.6]},
+ // Stones across it, one bend after another; the floor over them is one line, so nobody has to jump.
+ stones:{way:[[20,-24],[20,-23],[21,-23],[21,-22],[22,-22],[22,-21]],level:.34,half:.8},
+ // The lookout: three cells of planks that start flush with the rim of the gorge and run out between two old rocks.
+ deck:{row:-50,from:-6.56,to:-3.56,half:2.4}});
+const northEase=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
+const northLine=(x,z,line)=>{let best=Infinity;for(let k=1;k<line.length;k++){const [ax,az]=line[k-1],[bx,bz]=line[k],dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));best=Math.min(best,Math.hypot(x-ax-dx*t,z-az-dz*t));}return best;};
+// `old` is the height of the land as it was.
+function northland(origin,cell,old){
+ const at=([i,j])=>[origin[0]+i*cell,origin[1]+j*cell],{hollow:H,spit:S,pool:P,stones,deck:D}=NORTHLAND;
+ const [hx,hz]=at(H.at),[px,pz]=at(P.at),line=S.line.map(at),way=stones.way.map(at),box=(list,m)=>[Math.min(...list.map(p=>p[0]))-m,Math.max(...list.map(p=>p[0]))+m,Math.min(...list.map(p=>p[1]))-m,Math.max(...list.map(p=>p[1]))+m];
+ const inside=([a,b,c,d],x,z)=>x>=a&&x<=b&&z>=c&&z<=d,shore=box([...line,[px-P.reach[0],pz-P.reach[1]],[px+P.reach[0],pz+P.reach[1]]],12),over=box(way,stones.half);
+ const deck={x0:origin[0]+D.from*cell,x1:origin[0]+D.to*cell,z:origin[1]+D.row*cell,half:D.half};deck.level=old(deck.x0,deck.z);
+ // How far from the middle of the hollow a place is, on a ring that is not quite round.
+ const ring=(x,z)=>{const a=x-hx,b=z-hz,d=Math.hypot(a,b);return d*(1+.05*Math.sin(3*Math.atan2(b,a)+1)+.025*Math.sin(5*Math.atan2(b,a)));};
+ // How far outside the pool a place is, in metres; less than nothing within it.
+ const beyondPool=(x,z)=>{const u=(x-px)/P.reach[0],v=(z-pz)/P.reach[1],r=(u**4+v**4)**.25;return (r-1)*(Math.abs(u)>Math.abs(v)?P.reach[0]:P.reach[1]);};
+ const ground=(x,z,h)=>{
+  const d=ring(x,z);
+  if(d<H.outer&&h>-1){const rim=Math.max(H.rim,h);return d<H.crest?H.floor+(rim-H.floor)*northEase(H.flat,H.crest,d):h+(rim-h)*(1-northEase(H.crest,H.outer,d));}
+  if(!inside(shore,x,z))return h;
+  const s=beyondPool(x,z);
+  // The pool falls away quickly at its edge, so that its shore stays a clean line; the beach behind it is a little higher.
+  if(s<0)h=Math.min(h,Math.max(-1.6,s*.34));else if(h>-.4)h=Math.max(h,Math.min(.42,s*.3));
+  return Math.max(h,S.top-Math.max(0,northLine(x,z,line)-S.crest)*S.fall*(1+.12*Math.sin(x*.31)));
+ };
+ const onStones=(x,z)=>inside(over,x,z)&&northLine(x,z,way)<=stones.half,onDeck=(x,z)=>x>=deck.x0&&x<=deck.x1&&Math.abs(z-deck.z)<=deck.half;
+ return {at,ground,ring,beyondPool,deck,way,line,poolAt:[px,pz],
+  // Whether a floor lies over the land here, and how high it is.
+  onFloor:(x,z)=>onDeck(x,z)||onStones(x,z),
+  floor:(x,z,h)=>onDeck(x,z)?Math.max(h,deck.level):onStones(x,z)?Math.max(h,stones.level):h};
+}
+
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 // A continuous loop connects the old shrine to four different northern landscapes.
@@ -593,8 +637,10 @@ function rawHeight(x,z){return Math.max(legacyRawHeight(x,z),watariLandHeight(x,
 // Grid travel (D020) reshapes only the detailed first area: a little more relief and a few new landforms near the
 // landing (dunes, a lookout knoll, a small pond), then every cell becomes a level step joined to its neighbours by
 // a soft ramp, so the ground matches the one-cell walk. Free walking (?grid=0) keeps the original island exactly.
-let gridTerrainSpec=null;const TERRACE=.9;
-function useGridTerrain(origin,cell){gridTerrainSpec={ox:origin[0],oz:origin[1],cell};coarseHeights.fill(NaN);fineHeights.fill(NaN);configureWatariBridge(terrainHeight);}
+let gridTerrainSpec=null,north=null;const TERRACE=.9;
+function useGridTerrain(origin,cell){gridTerrainSpec={ox:origin[0],oz:origin[1],cell};north=null;for(const kept of [coarseHeights,fineHeights,northHeights])kept.fill(NaN);
+ // The northern byways change the ground there (D039). The deck starts flush with the land as it was.
+ north=northland(origin,cell,terrainHeight);for(const kept of [coarseHeights,fineHeights,northHeights])kept.fill(NaN);configureWatariBridge(terrainHeight);}
 const START_LANDFORMS=Object.freeze({
  dunes:[[17,22,6,4,1.5],[-5,21,5,3.5,1.2],[2,26,3.5,3,.7]],
  knoll:[27,-2,8,7,2.4],
@@ -612,7 +658,8 @@ function startBase(x,z){
 }
 function gridShaped(x,z){
  const g=gridTerrainSpec;
- if(!g||x<-64||x>64||z<-128||z>64)return rawHeight(x,z);
+ if(!g)return rawHeight(x,z);
+ if(x<-64||x>64||z<-128||z>64)return north?north.ground(x,z,rawHeight(x,z)):rawHeight(x,z);
  // Everything blends back to the original island over the last ten metres of the detailed area, so no seam shows.
  const raw=rawHeight(x,z),fade=smooth(0,10,Math.min(x+64,64-x,z+128,64-z));if(fade<=0)return raw;
  const base=startBase(x,z);if(base<.25)return raw+(base-raw)*fade;
@@ -625,18 +672,27 @@ function gridShaped(x,z){
  return raw+(shaped-raw)*fade;
 }
 // The collision surface uses the same triangles as the mesh. Camera height never chases a different floor.
-function terrainStep(x,z){return x>=-64&&x<=320&&z>=-128&&z<=64?2:8;}
+const [NX0,NX1,NZ0,NZ1]=NORTHLAND.fine,inNorth=(x,z)=>north!==null&&x>=NX0&&x<=NX1&&z>=NZ0&&z<=NZ1;
+function terrainStep(x,z){return x>=-64&&x<=320&&z>=-128&&z<=64||inNorth(x,z)?2:8;}
 // Static grid vertices are shared by drawing, collision and camera height. About 0.3 MB, no per-frame map churn.
 const coarseColumns=(WORLD_BOUNDS.maxX-WORLD_BOUNDS.minX)/8+2,coarseRows=(WORLD_BOUNDS.maxZ-WORLD_BOUNDS.minZ)/8+2;
-const coarseHeights=new Float64Array(coarseColumns*coarseRows).fill(NaN),fineHeights=new Float64Array(193*97).fill(NaN);
+const coarseHeights=new Float64Array(coarseColumns*coarseRows).fill(NaN),fineHeights=new Float64Array(193*97).fill(NaN),NORTH_COLUMNS=(NX1-NX0)/2+1,northHeights=new Float64Array(NORTH_COLUMNS*((NZ1-NZ0)/2+1)).fill(NaN);
 function sampledHeight(x,z){
  let cache,index;
  if(x%8===0&&z%8===0){const ix=(x-WORLD_BOUNDS.minX)/8,iz=(z-WORLD_BOUNDS.minZ)/8;if(ix>=0&&ix<coarseColumns&&iz>=0&&iz<coarseRows){cache=coarseHeights;index=iz*coarseColumns+ix;}}
  else if(x>=-64&&x<=320&&z>=-128&&z<=64){cache=fineHeights;index=((z+128)/2)*193+(x+64)/2;}
+ else if(inNorth(x,z)){cache=northHeights;index=((z-NZ0)/2)*NORTH_COLUMNS+(x-NX0)/2;}
  if(!cache)return gridShaped(x,z);
  let h=cache[index];if(Number.isNaN(h)){h=gridShaped(x,z);cache[index]=h;}return h;
 }
+// Along the edge of a fine block the ground follows the coarse triangles beside it, so no seam opens.
 function vertexHeight(x,z){
+ if(inNorth(x,z)){
+  // Two fine blocks meet here and need no coarse line between them.
+  if(z===NZ1&&x>NX0&&x<NX1)return sampledHeight(x,z);
+  if(z===NZ0||z===NZ1){const a=Math.floor(x/8)*8,t=(x-a)/8;return sampledHeight(a,z)*(1-t)+sampledHeight(a+8,z)*t;}
+  if(x===NX0||x===NX1){const a=Math.floor(z/8)*8,t=(z-a)/8;return sampledHeight(x,a)*(1-t)+sampledHeight(x,a+8)*t;}
+ }
  if(z===-128&&x>=-64&&x<=320){const a=Math.floor(x/8)*8,t=(x-a)/8;return sampledHeight(a,z)*(1-t)+sampledHeight(a+8,z)*t;}
  if((x===-64||x===64||x===320)&&z>=-128&&z<=64){const a=Math.floor(z/8)*8,t=(z-a)/8;return sampledHeight(x,a)*(1-t)+sampledHeight(x,a+8)*t;}
  return sampledHeight(x,z);
@@ -648,7 +704,10 @@ function terrainHeight(x,z){
  const d=vertexHeight(ax+step,az+step);return d+(c-d)*(1-u)+(b-d)*(1-v);
 }
 configureWatariBridge(terrainHeight);
-function height(x,z){return onWatariBridge(x,z)?watariDeckHeight(x,z):terrainHeight(x,z);}
+// A floor that carries the walker over the land: the bridge, the lookout and the stones in the pool. One height for one place.
+const onFloor=(x,z)=>north!==null&&north.onFloor(x,z);
+const northGround=()=>north,landBefore=rawHeight;
+function height(x,z){return onWatariBridge(x,z)?watariDeckHeight(x,z):north?north.floor(x,z,terrainHeight(x,z)):terrainHeight(x,z);}
 const MOON_DIRECTION=(()=>{const v=[-.3,.31,-.9],n=Math.hypot(...v);return v.map(x=>x/n)})();
 function skyRay(u,v,yaw,aspect,fov=68){const t=Math.tan(fov*Math.PI/360),x=(u*2-1)*aspect*t,y=(v*2-1)*t,z=-1,c=Math.cos(yaw),s=Math.sin(yaw),ray=[c*x+s*z,y,-s*x+c*z],n=Math.hypot(...ray);return ray.map(a=>a/n);}
 function walkable(x,z){return height(x,z)>.12;}
@@ -747,8 +806,9 @@ function sweepBox(x,z,dx,dz,o,r){
  return best;
 }
 class CollisionWorld {
- constructor(obstacles=[],{height=()=>1,walkable=()=>true,radius=PLAYER_RADIUS,cellSize=8}={}){
-  this.height=height;this.walkable=walkable;this.radius=radius;this.cellSize=cellSize;
+ // `floor` tells where one stands on something built over the land (D039); nowhere, unless a world says so.
+ constructor(obstacles=[],{height=()=>1,walkable=()=>true,floor=()=>false,radius=PLAYER_RADIUS,cellSize=8}={}){
+  this.height=height;this.walkable=walkable;this.floor=floor;this.radius=radius;this.cellSize=cellSize;
   // Immutable snapshot: rebuild this index if scene props are added or moved.
   this.obstacles=Object.freeze(obstacles.map(o=>Object.freeze(Array.isArray(o)?circleCollider(o[0],o[1],o[2]):{...o})));
   if(!(radius>=0&&cellSize>0&&Number.isFinite(radius)&&Number.isFinite(cellSize)))throw new TypeError('Invalid collision world dimensions');
@@ -965,9 +1025,10 @@ class GridWalker {
  }
  key(i,j){return i+','+j;}
  // The eye rides an averaged ground (nine samples up to 2.6 m away), so gliding over the terrain's straight triangle
- // edges never jolts the view; a short exponential settle smooths what is left.
+ // edges never jolts the view; a short exponential settle smooths what is left. On a narrow floor built over the land the
+ // gorge or the water beside it is no ground under the feet, and does not pull the eye down (D039).
  eyeHeight(x,z){
-  const h=this.world.height,r=EYE_SPREAD;let sum=h(x,z)*2,weight=2;
+  const land=this.world.height,own=this.world.floor?.(x,z)?land(x,z):null,h=own===null?land:(a,b)=>Math.max(own,land(a,b)),r=EYE_SPREAD;let sum=h(x,z)*2,weight=2;
   for(const k of [1,.5])for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const w=k===1?.6:1;sum+=h(x+dx*r*k,z+dz*r*k)*w;weight+=w;}
   return sum/weight+FEEL.eye.height;
  }
@@ -2192,7 +2253,8 @@ function buildByways({box,cone,sphere,branch,quad,tri,height,hex,sceneryBatch,ad
 // Byways of the wide district north of the small island (Issue #21, D038). Grid travel only, like the ones on the small
 // island: rock and roots stand on the borders and corners between cells, so no cell that could be reached is lost.
 // Three places on the way round the bay: a wall of layered rock with clefts, a tree whose roots stand over the road, and a
-// cape in the water that is another shape from every shore.
+// cape in the water that is another shape from every shore. Then three that change the ground (D039, see northland.js): a
+// lookout over the gorge, a hollow of white flowers, and stones across a still pool.
 const NORTHWAYS=Object.freeze({
  // The wall stands on the line between two columns of cells, beside the road where it climbs.
  wall:-1.5,clefts:[-28,-29,-30],
@@ -2203,7 +2265,12 @@ const NORTHWAYS=Object.freeze({
  // One more gate in the hedge, on the beach, so that the way leads round the bay.
  gate:[9,-31,10,-31],
  // Sides of road cells where no fence is set: the wall takes the first, the others stay open under the roots.
- faced:['-2,-29>-1,-29'],open:['6,-36>6,-35','7,-36>7,-35']});
+ faced:['-2,-29>-1,-29'],open:['6,-36>6,-35','7,-36>7,-35'],
+ // The way along the rim of the gorge, from the road to the lookout, and the last cell of its planks.
+ rim:[[-7,-40],[-7,-50],[-6,-50]],lookout:[-4,-50]});
+// Posts of an older footbridge, left standing in the pool: place in cells, thickness, height over the water. Their reflections
+// are drawn by the water itself.
+const POOL_POSTS=Object.freeze([[18.62,-23.5,.11,2.5],[18.95,-23.66,.11,2.45],[18.8,-23.02,.1,1.7],[19.14,-23.16,.1,2.1],[19.06,-22.6,.1,1.35],[19.4,-22.72,.09,.7],[19.3,-22.16,.1,1.75],[19.64,-22.3,.09,1.1],[23.1,-22.62,.1,1.5],[23.72,-22.95,.1,2.2],[24.02,-23.2,.09,1.2]]);
 // The outline of the cape from each of the three shores, from left to right and as a share of its height, and the arch where one
 // can look through. The plates are cut after these, and a test holds them against the rock itself.
 const CAPE_SHAPES=Object.freeze([
@@ -2224,8 +2291,26 @@ const leafShade=(x,z,top)=>`float leafShade(vec3 p,float clock){
  float arch=1.-smoothstep(3.2,4.6,length((p.xz-vec2(${x.toFixed(2)},${z.toFixed(2)}))*vec2(.55,1.)));
  return max(arch,(1.-smoothstep(9.5,14.,far))*(1.-.9*smoothstep(.12,.42,gaps)));
 }`;
-function buildNorthways({box,cone,sphere,branch,quad,tri,height,hex,sceneryBatch,addBox,addCircle,cellCentre,CELL:C}){
- const {rnd,blend,tone,leaf,spray,vine,ground,LIME,OLD,MOSS,WOOD,CREAM,LEAF,BRASS}=bywayKit({tri,branch,height,hex},880417),{sin,cos,PI,min,max,hypot,abs}=Math;
+// The water behind the spit hardly moves: it takes on the colour of the sky, and the old posts stand in it upside down. A line
+// drawn up from the eye's point on the water meets a post or it does not, so there is no second picture of the world to paint.
+const stillWater=north=>{
+ if(!north)return 'vec3 stillWater(vec3 col,vec2 p,vec3 ray,vec3 low,vec3 high,float clock){return col;}';
+ const f=v=>v.toFixed(3),[px,pz]=north.poolAt,[rx,rz]=NORTHLAND.pool.reach;
+ return `float mirrored(vec2 p,vec3 up,vec4 post){vec2 w=post.xy-p;float t=dot(w,up.xz)/max(.0001,dot(up.xz,up.xz));float side=length(w-up.xz*t);return step(0.,t)*(1.-smoothstep(post.z*.75,post.z*1.25+.004*t,side))*(1.-smoothstep(post.w-.12,post.w+.06,up.y*t));}
+vec3 stillWater(vec3 col,vec2 p,vec3 ray,vec3 low,vec3 high,float clock){
+ vec2 q=(p-vec2(${f(px)},${f(pz)}))/vec2(${f(rx+2.5)},${f(rz+2.5)});q*=q;
+ float still=1.-smoothstep(.72,1.,dot(q,q));
+ if(still<=0.)return col;
+ vec3 up=vec3(ray.x+.0035*sin(p.y*3.1+clock*.5),abs(ray.y)+.004*sin(p.x*1.7+p.y*2.3-clock*.4),ray.z+.0035*sin(p.x*2.7-clock*.45));
+ float grazing=1.-smoothstep(.03,.6,abs(ray.y));
+ col=mix(col,mix(low,high,smoothstep(.02,.5,up.y)),still*(.34+.5*grazing));
+ float post=0.;
+ ${POOL_POSTS.map(([i,j,r,h])=>{const [x,z]=north.at([i,j]);return `post=max(post,mirrored(p,up,vec4(${f(x)},${f(z)},${f(r)},${f(h)})));`;}).join('\n ')}
+ return mix(col,vec3(.50,.50,.47),post*still*(.45+.4*grazing));
+}`;};
+// Everything is built from its own seed, one place after the other.
+function buildNorthways({box,cone,sphere,branch,quad,tri,height,hex,sceneryBatch,addBox,addCircle,cellCentre,CELL:C,north}){
+ const {rnd,blend,tone,leaf,spray,vine,ground,LIME,OLD,MOSS,WOOD,PALE,CREAM,LEAF,BRASS}=bywayKit({tri,branch,height,hex},880417),{sin,cos,PI,min,max,hypot,abs}=Math;
  // The same beds of stone run through the wall and through the cape: colour, thickness and how far each stands out.
  const BEDS=[['d9cdb2',.95,.0],['c7a88f',.5,-.2],['e6dcc6',1.2,.14],['b5a794',.32,-.24],['cfb69a',.8,.02],['b78f82',.42,-.16],['ddd3bd',1.05,.12],['a19585',.26,-.24],['c9bca3',.75,.04],['d8bfa6',.6,-.08],['b9b7ab',.9,.1]].map(([c,t,o])=>({c:hex(c),t,o}));
  // The beds dip a little towards the sea, all of them alike, so a line that ends at a cleft goes on behind it.
@@ -2336,6 +2421,64 @@ function buildNorthways({box,cone,sphere,branch,quad,tri,height,hex,sceneryBatch
   const path=[[1,-21],[2,-21],[2,-22],[3,-22],[3,-23],[4,-23],[4,-24]].map(p=>cellCentre(...p));let k=0;for(let n=1;n<path.length;n++){const [a,b]=[path[n-1],path[n]];for(let q=0;q<5;q++,k++){const t=q/5,X=a[0]+(b[0]-a[0])*t+.3*sin(k*2.1),Z=a[1]+(b[1]-a[1])*t+.3*cos(k*1.7),r=.36+.08*sin(k*1.7);for(let e=0;e<7;e++){const p=e/7*PI*2,o=(e+1)/7*PI*2;tri(ground(X,Z),ground(X+cos(p)*r,Z+sin(p)*r*.82),ground(X+cos(o)*r,Z+sin(o)*r*.82),[LIME,OLD,CREAM][k%3]);}}}
   sceneryBatch(26,-140,18,true);
  }
+
+ // 08. The lookout. A way of flat stones follows the rim of the gorge to two old towers of rock; between them the planks run
+ // out over the edge, and at their end the whole gorge lies open.
+ {
+  const D=north.deck,L=D.level,z=D.z,W=D.half-.1,grey=['b3a78f','a79b84','bdb29b','9f947e'].map(hex),beam=hex('8b7f6c');
+  for(let x=D.x0-.55,k=0;x<D.x1-.2;x+=.47,k++){const a=x,b=Math.min(D.x1,x+.41),e=.06*rnd(0,1);box((a+b)/2,L-.1,z+e-.03,b-a,.1,2*W+.2+e,grey[(k*7+(k>>2))%4]);}
+  // A sill of stone where the planks begin.
+  box(D.x0-.75,L-.5,z,.62,.56,2*W+.9,OLD);box(D.x0-.75,L+.06,z,.7,.05,2*W+1,LIME);
+  for(const s of [-1,1]){
+   for(let k=0;k<6;k++){const a=D.x0-.6+(D.x1-D.x0+.4)*k/6,b=D.x0-.6+(D.x1-D.x0+.4)*(k+1)/6,h=.62-.06*k;box((a+b)/2,L-.1-h,z+s*1.55,b-a,h,.3,beam);}
+   // Struts lean back to the foot of the slope.
+   for(const [x,b] of [[D.x1-2.6,-33.2],[D.x1-8.6,-35.6]]){const foot=[b,height(b,z+s*2)+.1,z+s*2];branch(foot,[x,L-.55,z+s*1.55],.2,beam);sphere(foot[0],foot[1]-.1,foot[2],.62,.42,.62,OLD,7,3);}
+   // The rail: posts, a broad hand rail and two thin rods, so that the depth shows between them.
+   const n=11,x0=D.x0+.15,step=(D.x1-.1-x0)/n;for(let k=0;k<=n;k++)box(x0+step*k,L-.34,z+s*W,.1,1.36,.1,CREAM);
+   box((x0+D.x1)/2,L+1.02,z+s*W,D.x1-x0+.1,.07,.17,PALE);for(const h of [.36,.7])branch([x0,L+h,z+s*W],[D.x1-.1,L+h,z+s*W],.018,BRASS);
+   addBox((x0+D.x1)/2,z+s*W,(D.x1-x0)/2,.08,'byway-rail');}
+  // Two posts, not three: the middle of the view stays open.
+  for(const s of [-1,1])box(D.x1-.1,L-.34,z+s*W/3,.1,1.36,.1,CREAM);box(D.x1-.1,L+1.02,z,.17,.07,2*W+.1,PALE);for(const h of [.36,.7])branch([D.x1-.1,L+h,z-W],[D.x1-.1,L+h,z+W],.018,BRASS);addBox(D.x1-.1,z,.08,W,'byway-rail');
+  // Beams wedge the planks between the towers.
+  for(const x of [-29.2,-31])box(x,L-.5,z,.3,.3,8.2,beam);
+  // A bench at the end, along the rail.
+  box(D.x1-2.6,L+.36,z+W-.42,2.6,.08,.46,PALE);for(const e of [-1,1])box(D.x1-2.6+e*1.05,L,z+W-.42,.09,.36,.4,beam);
+  sceneryBatch(-31,z,17);
+  const R=NORTHWAYS.rim.map(c=>cellCentre(...c));let k=0;for(let n=1;n<R.length;n++){const [a,b]=[R[n-1],R[n]],l=hypot(b[0]-a[0],b[1]-a[1]);for(let t=n===1?3.2:.4;t<l-(n===2?4.6:0);t+=1.55,k++){const X=a[0]+(b[0]-a[0])*t/l+.32*sin(k*2.1),Z=a[1]+(b[1]-a[1])*t/l+.32*cos(k*1.7),r=.37+.08*sin(k*1.7);if(k%9===7)continue;for(let e=0;e<7;e++){const p=e/7*PI*2,o=(e+1)/7*PI*2;tri(ground(X,Z),ground(X+cos(p)*r,Z+sin(p)*r*.82),ground(X+cos(o)*r,Z+sin(o)*r*.82),[LIME,OLD,CREAM][k%3]);}}}
+  sceneryBatch(-44.5,-307,40,true);
+  // Cairns on the side of the gorge.
+  for(const [i,j] of [[-6.62,-41.5],[-6.58,-45.5],[-6.6,-48.5]]){const [x,Z]=cellCentre(i,j);let y=height(x,Z)-.06;for(let q=0;q<5;q++){const r=.44-.075*q,h=.2-.02*q;sphere(x+rnd(-.05,.05),y+h*.6,Z+rnd(-.05,.05),r,h,r*.9,[OLD,LIME,CREAM][(q+(j|0)+99)%3],7,3);y+=h*1.15;}}
+  sceneryBatch(-41.6,-307,32);
+ }
+
+ // 20. A hollow of white flowers. From afar its rim is a white line on the hill; within, the near ground rises on every side,
+ // and nothing is left but flowers and sky.
+ {
+  const [x,z]=cellCentre(...NORTHLAND.hollow.at),{crest}=NORTHLAND.hollow,white=['f7f4ea','ece9dd','fffdf5','e4e4da'].map(hex),stem=hex('8ea586');
+  const bloom=(X,Z,s,l,n)=>{const y=height(X,Z),a=rnd(0,PI*2),tx=rnd(-.12,.12)*l,tz=rnd(-.12,.12)*l,o=[X+tx,y+l,Z+tz],c=white[(X*7+Z*3+900|0)%4];tri([X-.012,y-.02,Z],[X+.012,y-.02,Z],o,stem);for(let k=0;k<n;k++){const p=a+k/n*PI*2,w=PI/n*.86;tri(o,[o[0]+cos(p-w)*s,o[1]+s*.34,o[2]+sin(p-w)*s],[o[0]+cos(p+w)*s,o[1]+s*.34,o[2]+sin(p+w)*s],c);}};
+  // Close on the rim, in drifts on the slopes, a few on the outer side.
+  const drifts=Array.from({length:22},()=>[rnd(0,PI*2),rnd(3.4,10.5),rnd(.9,2.1)]);
+  for(let k=0;k<900;k++){const a=rnd(0,PI*2),d=crest+rnd(-2.3,2.3)*rnd(.3,1);bloom(x+cos(a)*d,z+sin(a)*d,rnd(.11,.19),rnd(.16,.4),k%3?4:5);}
+  for(const [a,d,r] of drifts)for(let k=0;k<26;k++){const b=rnd(0,PI*2),q=r*Math.sqrt(rnd(0,1));bloom(x+cos(a)*d+cos(b)*q,z+sin(a)*d+sin(b)*q,rnd(.12,.2),rnd(.18,.44),5);}
+  for(let k=0;k<520;k++){const a=rnd(0,PI*2),d=14+9*rnd(0,1)**1.6;bloom(x+cos(a)*d,z+sin(a)*d,rnd(.11,.17),rnd(.14,.3),4);}
+  for(let k=0;k<420;k++){const a=rnd(0,PI*2),d=rnd(1.5,14.5),X=x+cos(a)*d,Z=z+sin(a)*d,y=height(X,Z),b=rnd(0,PI),h=rnd(.16,.4),w=rnd(.02,.035);tri([X-cos(b)*w,y-.02,Z-sin(b)*w],[X+cos(b)*w,y-.02,Z+sin(b)*w],[X+rnd(-.09,.09),y+h,Z+rnd(-.09,.09)],LEAF[k%4]);}
+  sceneryBatch(x,z,24);
+ }
+
+ // 24. Stones across the still pool behind the spit, one bend after another. An older footbridge has left its posts beside them.
+ {
+  const S=NORTHLAND.stones,way=S.way.map(c=>cellCentre(...c)),[ox,oz]=north.poolAt,wet=hex('8e9791');
+  const stone=(X,Z,r,top)=>{const n=9,a=rnd(0,1),rim=[],low=[];for(let k=0;k<n;k++){const p=a+k/n*PI*2,q=r*rnd(.86,1.08);rim.push([X+cos(p)*q,top-.05,Z+sin(p)*q*.92]);low.push([X+cos(p)*q*1.07,-.35,Z+sin(p)*q*.98]);}const c=[LIME,OLD,CREAM][(X*3+Z*5+1200|0)%3];for(let k=0;k<n;k++){const e=(k+1)%n;tri([X,top,Z],rim[e],rim[k],c);quad(rim[k],rim[e],low[e],low[k],wet);}};
+  for(let n=1;n<way.length;n++){const [a,b]=[way[n-1],way[n]];for(let k=0;k<5;k++){const t=k/5,X=a[0]+(b[0]-a[0])*t,Z=a[1]+(b[1]-a[1])*t;if(height(X,Z)>S.level-.02)continue;const u=(b[0]-a[0])/C,v=(b[1]-a[1])/C,o=k?rnd(-.13,.13):0;stone(X-v*o,Z+u*o,k?rnd(.52,.64):.92,S.level);}}
+  // A last stone for the end that lies on the sand, and two that nobody steps on.
+  for(const [i,j,r] of [[20.42,-22.7,.42],[21.6,-22.35,.36],[22.45,-22.5,.4]])stone(...cellCentre(i,j),r,.16);
+  POOL_POSTS.forEach(([i,j,r,h],n)=>{const [X,Z]=cellCentre(i,j),bed=height(X,Z),lean=.05*sin(n*2.3);branch([X-lean*.6,bed-.2,Z],[X+lean,h,Z+lean*.5],r,PALE);sphere(X+lean,h,Z+lean*.5,r*1.02,r*.5,r*1.02,CREAM,7,2);branch([X,-.05,Z],[X+lean*.05,.16,Z],r*1.04,wet);});
+  // One pair still carries its beam.
+  {const [[a,b],[c,d]]=[POOL_POSTS[0],POOL_POSTS[1]].map(([i,j])=>cellCentre(i,j)),u=(c-a)*.18,v=(d-b)*.18;branch([a-u,2.3,b-v],[c+u,2.26,d+v],.09,WOOD);}
+  // Dry grass on the spit.
+  for(let k=0;k<70;k++){const t=rnd(0,1)*(north.line.length-1),q=min(north.line.length-2,Math.floor(t)),f=t-q,[a,b]=[north.line[q],north.line[q+1]],X=a[0]+(b[0]-a[0])*f+rnd(-1.9,1.9),Z=a[1]+(b[1]-a[1])*f+rnd(-1.9,1.9);if(height(X,Z)>.5)spray(X,height(X,Z)-.03,Z,5,rnd(.25,.45),.028,1.1);}
+  sceneryBatch(ox,oz,34);
+ }
  void cone;
 }
 
@@ -2357,6 +2500,7 @@ uniform float uTime,uWater,uFogScale,uShade;uniform vec3 uFog,uEye,uMoon,uZenith
 ${cloudShade}
 ${bowlShade(...BYWAYS.bowl.map((n,k)=>GRID_ORIGIN[k]+n*CELL))}
 ${leafShade(...ROOTS,terrainHeight(...ROOTS)+5.2)}
+${stillWater(northGround())}
 void main(){
  float facing=abs(dot(normalize(vN),normalize(vec3(-.4,.85,.3))));
  vec3 col=vC*(.71+.29*facing);
@@ -2373,6 +2517,7 @@ void main(){
   float path=smoothstep(.991,1.,parallel+.0018*wave);
   float silver=path*(.035+.18*smoothstep(.36,.92,ripple+.42*wave));
   col+=vec3(1.,.98,.89)*silver*(1.-smoothstep(.28,.69,abs(ray.y)));
+  col=stillWater(col,vP.xz,ray,uFog,uZenith,uTime);
  }else{
   col+=mix((uZenith-vec3(.42,.42,.36))*.078,vec3(.016,.012,.005),facing);
  }
@@ -2523,7 +2668,9 @@ function terrainColor(x,z){
 
  if(h>=1.8)col=landscapeColor(x,z,col);
  const wr=watariRegionAt(x,z);if(x>96&&wr){const colors={watariCoast:'ddd7be',watariForest:'688c6f',watariRed:'b77961',watariFlowers:'a6b780',watariCanal:'99aaa7',watariLibrary:'a9a0b3',watariTemple:'c5b498',watariStars:'7c8b9a',watariCliff:'9caeac'};col=hex(h<1.5?'d2c8b0':colors[wr.id]);}
- const v=x>64&&z>=-128?(Math.sin(x*13.17+z*47.31)*43758.5453%1)*.012:rnd(-.012,.012);return col.map(c=>clamp(c+v,0,1));
+ // The hollow in the north (D039): the turf turns pale where the flowers stand close, so its rim is a white line from afar.
+ const north=northGround();if(north&&terrainStep(x,z)===2&&z<-128){const d=north.ring(x,z);col=tintBlend(col,hex('f3f0e6'),.92*smooth(9.5,11.8,d)*(1-smooth(15.5,19.5,d)));col=tintBlend(col,hex('b9b39d'),(1-smooth(.1,.42,h))*(1-smooth(3,6,north.beyondPool(x,z))));}
+ const v=x>64&&(z>=-128||terrainStep(x,z)===2)?(Math.sin(x*13.17+z*47.31)*43758.5453%1)*.012:rnd(-.012,.012);return col.map(c=>clamp(c+v,0,1));
 }
 // Clip path ribbons to the exact ground triangles: continuous paths without hovering over hills.
 const roadSegments=[];
@@ -2555,11 +2702,18 @@ for(let tz=WORLD_BOUNDS.minZ;tz<WORLD_BOUNDS.maxZ;tz+=64)for(let tx=WORLD_BOUNDS
  // Preserve two-metre detail in the original island, with a light eight-metre distant mesh.
  const step=tx>=-64&&tx<320&&tz>=-128?2:8;
  const tileRoads=roadSegments.filter(r=>r.maxX>=tx&&r.minX<=tx+64&&r.maxZ>=tz&&r.minZ<=tz+64);
- for(let z=tz;z<tz+64;z+=step)for(let x=tx;x<tx+64;x+=step){
+ const patch=(x,z,step)=>{
   const a=[x,terrainHeight(x,z),z],b=[x+step,terrainHeight(x+step,z),z],c=[x+step,terrainHeight(x+step,z+step),z+step],d=[x,terrainHeight(x,z+step),z+step];
   // The bridge is an elevated structural floor above water, never a terrain embankment.
-  if(Math.max(a[1],b[1],c[1],d[1])<-.2)continue;
+  if(Math.max(a[1],b[1],c[1],d[1])<-.2)return;
   tri(a,d,b,terrainColor(x+step/3,z+step/3));tri(b,d,c,terrainColor(x+step*.66,z+step*.66));
+ };
+ for(let z=tz;z<tz+64;z+=step)for(let x=tx;x<tx+64;x+=step){
+  if(terrainStep(x+step/2,z+step/2)===step){patch(x,z,step);continue;}
+  // Finer ground in the north (D039). The two random numbers the old, coarse square took are still taken, so that everything
+  // that is scattered after it stays where it has always been.
+  if(Math.max(landBefore(x,z),landBefore(x+step,z),landBefore(x+step,z+step),landBefore(x,z+step))>=-.2){rnd();rnd();}
+  for(let b=0;b<step;b+=2)for(let a=0;a<step;a+=2)patch(x+a,z+b,2);
  }
  if(data.length)terrainChunks.push({...batch(),x:tx+32,z:tz+32,r:46});
  for(let z=tz;z<tz+64;z+=step)for(let x=tx;x<tx+64;x+=step)for(const road of tileRoads){
@@ -3132,7 +3286,7 @@ const hangings=[],falls=[];
 if(GRID_MODE)buildByways({box,cone,sphere,branch,quad,tri,height:terrainHeight,hex,sceneryBatch,addBox,addCircle,cellCentre,CELL,hang:(x,y,z,phase,yaw=0,swing=1)=>hangings.push({...batch(),x,z,r:2,offset:new Float32Array([x,y,z]),phase,yaw,swing}),
  turn:(x,y,z,r,rate)=>movingSails.push({...batch(),x,z,r,offset:new Float32Array([x,y,z]),phase:0,rate}),
  fall:(x,y,z,period,speed,r)=>falls.push({...batch(),x,z,r,offset:new Float32Array([x,y,z]),top:y,period,speed})});
-if(GRID_MODE)buildNorthways({box,cone,sphere,branch,quad,tri,height:terrainHeight,hex,sceneryBatch,addBox,addCircle,cellCentre,CELL});
+if(GRID_MODE)buildNorthways({box,cone,sphere,branch,quad,tri,height:terrainHeight,hex,sceneryBatch,addBox,addCircle,cellCentre,CELL,north:northGround()});
 buildWatariScenery({box,cone,sphere,branch,torus,quad,tri,height,hex,sceneryBatch,addBox,addCircle,WALL_MARGIN,claimCell:GRID_MODE?claimCell:null,routeDistance:watariRouteDistance});
 
 // Low wooden fences run along stretches of the grid roads, so a road reads as a path to follow. They stand on the cell
@@ -3245,7 +3399,7 @@ if(GRID_MODE){
 }
 for(const [x,z,y] of [[-66,14,30],[-345,-330,65],[1105,-680,85]])seabirds.push({x,z,y,r:65,offset:new Float32Array(3)});
 const RUN_SPEED=CRUISE_SPEED,GREETING_RADIUS=4.8;
-const collisionWorld=new CollisionWorld(obstacles,{height,walkable});
+const collisionWorld=new CollisionWorld(obstacles,{height,walkable,floor:onFloor});
 const player=createMotionState(8,30,.25);player.y=height(8,30)+1.65;
 // Grid cells are 3 m, centred on the landing; the walker faces north up the island.
 let walker=GRID_MODE?new GridWalker(collisionWorld,{origin:GRID_ORIGIN,cell:CELL,heading:0,clearance:GRID_CLEARANCE,exempt:(i,j)=>roadCells.has(i+','+j)}):null;
@@ -3253,7 +3407,10 @@ if(walker){player.yaw=walker.yaw;player.y=walker.y;}
 // D025: districts of 20 x 20 cells, as a dungeon has floors. Each border is a hedge, open only at gates: wherever a road
 // crosses, and wherever else the ground beyond could not otherwise be reached. Watari keeps its own authored layout beyond
 // its bridge, so no border runs through it. A hedge maze with a folk-art centrepiece stands in one district.
-const watariCells=new Map(),watariCell=(i,j)=>{const k=i+','+j;let v=watariCells.get(k);if(v===undefined){const [x,z]=cellCentre(i,j);v=!!watariRegionAt(x,z);watariCells.set(k,v);}return v;};
+// The spit of sand in the north (D039) reaches into the strip of sea that counts as Watari; whoever walks there is still in the
+// north, under its sky.
+const WATARI_NORTH=GRID_ORIGIN[1]-20.5*CELL,watariHere=(x,z,current)=>GRID_MODE&&z<WATARI_NORTH?null:watariRegionAt(x,z,current);
+const watariCells=new Map(),watariCell=(i,j)=>{const k=i+','+j;let v=watariCells.get(k);if(v===undefined){const [x,z]=cellCentre(i,j);v=!!watariHere(x,z);watariCells.set(k,v);}return v;};
 const crossesArea=(i,j,ni,nj)=>areaKey(i,j)!==areaKey(ni,nj)&&!watariCell(i,j)&&!watariCell(ni,nj);
 // The suspended dial. A small independent circuit on the slope east of the maze.
 // Local coordinates run east and south. Paths are bidirectional even on the first visit.
@@ -3488,7 +3645,7 @@ if(GRID_MODE){
  });
 }
 const areaRegionAt=(x,z)=>{const [i,j]=cellIndex(x,z);return areaRegions.get(areaKey(i,j))||SHORE_REGION;};
-const regionTracker=new RegionTracker(GRID_MODE?.45:.7,GRID_MODE?(x,z,current)=>watariRegionAt(x,z,current)||areaRegionAt(x,z):undefined),skyMood={low:new Float32Array(SHORE_REGION.sky[0]),high:new Float32Array(SHORE_REGION.sky[1]),fog:1,stars:0,clouds:0},announcedRegions=new Set();
+const regionTracker=new RegionTracker(GRID_MODE?.45:.7,GRID_MODE?(x,z,current)=>watariHere(x,z,current)||areaRegionAt(x,z):undefined),skyMood={low:new Float32Array(SHORE_REGION.sky[0]),high:new Float32Array(SHORE_REGION.sky[1]),fog:1,stars:0,clouds:0},announcedRegions=new Set();
 let music=null;
 function announceRegion(region){if(!announcedRegions.has(region.id)&&showNotice('place','region:'+region.id,region.name,region.en,FEEL.words.place))announcedRegions.add(region.id);}
 function updateRegion(dt){
@@ -8423,7 +8580,7 @@ const inCell=(x,z,[i,j])=>GRID_MODE&&cellIndex(x,z).join()===i+','+j;
 const paved=(x,z)=>inCell(x,z,BYWAYS.cloister)||[-1,0,1].some(d=>inCell(x,z,[BYWAYS.glasshouse[0]+d,BYWAYS.glasshouse[1]]));
 function surfaceAt(x,z){
  if(stage)return stage.surfaceAt(x,z);
- if(onWatariBridge(x,z)||paved(x,z))return 'stone';
+ if(onWatariBridge(x,z)||onFloor(x,z)||paved(x,z))return 'stone';
  if((Math.abs(x-sx)<2.35&&Math.abs(z-sz)<1.9)||steppingStones.some(([a,b])=>((x-a)/.38)**2+((z-b)/.29)**2<1))return 'stone';
  if(height(x,z)<1.05||onRoad(x,z))return 'sand';
  return 'grass';
@@ -8494,7 +8651,7 @@ let nextRing=2,rings=0;
 const RUNNING_WATER=GRID_MODE?[[...cellCentre(...BYWAYS.aqueduct[4]),.8],[...cellCentre(...BYWAYS.wheel),1],[...cellCentre(...BYWAYS.aqueduct[2]),.35]]:[];
 const PINWHEEL_SAILS=GRID_MODE?[[PINWHEELS[0],PINWHEELS[1]-CELL,4,.3],[PINWHEELS[0],PINWHEELS[1]+CELL,6,1.4]]:[];
 // Further north (D038) the wind is heard in the clefts of the wall, and in the crown of the great tree.
-const CLEFTS=GRID_MODE?NORTHWAYS.clefts.map((j,k)=>[...cellCentre(NORTHWAYS.wall,j),[.8,1,.6][k],k*2.1]):[],CROWN=GRID_MODE?[...ROOTS,1,.8]:null;
+const CLEFTS=GRID_MODE?NORTHWAYS.clefts.map((j,k)=>[...cellCentre(NORTHWAYS.wall,j),[.8,1,.6][k],k*2.1]).concat([[...cellCentre(...NORTHWAYS.lookout),.9,4.4]]):[],CROWN=GRID_MODE?[...ROOTS,1,.8]:null;
 let nearLoops=null,nearTick=0,paddle=0,knocks=0;const nearLevels={water:0,sails:0,wind:0,leaves:0};
 function openNearSounds(){
  if(!GRID_MODE)return;

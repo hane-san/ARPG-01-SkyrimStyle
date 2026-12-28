@@ -64,7 +64,8 @@ test('the cape is another shape from every shore, and the plates tell the truth'
   const s=same(drawn,seen[n]);assert.ok(s>.9,'plate '+n+' '+s);});
 });
 test('each piece lies inside the circle it is culled by, and all of it is light',()=>{
- for(const b of made.batches)assert.ok(b.far<=b.r,JSON.stringify(b));const weight=made.batches.reduce((n,b)=>n+b.corners,0);assert.ok(weight>30000&&weight<90000,weight+' corners');
+ for(const b of made.batches)assert.ok(b.far<=b.r,JSON.stringify(b));const weight=made.batches.reduce((n,b)=>n+b.corners,0);// Six places by now (D039), and none of them heavier than the lookout or the hollow.
+ assert.ok(weight>30000&&weight<130000,weight+' corners');for(const b of made.batches)assert.ok(b.corners<40000,JSON.stringify(b));
  assert.equal(made.hung.length+made.turning.length+made.falling.length,0);
 });
 test('building twice gives the same place, and the shade of the leaves is one GLSL function',()=>{

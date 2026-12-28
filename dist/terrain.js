@@ -1,4 +1,5 @@
 const {watariRoutes,WATARI_PLACES,watariLandHeight,onWatariBridge,watariDeckHeight,configureWatariBridge}=await import('./watari.js'+new URL(import.meta.url).search);
+const {NORTHLAND,northland}=await import('./northland.js'+new URL(import.meta.url).search);
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 // A continuous loop connects the old shrine to four different northern landscapes.
@@ -57,8 +58,10 @@ function rawHeight(x,z){return Math.max(legacyRawHeight(x,z),watariLandHeight(x,
 // Grid travel (D020) reshapes only the detailed first area: a little more relief and a few new landforms near the
 // landing (dunes, a lookout knoll, a small pond), then every cell becomes a level step joined to its neighbours by
 // a soft ramp, so the ground matches the one-cell walk. Free walking (?grid=0) keeps the original island exactly.
-let gridTerrainSpec=null;const TERRACE=.9;
-export function useGridTerrain(origin,cell){gridTerrainSpec={ox:origin[0],oz:origin[1],cell};coarseHeights.fill(NaN);fineHeights.fill(NaN);configureWatariBridge(terrainHeight);}
+let gridTerrainSpec=null,north=null;const TERRACE=.9;
+export function useGridTerrain(origin,cell){gridTerrainSpec={ox:origin[0],oz:origin[1],cell};north=null;for(const kept of [coarseHeights,fineHeights,northHeights])kept.fill(NaN);
+ // The northern byways change the ground there (D039). The deck starts flush with the land as it was.
+ north=northland(origin,cell,terrainHeight);for(const kept of [coarseHeights,fineHeights,northHeights])kept.fill(NaN);configureWatariBridge(terrainHeight);}
 export const START_LANDFORMS=Object.freeze({
  dunes:[[17,22,6,4,1.5],[-5,21,5,3.5,1.2],[2,26,3.5,3,.7]],
  knoll:[27,-2,8,7,2.4],
@@ -76,7 +79,8 @@ function startBase(x,z){
 }
 function gridShaped(x,z){
  const g=gridTerrainSpec;
- if(!g||x<-64||x>64||z<-128||z>64)return rawHeight(x,z);
+ if(!g)return rawHeight(x,z);
+ if(x<-64||x>64||z<-128||z>64)return north?north.ground(x,z,rawHeight(x,z)):rawHeight(x,z);
  // Everything blends back to the original island over the last ten metres of the detailed area, so no seam shows.
  const raw=rawHeight(x,z),fade=smooth(0,10,Math.min(x+64,64-x,z+128,64-z));if(fade<=0)return raw;
  const base=startBase(x,z);if(base<.25)return raw+(base-raw)*fade;
@@ -89,18 +93,27 @@ function gridShaped(x,z){
  return raw+(shaped-raw)*fade;
 }
 // The collision surface uses the same triangles as the mesh. Camera height never chases a different floor.
-export function terrainStep(x,z){return x>=-64&&x<=320&&z>=-128&&z<=64?2:8;}
+const [NX0,NX1,NZ0,NZ1]=NORTHLAND.fine,inNorth=(x,z)=>north!==null&&x>=NX0&&x<=NX1&&z>=NZ0&&z<=NZ1;
+export function terrainStep(x,z){return x>=-64&&x<=320&&z>=-128&&z<=64||inNorth(x,z)?2:8;}
 // Static grid vertices are shared by drawing, collision and camera height. About 0.3 MB, no per-frame map churn.
 const coarseColumns=(WORLD_BOUNDS.maxX-WORLD_BOUNDS.minX)/8+2,coarseRows=(WORLD_BOUNDS.maxZ-WORLD_BOUNDS.minZ)/8+2;
-const coarseHeights=new Float64Array(coarseColumns*coarseRows).fill(NaN),fineHeights=new Float64Array(193*97).fill(NaN);
+const coarseHeights=new Float64Array(coarseColumns*coarseRows).fill(NaN),fineHeights=new Float64Array(193*97).fill(NaN),NORTH_COLUMNS=(NX1-NX0)/2+1,northHeights=new Float64Array(NORTH_COLUMNS*((NZ1-NZ0)/2+1)).fill(NaN);
 function sampledHeight(x,z){
  let cache,index;
  if(x%8===0&&z%8===0){const ix=(x-WORLD_BOUNDS.minX)/8,iz=(z-WORLD_BOUNDS.minZ)/8;if(ix>=0&&ix<coarseColumns&&iz>=0&&iz<coarseRows){cache=coarseHeights;index=iz*coarseColumns+ix;}}
  else if(x>=-64&&x<=320&&z>=-128&&z<=64){cache=fineHeights;index=((z+128)/2)*193+(x+64)/2;}
+ else if(inNorth(x,z)){cache=northHeights;index=((z-NZ0)/2)*NORTH_COLUMNS+(x-NX0)/2;}
  if(!cache)return gridShaped(x,z);
  let h=cache[index];if(Number.isNaN(h)){h=gridShaped(x,z);cache[index]=h;}return h;
 }
+// Along the edge of a fine block the ground follows the coarse triangles beside it, so no seam opens.
 function vertexHeight(x,z){
+ if(inNorth(x,z)){
+  // Two fine blocks meet here and need no coarse line between them.
+  if(z===NZ1&&x>NX0&&x<NX1)return sampledHeight(x,z);
+  if(z===NZ0||z===NZ1){const a=Math.floor(x/8)*8,t=(x-a)/8;return sampledHeight(a,z)*(1-t)+sampledHeight(a+8,z)*t;}
+  if(x===NX0||x===NX1){const a=Math.floor(z/8)*8,t=(z-a)/8;return sampledHeight(x,a)*(1-t)+sampledHeight(x,a+8)*t;}
+ }
  if(z===-128&&x>=-64&&x<=320){const a=Math.floor(x/8)*8,t=(x-a)/8;return sampledHeight(a,z)*(1-t)+sampledHeight(a+8,z)*t;}
  if((x===-64||x===64||x===320)&&z>=-128&&z<=64){const a=Math.floor(z/8)*8,t=(z-a)/8;return sampledHeight(x,a)*(1-t)+sampledHeight(x,a+8)*t;}
  return sampledHeight(x,z);
@@ -112,7 +125,10 @@ export function terrainHeight(x,z){
  const d=vertexHeight(ax+step,az+step);return d+(c-d)*(1-u)+(b-d)*(1-v);
 }
 configureWatariBridge(terrainHeight);
-export function height(x,z){return onWatariBridge(x,z)?watariDeckHeight(x,z):terrainHeight(x,z);}
+// A floor that carries the walker over the land: the bridge, the lookout and the stones in the pool. One height for one place.
+export const onFloor=(x,z)=>north!==null&&north.onFloor(x,z);
+export const northGround=()=>north,landBefore=rawHeight;
+export function height(x,z){return onWatariBridge(x,z)?watariDeckHeight(x,z):north?north.floor(x,z,terrainHeight(x,z)):terrainHeight(x,z);}
 export const MOON_DIRECTION=(()=>{const v=[-.3,.31,-.9],n=Math.hypot(...v);return v.map(x=>x/n)})();
 export function skyRay(u,v,yaw,aspect,fov=68){const t=Math.tan(fov*Math.PI/360),x=(u*2-1)*aspect*t,y=(v*2-1)*t,z=-1,c=Math.cos(yaw),s=Math.sin(yaw),ray=[c*x+s*z,y,-s*x+c*z],n=Math.hypot(...ray);return ray.map(a=>a/n);}
 export function walkable(x,z){return height(x,z)>.12;}
