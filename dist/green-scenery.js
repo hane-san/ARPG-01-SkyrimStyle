@@ -62,7 +62,7 @@ export function buildGreenScenery(){
  const mesh=(x,z,layer='solid')=>{const k=layer+':'+floor(x/SPAN)+','+floor(z/SPAN);let m=buckets.get(k);if(!m){m=new Mesh();m.sprays=true;m.layer=layer;buckets.set(k,m);}return m;};
  const single=(layer='solid')=>{const m=new Mesh();m.sprays=true;m.layer=layer;buckets.set(layer+':own'+buckets.size,m);return m;};
  const glow=(x,y,z,size,colour,kind=0)=>glows.push(x,y,z,size,colour[0],colour[1],colour[2],kind/4);
- const sign=(text,x,y,z,w,h,yaw=0,style='paint')=>signs.push({text,x,y,z,w,h,yaw,style});
+ const sign=(text,x,y,z,w,h,yaw=0,style='paint',fine=1)=>signs.push({text,x,y,z,w,h,yaw,style,fine});
  const WARM=hex('ffc982'),COOL=hex('a9ead2'),ROSE=hex('ffa6ae');
  const ground=(x,z)=>groundHeight(x/C,z/C);
  const kit={rnd,mesh,single,glow,sign,movers,people,sheer,glass,P,C,ground,WARM,COOL,ROSE,TERRAZZO,lanes:createLanes({cell:C,open:greenOpen,step:greenStep})};
@@ -124,7 +124,7 @@ export function buildGreenScenery(){
    // The heart of the crown is one solid shape: it hides the leaves behind it, which then cost nothing (D043).
    m.mat(LEAF,0,0,250).col(tone(leaves[n%3],.98)).ball(px,py,pz,r*size*.78,r*size*flat*.78,r*size*.78,6,3);
    mesh(x,z,'trim').mat(LEAF,0,0,rnd()*240).leaves(rnd,px,py,pz,r*size,r*size*flat,r*size,round(r*r*size*1.35+7),T.size*1.25*size**.4,leaves);mesh(x,z,'detail').mat(LEAF,0,0,rnd()*255).leaves(rnd,px,py,pz,r*size*1.05,r*size*flat*1.06,r*size*1.05,round(r*r*size*2.7+9),T.size*.82*size**.4,leaves);});
-  if(kind==='willow'){const t=mesh(x,z,'trim').mat(LEAF,0,0,3);for(let k=0;k<44;k++){const a=rnd()*PI*2,q=1.2+rnd()*2.4,X=x+cos(a)*q,Z=z+sin(a)*q,Y=y+h*(1.05-.1*rnd()),l=2.4+rnd()*2;t.col(leaves[k%3]);t.tri([X-.07,Y,Z],[X+.07,Y,Z],[X+(rnd()-.5)*.6,Y-l,Z+(rnd()-.5)*.6],[1,1,.8],[.1,.1,1]);}}
+  if(kind==='willow'){const t=mesh(x,z,'trim').mat(LEAF,0,0,3);for(let k=0;k<44;k++){const a=rnd()*PI*2,q=1.2+rnd()*2.4,X=x+cos(a)*q,Z=z+sin(a)*q,Y=y+h*(1.05-.1*rnd()),L=2.4+rnd()*2,l=q>2.5?min(L,max(.6,Y-ground(X,Z)-2.4)):L;/* over a way it ends above the head */t.col(leaves[k%3]);t.tri([X-.07,Y,Z],[X+.07,Y,Z],[X+(rnd()-.5)*.6,Y-l,Z+(rnd()-.5)*.6],[1,1,.8],[.1,.1,1]);}}
  }
  // Ivy over a wall patch: a sheet of leaves on the plane through (x,z) facing `yaw`.
  function ivy(x,y,z,yaw,w,h,count,leaves=LEAVES.ivy,layer='trim',size=.34){const m=mesh(x,z,layer).mat(LEAF,0,0,rnd()*255),nx=sin(yaw),nz=cos(yaw);for(let k=0;k<count;k++){const u=(rnd()-.5)*w*(1-.35*rnd()),v=rnd()*rnd()*h,s=size*(.6+.8*rnd()),X=x+nz*u+nx*.1,Z=z-nx*u+nz*.1,Y=y+v,a=rnd()*PI,c=cos(a)*s,d=sin(a)*s,o=.08+.18*rnd();m.col(tone(leaves[floor(rnd()*leaves.length)],.85+.3*rnd()));const at=(g,h)=>{const e=(g*c-h*d)*1.05,f=(g*d+h*c)*1.05;return [X+nz*e+nx*o*(h+1),Y+f,Z-nx*e+nz*o*(h+1)];};m.spray([at(-1,-1),at(1,-1),at(1,1),at(-1,1)],[nx,.3,nz],leaves.leaf??4);}}
@@ -446,7 +446,7 @@ export function buildGreenScenery(){
    for(const s of [-1,1]){const line=[];for(let k=0;k<=8;k++){const t=k/8,X=(i+a*t)*C+b*s*(W+.15),Z=(j+b*t)*C+a*s*(W+.15);line.push([X,ground(X,Z),Z]);}rail(mesh(i*C,j*C,'trim'),line,P.white,.95);}};
   for(let j=0;j<76;j++)for(let i=0;i<62;i++)for(const [a,b] of [[1,0],[0,1]]){if(!greenOpen(i,j)||!greenOpen(i+a,j+b)||planAt(i,j)!=='.'&&planAt(i,j)!=='='||planAt(i+a,j+b)!=='.')continue;if(abs(levelAt(i,j)-levelAt(i+a,j+b))>1.6)flight(i,j,a,b);}}
  // A low white fence along the top of every bank too steep to climb.
- for(let j=0;j<76;j++)for(let i=0;i<62;i++)for(const [a,b] of [[1,0],[0,1]]){const drop=levelAt(i,j)-levelAt(i+a,j+b);if(abs(drop)<=STEEP)continue;const up=drop>0?[i,j]:[i+a,j+b];if(!greenOpen(...up))continue;const e=drop>0?.40:.60,line=[];for(let k=0;k<=4;k++){const X=(i+a*e+b*(k/4-.5))*C,Z=(j+b*e+a*(k/4-.5))*C;line.push([X,ground(X,Z),Z]);}rail(mesh(i*C,j*C,'trim'),line,P.white,1.0);}
+ for(let j=0;j<76;j++)for(let i=0;i<62;i++)for(const [a,b] of [[1,0],[0,1]]){const drop=levelAt(i,j)-levelAt(i+a,j+b);if(abs(drop)<=STEEP)continue;const up=drop>0?[i,j]:[i+a,j+b];if(!greenOpen(...up))continue;const e=drop>0?.40:.60,stairs=b&&greenProps.some(p=>p.kind==='sunkenStairs'&&p.i===i&&p.j===j+2);for(const [q0,q1] of stairs?[[-.5,-.155],[.155,.5]]:[[-.5,.5]]){const line=[];for(let k=0;k<=4;k++){const q=q0+(q1-q0)*k/4,X=(i+a*e+b*q)*C,Z=(j+b*e+a*q)*C;line.push([X,ground(X,Z),Z]);}rail(mesh(i*C,j*C,'trim'),line,P.white,1.0);}}
 
  // ---- Beyond the fence ----
  {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {GREEN_CELL,GREEN_SIZE,GREEN_ARRIVAL,GREEN_ROOF,STREAM,greenReach,greenWorld,greenOpen,greenStep,greenHeight,greenRegions,greenRegionAt,greenResidents,greenProps,greenScenes,greenPlaces,greenParks,greenSlabs,FLAT_DEPTH,greenHalls,greenWays,greenPads,greenSurface,greenCorners,greenThickets,GREEN_PLAN,STEEP,POOL_LEVEL,pondDepth,hallAt,isRoof,isWater,isBuilt,planAt,rimDistance,wayAt} from '../dist/green-map.js';
+import {GREEN_CELL,GREEN_SIZE,GREEN_ARRIVAL,GREEN_ROOF,STREAM,greenReach,greenWorld,greenOpen,greenStep,greenHeight,greenRegions,greenRegionAt,greenResidents,greenProps,greenScenes,greenPlaces,greenParks,greenSecrets,greenTrails,greenSlabs,FLAT_DEPTH,greenHalls,greenWays,greenPads,greenSurface,greenCorners,greenThickets,GREEN_PLAN,STEEP,POOL_LEVEL,pondDepth,hallAt,isRoof,isWater,isBuilt,planAt,rimDistance,wayAt} from '../dist/green-map.js';
 import {levelAt,landHeight,LAND_STEP} from '../dist/green-land.js';
 import {GREEN_TRACKS,readBars,chordLine} from '../dist/green-music.js';
 import {TRACKS,RegionMusic} from '../dist/music.js';
@@ -114,6 +114,29 @@ test('paintings, open rooms and sheds: each picture hangs once, every torn gable
  });
 });
 
+test('the parks whose names the records keep are marked so, and the rest stay stand-ins',()=>{
+ const sure=greenParks.filter(p=>p.sure).map(p=>p.name).sort();
+ assert.deepEqual(sure,['かたつむり公園','二街区のトリム広場','四街区のトリム広場','多目的広場','新磯野公園','新磯野西公園','林間広場','緑道公園'].sort());
+ for(const [kind,park] of [['slabRing',1],['trim',3],['trim',7],['tentFrame',10],['kamado',10],['lanternRing',10],['tallSlide',19],['drums',19],['winterKeyaki',19],['nameStone',19]]){
+  const q=greenParks.find(p=>p.n===park);assert.ok(greenProps.some(p=>p.kind===kind&&Math.hypot(p.i-q.i,p.j-q.j)<9),kind+' stands in park '+park);}
+ assert.equal(greenProps.filter(p=>p.kind==='orangeShell').length,1);
+});
+
+test('twelve secrets wait where a way ends: one way in, the wonder straight ahead, words of their own, and marks that lead there',()=>{
+ assert.equal(greenSecrets.length,12);const HEADS=[[0,-1],[1,0],[0,1],[-1,0]];
+ for(const key of ['id','name','words'])assert.equal(new Set(greenSecrets.map(s=>s[key])).size,12,key);
+ assert.ok(new Set(greenSecrets.map(s=>greenRegionAt(s.i*GREEN_CELL,s.j*GREEN_CELL).id)).size>=7,'they lie all over the estate');
+ for(const s of greenSecrets){
+  assert.ok(has(s.i,s.j),s.id);const ways=HEADS.map(([x,y],h)=>greenStep(s.i,s.j,s.i+x,s.j+y)?h:-1).filter(h=>h>=0);
+  assert.equal(ways.length,1,s.id+' is the end of its way');assert.equal((ways[0]+2)%4,s.heading,s.id+' stands straight ahead of whoever comes in');
+  assert.ok(greenScenes.some(q=>q.id==='secret:'+s.id),s.id+' has its words');
+  const marks=greenTrails.filter(t=>t.id===s.id);assert.ok(marks.length>=1,s.id+' has a mark');
+  // Whoever follows the marks, and then the ways that have only one side left, comes nearer with every one of them.
+  const far=new Map([[s.i+','+s.j,0]]),line=[[s.i,s.j]];for(const [i,j] of line)for(const [x,y] of HEADS){const k=(i+x)+','+(j+y);if(!far.has(k)&&greenStep(i,j,i+x,j+y)){far.set(k,far.get(i+','+j)+1);line.push([i+x,j+y]);}}
+  for(const t of marks){assert.ok(has(t.i,t.j)&&!wayAt(t.i,t.j),'the mark lies on the ground');const [x,y]=HEADS[t.heading],here=far.get(t.i+','+t.j);assert.ok(here<=14,s.id);assert.equal(far.get((t.i+x)+','+(t.j+y)),here-1,s.id+' lies that way');assert.ok(t.seen>=0&&t.seen<4);}
+ }
+});
+
 test('the ordinary grid walker walks the terrace with the same steps and turns',()=>{
  const walker=new GridWalker(greenWorld,{origin:[0,0],cell:GREEN_CELL,...GREEN_ARRIVAL}),settle=()=>{for(let k=0;k<200&&walker.busy;k++)walker.update(1/60);};
  for(let k=0;k<4;k++){assert.equal(walker.command('forward'),'step');settle();}
@@ -158,6 +181,6 @@ test('the terrace is only fetched by the bus, says where its map comes from, and
  const source=name=>readFile(new URL('../dist/'+name,import.meta.url),'utf8'),[island,single]=await Promise.all(['island.js','nagi-standalone.html'].map(source)),shown=ISLANDS.find(i=>i.id==='green').book.credit[1];
  assert.ok(island.split('\n').filter(l=>/^const \{.*\}=await import\(/.test(l)).every(l=>!/green|stage/.test(l)));
  assert.equal(island.match(/import\('\.\/'\+id\+'\.js'/g).length,1);assert.ok(!single.includes("import('./green"));assert.ok(!single.includes("import('./stage"));
- for(const name of ['stage.js','green-land.js','green-map.js','green-parks.js','green-scenery.js','green-look.js','green-music.js','green.js'])assert.equal(single.split(' bay['+JSON.stringify(name)+']=').length,2,name+' once');
+ for(const name of ['stage.js','green-land.js','green-map.js','green-parks.js','green-secrets.js','green-scenery.js','green-look.js','green-music.js','green.js'])assert.equal(single.split(' bay['+JSON.stringify(name)+']=').length,2,name+' once');
  for(const credit of ['© OpenStreetMap contributors','ODbL','Overture Maps','標高データ'])assert.ok(shown.includes(credit),credit);assert.ok(single.includes(shown));
 });
