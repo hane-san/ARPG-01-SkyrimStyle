@@ -1,6 +1,6 @@
 """Gameplay regression checks: native touch gestures, motion, sound, and desktop keys."""
 import os,argparse,json,math,sys
-from kit import ENTRY,SPARING,add_code,launch,root,serve,side_by_side,sync_playwright
+from kit import ENTRY,PATIENCE,SPARING,add_code,launch,root,serve,side_by_side,sync_playwright
 parser=argparse.ArgumentParser();parser.add_argument('--url');parser.add_argument('--smoke',action='store_true');parser.add_argument('--greeting-only',action='store_true');parser.add_argument('--alone',action='store_true');args=parser.parse_args()
 # This is the entry point CI knows: without --alone it runs this file's own part beside everything that hangs on it (the
 # project-path rehearsal, the tuning panel and the parts of the far islands), each with a server and a browser of its own.
@@ -114,7 +114,7 @@ with sync_playwright() as p:
  page.close()
  # Real CDP touch events exercise pointer capture and cancellation on a mobile viewport.
  context=browser.new_context(viewport={'width':390,'height':844},device_scale_factor=1,is_mobile=True,has_touch=True)
- mobile=context.new_page();mobile.add_init_script("addEventListener('pointerdown',e=>window._lastMovementPointer=e.pointerId,true);");mobile.on('pageerror',lambda e:errors.append(str(e)))
+ mobile=context.new_page();mobile.add_init_script("addEventListener('pointerdown',e=>window._lastMovementPointer=e.pointerId,true);window._cancelled=0;addEventListener('pointercancel',()=>window._cancelled++,true);");mobile.on('pageerror',lambda e:errors.append(str(e)))
  add_code(mobile,SPARING);mobile.goto(free,wait_until='networkidle');mobile.wait_for_function('!!window.nagi',timeout=30000);mobile.screenshot(path=str(root/'mobile.png'))
  cdp=context.new_cdp_session(mobile)
  title=mobile.locator('h1').bounding_box();x=title['x']+30;y=title['y']+30
@@ -152,7 +152,9 @@ with sync_playwright() as p:
  # Downward drag backs up without changing facing; cancel also stops immediately.
  touch('touchStart',190,600);touch('touchMove',190,700);moved(mobile,forward,1.6)
  assert mobile.evaluate('nagi.position.yaw')==forward['yaw']
- touch('touchCancel');assert not mobile.evaluate('nagi.dragging');stopped(mobile)
+ # The browser answers "cancelled" at once, without waiting for the page (for "ended" it waits). So see it arrive first: this
+ # listener is older than the game's and hears the same event, and by the next question the game must have let go.
+ mobile.evaluate('_cancelled=0');touch('touchCancel');mobile.wait_for_function('_cancelled>0',timeout=PATIENCE);assert not mobile.evaluate('nagi.dragging');stopped(mobile)
  # Every sideways stroke turns in place, including modest strokes; no strafe/turn mode switch.
  turn_start=mobile.evaluate('nagi.position');steps=mobile.evaluate('nagi.footsteps');touch('touchStart',150,700);touch('touchMove',181,700)
  mobile.wait_for_function(f'nagi.position.yaw < {turn_start["yaw"]-.18}',timeout=30000)
