@@ -358,3 +358,27 @@ test('things drawn on the way are put beside the line between two cells, and sta
  assert.deepEqual(lanes.off(.1,-.3,1),[1,-1]);assert.deepEqual(createLanes({cell:10,origin:[5,7],open,step}).off(9,7.2,1),[9,8]);
  for(let k=0;k<400;k++){const x=k*.61%26-3,z=k*.37%16-3,[a,b]=lanes.off(x,z,1.2);assert.equal(lanes.on(a,b,1.19),false,`${x},${z} went to ${a},${b}`);}
 });
+
+test('a step may set out while a turn settles, and a turn begin while a step comes to rest (D042)',()=>{
+ const dt=1/60,play=(w,watch=()=>{})=>{let n=0;while(w.action&&n++<200){w.update(dt);watch(w);}};
+ // Forward asked for right behind a turn: it is refused while the view still swings, and taken long before it has landed.
+ const w=new GridWalker(flat(),{origin:[0,0]});w.command('turnRight');let t=0;
+ while(w.command('forward',{slow:true})===null){w.update(dt);t+=dt;assert.ok(t<TURN_SECONDS);}
+ assert.ok(t>TURN_SECONDS*.4&&t<TURN_SECONDS*.62,`sets out ${t.toFixed(2)} s after the flick, not ${TURN_SECONDS}`);
+ assert.ok(Math.abs(w.yaw+Math.PI/2)<.4,'the view has all but arrived: '+w.yaw);
+ // From there both go on together: the view keeps its own soft landing, and the feet keep to the line between the two cells.
+ let yaw=w.yaw,x=w.x,back=false;play(w,()=>{if(w.yaw>yaw+1e-9||w.x<x-1e-9)back=true;yaw=w.yaw;x=w.x;assert.equal(w.z,0);});
+ assert.equal(back,false);assert.deepEqual([w.i,w.j,w.x,w.z],[1,0,CELL,0]);assert.ok(Math.abs(w.yaw+Math.PI/2)<1e-12);assert.equal(w.tail,null);assert.deepEqual([w.steps,w.turns],[1,1]);
+ // The other way round: a turn during the last part of a step, which still lands on its cell to the millimetre.
+ const s=new GridWalker(flat(),{origin:[0,0]});s.command('forward',{slow:true});t=0;
+ while(s.command('turnLeft')===null){s.update(dt);t+=dt;assert.ok(t<.45);}
+ assert.ok(t<.45*.7,'turns '+t.toFixed(2)+' s into the step');play(s);assert.deepEqual([s.x,s.z,s.yaw,s.heading],[0,-CELL,Math.PI/2,3]);
+ // Turning on from there chains as before, and nothing ever overlaps with a third movement.
+ const c=new GridWalker(flat(),{origin:[0,0]});c.command('turnRight');while(c.command('forward')===null)c.update(dt);assert.equal(c.command('turnRight'),null);assert.equal(c.command('forward'),null);play(c);assert.deepEqual([c.i,c.heading],[1,1]);
+ // Against a wall it only bumps, and the view still arrives.
+ const b=new GridWalker(flat([],x=>x<3),{origin:[0,0]});b.command('turnRight');let said=null;while((said=b.command('forward'))===null)b.update(dt);assert.equal(said,'blocked');play(b);assert.deepEqual([b.i,b.x,b.z],[0,0,0]);assert.ok(Math.abs(b.yaw+Math.PI/2)<1e-12);
+ // A walk that is still gliding on to the next cell is not turned out of; it has to be let go first.
+ const g=new GridWalker(flat(),{origin:[0,0]});g.command('forward',{hold:true});for(let k=0;k<20;k++)g.update(dt);assert.equal(g.command('turnLeft'),null);g.easeOut();assert.equal(g.command('turnLeft'),null);
+ // Being set down somewhere else forgets what was still playing.
+ const m=new GridWalker(flat(),{origin:[0,0]});m.command('turnRight');while(m.command('forward')===null)m.update(dt);Object.assign(m,{action:null,i:5,j:5,x:5*CELL,z:5*CELL,heading:0,yaw:0});m.command('forward');play(m);assert.deepEqual([m.x,m.z,m.yaw],[5*CELL,4*CELL,0]);
+});

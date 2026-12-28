@@ -79,6 +79,7 @@ Linuxの共有ライブラリが不足する環境では、Playwrightの `instal
 ## 実装の境界と引継ぎ
 
 - 遊び心地の数字は `dist/feel.js` の1つの表、遠い島の登録は `dist/islands.js` の台帳。どこを触るかは [作り込みの手引き](BUILDING.md)。
+- `dist/pace.js`：端末が追いつかないとき、絵の細かさを1段ずつ下げ、余裕が戻れば上げる（全島共通、D042）。
 - `dist/movement.js`：描画から独立した入力・移動・継続加速・衝突。詳細は [移動基幹](movement-core.md)。
 - `dist/terrain.js`：地形・道・地名と静的頂点キャッシュ。描画・足元・カメラの高さを一致させる。
 - `dist/island.js`：WebGL、固定60Hzの移動との接続、島民・環境音・実移動に基づく足音。

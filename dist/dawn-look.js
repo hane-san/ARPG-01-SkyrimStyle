@@ -56,13 +56,16 @@ uniform vec3 uEye,uLight,uShade,uWestDir,uEastDir;uniform float uPower,uLamps,uF
 //SKY//
 ${NOISE}
 float line(float x,float w,float fw){float d=abs(fract(x-.5)-.5);return 1.-smoothstep(w,w+fw,d);}
+//ONLY//
 void main(){
+#ifdef MIRRORED
  if(uMirror<0.&&vP.y<0.)discard;
+#endif
  vec3 toEye=uEye-vec3(vP.x,vP.y*uMirror,vP.z);float dist=length(toEye);vec3 V=toEye/dist;
  vec3 N=normalize(vN);if(dot(N,V*vec3(1.,uMirror,1.))<0.)N=-N;
- vec3 col=vC.rgb;float kind=floor(vM.x+.5),seed=floor(vM.w+.5),glow=vC.a,gloss=0.,wet=0.,near=1.-smoothstep(40.,150.,dist),close=1.-smoothstep(5.,26.,dist),mid=1.-smoothstep(18.,75.,dist),glassy=0.,deep=uDawn.z;
+ vec3 col=vC.rgb;KIND float seed=floor(vM.w+.5),glow=vC.a,gloss=0.,wet=0.,near=1.-smoothstep(40.,150.,dist),close=1.-smoothstep(5.,26.,dist),mid=1.-smoothstep(18.,75.,dist),glassy=0.,deep=uDawn.z;
  vec2 uv=(vP.xz+N.xz*.9-uMapBox.xy)*uMapBox.zw;vec4 map=texture2D(uMap,uv),zone=texture2D(uZones,(vP.xz-uMapBox.xy)*uMapBox.zw);
- vec3 G=normalize(vN),aN=abs(G);vec2 wall=vec2(aN.x>aN.z?vP.z:vP.x,vP.y);if(kind>.5&&kind<1.5)wall.x=dot(vP.xz,normalize(vec2(G.z,-G.x)+1e-5));if(aN.y>.72)wall=vP.xz;
+ vec3 G=normalize(vN),aN=abs(G);vec2 wall=vec2(aN.x>aN.z?vP.z:vP.x,vP.y);if(WALL)wall.x=dot(vP.xz,normalize(vec2(G.z,-G.x)+1e-5));if(aN.y>.72)wall=vP.xz;
 #ifdef GL_OES_standard_derivatives
  float px=clamp(fwidth(wall.x)+fwidth(wall.y),.001,1.);
 #else
@@ -71,15 +74,15 @@ void main(){
  float grime=noise(wall*vec2(.55,.16))*.6+noise(wall*vec2(2.1,.5)+7.)*.4;
  if(kind<.5){ // painted wood and plaster: a = weathering, b = moss
   float worn=vM.y/255.,moss=vM.z/255.;col*=.88+.22*grime;if(near>.02){vec2 w=wall+wall.yx*vec2(.31,-.27);col*=1.+((noise(w*vec2(9.,2.1))-.5)*.14+(noise(w.yx*27.)-.5)*.10)*near;}
-  col=mix(col,vec3(.80,.76,.70)*(.8+.4*noise(wall*5.)),smoothstep(.70-worn*.5,.9-worn*.4,noise(wall*vec2(2.3,.9)+seed)*.55+noise(wall*vec2(15.,3.)+seed)*.45)*worn*.8);float m=smoothstep(.62-moss*.5,.8-moss*.4,noise(vP.xz*.5+vP.y*.35+3.)*.6+noise(wall*1.7)*.4);col=mix(col,vec3(.36,.52,.28)*(.75+.5*noise(wall*6.)),m*min(1.,moss*2.)*(.45+.55*max(N.y,0.)));wet=zone.b*.16*max(N.y,0.);
- }else if(kind<1.5){ // coral stone: a = 0 piled as it came, 1 cut into courses, 2 fitted like a tortoise shell; b = moss
+  if(worn>0.)col=mix(col,vec3(.80,.76,.70)*(.8+.4*noise(wall*5.)),smoothstep(.70-worn*.5,.9-worn*.4,noise(wall*vec2(2.3,.9)+seed)*.55+noise(wall*vec2(15.,3.)+seed)*.45)*worn*.8);if(moss>0.){float m=smoothstep(.62-moss*.5,.8-moss*.4,noise(vP.xz*.5+vP.y*.35+3.)*.6+noise(wall*1.7)*.4);col=mix(col,vec3(.36,.52,.28)*(.75+.5*noise(wall*6.)),m*min(1.,moss*2.)*(.45+.55*max(N.y,0.)));}wet=zone.b*.16*max(N.y,0.);
+ }else if(WALL){ // coral stone: a = 0 piled as it came, 1 cut into courses, 2 fitted like a tortoise shell; b = moss
   float style=vM.y,moss=vM.z/255.;vec2 bent=wall+vec2(noise(wall*2.3)-.5,noise(wall*2.3+9.)-.5)*.14;vec2 t=style<.5?bent*vec2(2.0,2.5):style<1.5?bent*vec2(.80,1.6):bent*vec2(1.12,1.2);float joint,tint;
   if(style>.5&&style<1.5){float row=floor(t.y);t.x+=hash(vec2(row,3.))*7.;float k=floor(t.x);vec2 f=fract(t);joint=min(min(f.x,1.-f.x)*1.6,min(f.y,1.-f.y)*.8);tint=hash(vec2(k,row));}
   else{vec2 i=floor(t),f=fract(t);float a=9.,b=9.;tint=0.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 g=vec2(float(x),float(y)),o=vec2(hash(i+g),hash(i+g+19.));float d=length((g+o*.8+.1-f)*vec2(1.,1.12));if(d<a){b=a;a=d;tint=hash(i+g+5.);}else b=min(b,d);}joint=(b-a)*.55;}
   float detail=1.-smoothstep(.05,.45,px);col*=mix(1.,.80+.34*tint,.35+.65*detail);col*=mix(vec3(1.),vec3(.50,.45,.42),smoothstep(.085,.012,joint)*detail*(1.-.5*smoothstep(60.,200.,dist)));col*=1.+.10*smoothstep(.05,.16,joint)*smoothstep(.34,.16,joint)*mid;float pits=grit(wall*13.),holes=grit(wall*21.);col*=1.-.20*smoothstep(.50,.72,pits)*mid;col*=1.-.36*smoothstep(.68,.78,holes)*close;col*=.88+.24*grime;
   float streak=noise(vec2(wall.x*1.1,vP.y*.07+seed));col=mix(col,vec3(.44,.45,.46),smoothstep(.56,.86,streak)*.42);float m=smoothstep(.60-moss*.4,.82-moss*.3,noise(wall*.8+31.)*.6+noise(wall*2.6)*.4);col=mix(col,vec3(.38,.52,.30)*(.7+.5*pits),m*min(1.,moss*2.4)*.8);
- }else if(kind<2.5){ // ground: b = floor kind; the map says where feet have made a lane
-  float f=floor(vM.z+.5);vec2 g1=mat2(.8,.6,-.6,.8)*vP.xz,g2=mat2(.28,.96,-.96,.28)*vP.xz;float fine=noise(g1*5.3)*.5+noise(g2*11.7)*.32+noise(g1.yx*23.)*.18,grain=noise(g2*37.)*.55+noise(g1*71.)*.45;
+ }else if(GROUND){ // ground: b = floor kind; the map says where feet have made a lane
+  float f=floor(vM.z+.5);vec2 g1=mat2(.8,.6,-.6,.8)*vP.xz,g2=mat2(.28,.96,-.96,.28)*vP.xz;float fine=.5,grain=.5;if(mid>0.)fine=noise(g1*5.3)*.5+noise(g2*11.7)*.32+noise(g1.yx*23.)*.18;if(close>0.)grain=noise(g2*37.)*.55+noise(g1*71.)*.45;
   float lane=smoothstep(.40,.60,map.a+(noise(vP.xz*.62)-.5)*.40+(noise(vP.xz*2.7)-.5)*.2+(fine-.5)*.14*mid);
   vec3 grass=col*(.80+.36*noise(vP.xz*.23))*(.88+.24*noise(vP.xz*3.7))*(1.+(fine-.5)*.42*mid+(grain-.5)*.42*close);vec3 sand=mix(vec3(.96,.895,.75),vec3(.89,.80,.64),noise(vP.xz*.31))*(1.+(fine-.5)*.10*mid+(grain-.5)*.22*close);
   if(f<.5){vec3 way=mix(vec3(.90,.84,.71),vec3(.78,.70,.56),noise(vP.xz*.5))*(1.+(fine-.5)*.18*mid+(grain-.5)*.24*close);col=mix(grass,way,lane);}
@@ -99,9 +102,11 @@ void main(){
   else if(f<8.5){vec3 soil=mix(vec3(.70,.50,.34),vec3(.56,.42,.30),fine)*(1.+.12*sin(vP.x*4.)*mid);vec3 way=mix(vec3(.88,.81,.68),vec3(.74,.64,.51),noise(vP.xz*.5))*(1.+(fine-.5)*.2*mid+(grain-.5)*.24*close);col=mix(mix(soil,grass,.55),way,lane);}
   else{ // star sand: every grain a small five-pointed skeleton
    col=sand*vec3(1.01,1.,1.02);vec2 t=vP.xz*6.,c=floor(t),p=fract(t)-.5-(vec2(hash(c),hash(c+31.))-.5)*.5;float an=atan(p.y,p.x)+hash(c+6.)*6.28,star=.17*(1.+.42*cos(an*5.));float on=step(.55,hash(c+9.))*smoothstep(star+.02,star-.02,length(p));col=mix(col,hash(c+2.)<.7?vec3(1.,.96,.84):vec3(1.,.80,.62),on*close*.9);glow=max(glow,on*close*uStars*.35*(.6+.4*sin(uTime*(.8+hash(c)*2.)+hash(c)*20.)));}
-  float pool=smoothstep(.50,.60,noise(vP.xz*.21+9.)*.6+noise(vP.xz*.83)*.28+.10*lane)*step(.7,N.y)*zone.b;wet=max(wet,max(pool,zone.b*.30));col*=1.-.26*zone.b;
+  if(zone.b>0.){float pool=smoothstep(.50,.60,noise(vP.xz*.21+9.)*.6+noise(vP.xz*.83)*.28+.10*lane)*step(.7,N.y)*zone.b;wet=max(wet,max(pool,zone.b*.30));col*=1.-.26*zone.b;}
  }else if(kind<3.5){ // leaves: thin enough for the light to come through
-  if(vM.y+vM.z>.5){vec4 spray=texture2D(uLeaves,vec2(vM.y,vM.z)/256.);if(spray.a<mix(.46,.20,smoothstep(14.,90.,dist)))discard;col*=mix(vec3(.46,.50,.60),vec3(1.18,1.14,1.0),spray.r/max(spray.a,.2));}
+#ifdef SPRAY
+  if(SPRAY){vec4 spray=texture2D(uLeaves,vec2(vM.y,vM.z)/256.);if(spray.a<mix(.46,.20,smoothstep(14.,90.,dist)))discard;col*=mix(vec3(.46,.50,.60),vec3(1.18,1.14,1.0),spray.r/max(spray.a,.2));}
+#endif
   col*=.88+.24*noise(vP.xz*1.7+vP.y*1.3);
  }else if(kind<4.5){float p=vM.y/255.;glow=max(glow,1.)*(1.-p*(.5+.5*sin(uTime*(3.+seed*.05)+seed)));
  }else if(kind<5.5){ // lacquer, pearl and water jars: a = metal, b = mother-of-pearl
@@ -125,7 +130,7 @@ void main(){
  }
  // Two suns are baked, a western and an eastern one; every part of the island has its own share of them.
  float sw=smoothstep(-1.2,1.4,vP.y-(map.r*70.-20.)),se=smoothstep(-1.2,1.4,vP.y-(map.b*70.-20.));vec3 L=normalize(vN);
- float west=max(0.,dot(N,uWestDir)),east=max(0.,dot(N,uEastDir));if(kind>2.5&&kind<3.5){west=.40+.42*abs(dot(L,uWestDir))+.34*pow(max(0.,dot(-V,uWestDir)),3.);east=.40+.42*abs(dot(L,uEastDir))+.34*pow(max(0.,dot(-V,uEastDir)),3.);}
+ float west=max(0.,dot(N,uWestDir)),east=max(0.,dot(N,uEastDir));if(LEAF){west=.40+.42*abs(dot(L,uWestDir))+.34*pow(max(0.,dot(-V,uWestDir)),3.);east=.40+.42*abs(dot(L,uEastDir))+.34*pow(max(0.,dot(-V,uEastDir)),3.);}
  float open=mix(map.g,1.,smoothstep(0.,14.,vP.y-zone.a*60.+20.-1.)),lit=sw*uWest+se*uEast;float sunny=west*sw*uWest+east*se*uEast;
   if(kind<3.){float fleck=smoothstep(.50,.66,grit(vP.xz*.72+vP.y*.3+vec2(uTime*.05,0.))*.62+grit(vP.xz*2.3-vec2(0.,uTime*.07))*.38);sunny+=fleck*(1.-map.g)*(1.-lit)*.75*clamp(uWest+uEast,0.,1.)*max(0.,N.y);}
  if(deep>.01){float s=.35+.65*max(0.,N.y);sunny=mix(sunny,s*(.55+1.5*web(vP.xz*.34+vP.y*.12,uTime))*smoothstep(-26.,-4.,vP.y),deep);open=mix(open,1.,deep);}
