@@ -53,7 +53,7 @@ vec3 stillWater(vec3 col,vec2 p,vec3 ray,vec3 low,vec3 high,float clock){
  if(still<=0.)return col;
  vec3 up=vec3(ray.x+.0035*sin(p.y*3.1+clock*.5),abs(ray.y)+.004*sin(p.x*1.7+p.y*2.3-clock*.4),ray.z+.0035*sin(p.x*2.7-clock*.45));
  float grazing=1.-smoothstep(.03,.6,abs(ray.y));
- col=mix(col,mix(low,high,smoothstep(.02,.5,up.y)),still*(.34+.5*grazing));
+ col=mix(col,mix(low,high,smoothstep(.02,.5,up.y))+uDusk*sunGlow(normalize(up)),still*(.34+.5*grazing));
  float post=0.;
  ${POOL_POSTS.map(([i,j,r,h])=>{const [x,z]=north.at([i,j]);return `post=max(post,mirrored(p,up,vec4(${f(x)},${f(z)},${f(r)},${f(h)})));`;}).join('\n ')}
  return mix(col,vec3(.50,.50,.47),post*still*(.45+.4*grazing));
