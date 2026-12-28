@@ -52,21 +52,24 @@ uniform vec3 uEye,uLight,uShade,uLightDir;uniform float uPower,uLamps,uFog,uMist
 // One small picture of chance, blended smoothly: a single lookup instead of four hashes, and calm in the distance.
 uniform sampler2D uNoise;float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return texture2D(uNoise,(i+f+.5)/256.).r;}
 float line(float x,float w,float fw){float d=abs(fract(x-.5)-.5);return 1.-smoothstep(w,w+fw,d);}
+//ONLY//
 void main(){
+#ifdef MIRRORED
  if(uMirror<0.&&vP.y<0.)discard;
+#endif
  vec3 toEye=uEye-vec3(vP.x,vP.y*uMirror,vP.z);float dist=length(toEye);vec3 V=toEye/dist;
  vec3 N=normalize(vN);if(dot(N,V*vec3(1.,uMirror,1.))<0.)N=-N;
- vec3 col=vC.rgb;float kind=floor(vM.x+.5),seed=floor(vM.w+.5),glow=vC.a,gloss=0.,wet=0.,near=1.-smoothstep(40.,150.,dist);
+ vec3 col=vC.rgb;KIND float seed=floor(vM.w+.5),glow=vC.a,gloss=0.,wet=0.,near=1.-smoothstep(40.,150.,dist);
  vec4 map=texture2D(uMap,(vP.xz+N.xz*1.7-uMapBox.xy)*uMapBox.zw);
- vec3 G=normalize(vN),aN=abs(G);vec2 wall=kind>.5&&kind<1.5?vec2(dot(vP.xz,normalize(vec2(G.z,-G.x)+1e-5)),vP.y):vec2(aN.x>aN.z?vP.z:vP.x,vP.y);if(aN.y>.72)wall=vP.xz;
+ vec3 G=normalize(vN),aN=abs(G);vec2 wall=WALL?vec2(dot(vP.xz,normalize(vec2(G.z,-G.x)+1e-5)),vP.y):vec2(aN.x>aN.z?vP.z:vP.x,vP.y);if(aN.y>.72)wall=vP.xz;
  float grime=noise(wall*vec2(.55,.16))*.6+noise(wall*vec2(2.1,.5)+7.)*.4;
  if(near>.02&&kind<1.5){vec2 w=wall+wall.yx*vec2(.31,-.27);col*=1.+((noise(w*8.3)-.5)*.16+(noise(w.yx*27.)-.5)*.16)*near;}
  if(kind<.5){ // painted concrete and metal: a = rust, b = moss
   float rust=vM.y/255.,moss=vM.z/255.;
   col*=.84+.3*grime;
-  float r=smoothstep(.72-rust*.62,.86-rust*.5,noise(wall*vec2(.8,.3)+seed)*.65+noise(wall*3.1)*.35);col=mix(col,vec3(.47,.25,.15)*(.7+.6*noise(wall*5.)),r*min(1.,rust*2.2)*near*.9+r*rust*(1.-near)*.7);
-  float m=smoothstep(.62-moss*.5,.8-moss*.4,noise(vP.xz*.5+vP.y*.35+3.)*.6+noise(wall*1.7)*.4);col=mix(col,vec3(.37,.45,.25)*(.75+.5*noise(wall*6.)),m*min(1.,moss*2.)*(.45+.55*max(N.y,0.)));
- }else if(kind<1.5){ // a wall of windows: a = style, b = storey height, c = seed
+  if(rust>0.){float r=smoothstep(.72-rust*.62,.86-rust*.5,noise(wall*vec2(.8,.3)+seed)*.65+noise(wall*3.1)*.35);col=mix(col,vec3(.47,.25,.15)*(.7+.6*noise(wall*5.)),r*min(1.,rust*2.2)*near*.9+r*rust*(1.-near)*.7);}
+  if(moss>0.){float m=smoothstep(.62-moss*.5,.8-moss*.4,noise(vP.xz*.5+vP.y*.35+3.)*.6+noise(wall*1.7)*.4);col=mix(col,vec3(.37,.45,.25)*(.75+.5*noise(wall*6.)),m*min(1.,moss*2.)*(.45+.55*max(N.y,0.)));}
+ }else if(WALL){ // a wall of windows: a = style, b = storey height, c = seed
   float style=vM.y,storey=vM.z/20.,bay=style<.5?3.1:style<1.5?1.9:style<2.5?2.7:3.8;
   vec2 g=vec2(wall.x/bay+seed*.37,(vP.y-3.)/storey),id=floor(g),f=fract(g);
 #ifdef GL_OES_standard_derivatives
@@ -89,14 +92,14 @@ void main(){
    pane*=1.-curtain*.22*sin(q.x*42.)*near;pane=mix(pane,vec3(.16,.2,.13),sill*near);pane=mix(pane,col*.62,sash*near);}
   float on=step(1.-(.05+.13*uLamps),h2)*(1.-gone)*step(.18,hash(id.yy+seed));float flick=h>.93?.55+.45*sin(uTime*7.+h*60.)*sin(uTime*2.3):1.;
   col=mix(col,pane,win);glow=max(glow,on*win*(.55+.45*uLamps)*flick);if(on>.5){vec2 q=(f-r.xz)/(r.yw-r.xz);float room=(.80+.28*smoothstep(1.,.1,length(q-vec2(.5,.86))))*(1.-near*.42*max(line(q.x,.022,fw.x*1.6),line(q.x+.5,.016,fw.x*1.6)))*(1.-near*.16*step(.5,fract(h*5.))*(.5+.5*sin(q.x*46.)))*(1.-near*.5*smoothstep(.16,.1,q.y+.05*sin(q.x*19.+h*40.)));col=mix(col,mix(vec3(1.,.77,.44),vec3(.72,.92,.86),step(.82,h))*room,win);}
- }else if(kind<2.5){ // ground: b = floor kind; the map carries roads and hollows where rain stays
-  vec2 g1=mat2(.8,.6,-.6,.8)*vP.xz,g2=mat2(.28,.96,-.96,.28)*vP.xz;float fine=noise(g1*5.3)*.5+noise(g2*11.7)*.32+noise(g1.yx*23.)*.18,grain=noise(g2*37.)*.55+noise(g1*71.)*.45,close=1.-smoothstep(5.,26.,dist),mid=1.-smoothstep(18.,75.,dist);
+ }else if(GROUND){ // ground: b = floor kind; the map carries roads and hollows where rain stays
+  vec2 g1=mat2(.8,.6,-.6,.8)*vP.xz,g2=mat2(.28,.96,-.96,.28)*vP.xz;float close=1.-smoothstep(5.,26.,dist),mid=1.-smoothstep(18.,75.,dist),fine=.5,grain=.5;if(mid>0.)fine=noise(g1*5.3)*.5+noise(g2*11.7)*.32+noise(g1.yx*23.)*.18;if(close>0.)grain=noise(g2*37.)*.55+noise(g1*71.)*.45;
   float paved=smoothstep(.40,.60,map.a+(noise(vP.xz*.62)-.5)*.62+(noise(vP.xz*2.7)-.5)*.24+(fine-.5)*.16*mid);
   float floorKind=floor(vM.z+.5);
-  vec3 wild=col*(.76+.44*noise(vP.xz*.23))*(.84+.30*noise(vP.xz*3.7))*(1.+(fine-.5)*.42*mid+(grain-.5)*.40*close);
+  vec3 wild=col,road=col;if(paved<1.){wild=col*(.76+.44*noise(vP.xz*.23))*(.84+.30*noise(vP.xz*3.7))*(1.+(fine-.5)*.42*mid+(grain-.5)*.40*close);
   wild=mix(wild,vec3(.71,.60,.36)*(.86+.3*fine),smoothstep(.52,.8,noise(vP.xz*.11+5.))*.55);
-  float soilSpot=smoothstep(.62,.74,noise(vP.xz*.47+21.)*.7+fine*.3);wild=mix(wild,vec3(.50,.42,.34)*(.8+.4*grain),soilSpot*.5*mid);
-  vec3 road=mix(vec3(.45,.44,.47),vec3(.56,.54,.53),noise(vP.xz*.35))*(.90+.16*noise(vP.xz*4.))*(1.+(fine-.5)*.16*mid+(grain-.5)*.34*close);
+  float soilSpot=smoothstep(.62,.74,noise(vP.xz*.47+21.)*.7+fine*.3);wild=mix(wild,vec3(.50,.42,.34)*(.8+.4*grain),soilSpot*.5*mid);}
+  if(paved>0.&&floorKind<4.5){road=mix(vec3(.45,.44,.47),vec3(.56,.54,.53),noise(vP.xz*.35))*(.90+.16*noise(vP.xz*4.))*(1.+(fine-.5)*.16*mid+(grain-.5)*.34*close);
   road*=1.-.16*smoothstep(.56,.72,noise(vP.xz*.17+31.))-.10*step(.5,noise(floor(vP.xz/vec2(3.7,5.3))*3.3))*mid; // old patches of repair
 #ifdef GL_OES_standard_derivatives
   float px=clamp(fwidth(vP.x)+fwidth(vP.z),.001,1.);
@@ -111,7 +114,7 @@ void main(){
   if(floorKind>.5&&floorKind<1.5){vec2 t=vP.xz/2.5;float s=max(line(t.x,.012,px),line(t.y,.012,px))*(1.-smoothstep(.1,.5,px));vec2 c=floor(t);road=mix(vec3(.72,.64,.57),vec3(.61,.60,.63),step(.5,fract((c.x+c.y)*.5)))*(.84+.26*hash(c))*(.88+.2*noise(vP.xz*2.))*(1.+(fine-.5)*.16*mid+(grain-.5)*.2*close);road=mix(road,vec3(.42,.40,.36),crack*.8*mid);road=mix(road,vec3(.32,.37,.25)*(.7+.6*fine),max(s*.75,smoothstep(.70,.8,noise(vP.xz*.6+90.)*.6+fine*.4)*.7*mid));}
   else if(floorKind>1.5&&floorKind<2.5){road=vec3(.60,.60,.58)*(.8+.3*noise(vP.xz*.4))*(1.+(fine-.5)*.2*mid+(grain-.5)*.3*close)*(1.-.25*line(vP.x/7.5+.5,.006,px))*(1.-.5*crack);}
   else if(floorKind>2.5&&floorKind<3.5){vec2 t=vP.xz/1.25;vec2 c=floor(t);float s=max(line(t.x,.02,px),line(t.y,.02,px))*(1.-smoothstep(.1,.5,px));vec3 a=hash(c)>.5?vec3(.80,.66,.52):vec3(.70,.45,.40);road=mix(mix(a,vec3(.45,.60,.60),step(.5,fract((c.x+c.y)*.25))),vec3(.36,.32,.32),s*.6)*(.80+.3*noise(vP.xz*1.7))*(1.+(fine-.5)*.14*mid+(grain-.5)*.16*close);}
-  else if(floorKind>3.5&&floorKind<4.5){float t=vP.z/.5;road=vec3(.58,.49,.42)*(.78+.4*hash(vec2(floor(t),floor(vP.x/3.+hash(vec2(floor(t),1.))*3.))))*(1.-.45*line(t,.06,px*2.)*(1.-smoothstep(.1,.5,px)))*(1.+(noise(vP.xz*vec2(3.,26.))-.5)*.34*mid);}
+  else if(floorKind>3.5&&floorKind<4.5){float t=vP.z/.5;road=vec3(.58,.49,.42)*(.78+.4*hash(vec2(floor(t),floor(vP.x/3.+hash(vec2(floor(t),1.))*3.))))*(1.-.45*line(t,.06,px*2.)*(1.-smoothstep(.1,.5,px)))*(1.+(noise(vP.xz*vec2(3.,26.))-.5)*.34*mid);}}
   if(floorKind>4.5){wild=mix(vec3(.76,.655,.55),vec3(.67,.55,.48),noise(vP.xz*.3))*(.93+.12*noise(vP.xz*6.))*(1.+(grain-.5)*.16*close)*(1.+.07*sin(vP.x*5.+vP.z*3.+noise(vP.xz)*7.)*mid);wild*=mix(.66,1.,smoothstep(-.1,.75,vP.y+.25*noise(vP.xz*.4)));paved=0.;wet=smoothstep(.55,.05,vP.y)*.4;}
   col=mix(wild,road,paved);
   float pool=smoothstep(.60,.66,map.b*.55+noise(vP.xz*.21+9.)*.45+(noise(vP.xz*1.6)-.5)*.10)*step(.7,N.y);wet=max(wet,pool*mix(.55,1.,paved));
@@ -134,7 +137,7 @@ void main(){
   vec2 t=wall/.17;vec2 c=floor(t);float h=hash(c);col*=.74+.52*h;col=mix(col,vec3(.62,.56,.5),step(.95,hash(c+3.)));float s=max(line(t.x,.07,.12),line(t.y,.07,.12));col*=1.-.3*s*(1.-smoothstep(12.,40.,dist));gloss=.25*h;
  }
  // Light: a low warm sun with long baked shadows, a cool sky above and light thrown back from the ground.
- float top=map.r*90.-3.,lit=smoothstep(-1.4,1.6,vP.y-top),sunny=max(0.,dot(N,uLightDir));if(kind>2.5&&kind<3.5)sunny=.38+.5*max(0.,dot(normalize(vN),uLightDir));
+ float top=map.r*90.-3.,lit=smoothstep(-1.4,1.6,vP.y-top),sunny=max(0.,dot(N,uLightDir));if(LEAF)sunny=.38+.5*max(0.,dot(normalize(vN),uLightDir));
  float open=mix(map.g,1.,smoothstep(0.,16.,vP.y-3.));
  vec3 ambient=mix(uShade*.62+uBand0*.12,uShade*.78+uBand2*.42+uBand1*.10,N.y*.5+.5)*mix(.62,1.,open);
  ambient+=uLight*.13*max(0.,-N.y)+uBand0*.16*max(0.,-N.x)*open;
@@ -170,7 +173,7 @@ void main(){
  vec3 ray=-V;float d=dist*uFog;float fog=1.-exp(-d*.0011-d*d*.0000011);fog=1.-(1.-fog)*(1.-.30*uMist*(1.-exp(-dist*.006)));
  gl_FragColor=vec4(mix(col,haze(vec3(ray.x,.0,ray.z)),clamp(fog*.9,0.,.97)),1.);
 }`;
-const SKY_VS=`attribute vec2 a;varying vec2 v;void main(){v=a;gl_Position=vec4(a,.9999,1.);}`;
+const SKY_VS=`attribute vec2 a;varying vec2 v;void main(){v=a;gl_Position=vec4(a,1.,1.);}`;
 const SKY_FS=`precision highp float;varying vec2 v;uniform vec4 uCam,uLens;uniform vec2 uAnchor;uniform float uMirror;
 //SKY//
 void main(){vec2 q=(v-uAnchor*(1.-uLens.w))/uLens.w;vec3 k=normalize(vec3(q.x*uLens.x*uLens.y,(q.y-uLens.z)*uLens.y,-1.));
@@ -213,17 +216,43 @@ function cloudStrip(w=1024,h=256){
  }
  return {data:out,w,h};
 }
+// One shader paints every material, and a whole view with it cost four times what it needed (D042). Cut-out leaves are the only
+// thing that may turn out to be a hole, but a shader that can say `discard` anywhere makes a phone paint every hidden wall and
+// floor behind the front one. So each batch is sorted by material when it is uploaded, and each material has the shader cut down
+// to itself: walls, then solid things, then the ground, and the leaves last. `whole` is the uncut shader, for the mirror.
+const MATERIALS={
+ wall:'#define KIND const float kind=1.;\n#define WALL true\n#define GROUND false\n#define LEAF false',
+ solid:'#define KIND float kind=floor(vM.x+.5);\n#define WALL false\n#define GROUND false\n#define LEAF (kind>2.5&&kind<3.5)',
+ ground:'#define KIND const float kind=2.;\n#define WALL false\n#define GROUND true\n#define LEAF false',
+ spray:'#define KIND const float kind=3.;\n#define WALL false\n#define GROUND false\n#define LEAF true\n#define SPRAY true',
+ whole:'#define KIND float kind=floor(vM.x+.5);\n#define WALL (kind>.5&&kind<1.5)\n#define GROUND (kind>1.5&&kind<2.5)\n#define LEAF (kind>2.5&&kind<3.5)\n#define SPRAY (vM.y+vM.z>.5)\n#define MIRRORED'
+};
+export const MATERIAL_ORDER=['wall','solid','ground','spray'];
+const only=(source,name)=>source.replace('//ONLY//',()=>MATERIALS[name]);
+// Which of them a triangle belongs to: byte 20 is its kind, 21 and 22 say where on the sheet of leaves it is cut from.
+const materialOf=(bytes,o)=>{const kind=bytes[o+20];return kind===1?0:kind===2?2:kind===3&&bytes[o+21]+bytes[o+22]>0?3:1;};
+// The triangles of a batch in the order above, and where each material starts and ends. The order within one stays as it was.
+export function byMaterial(data){
+ const bytes=new Uint8Array(data.buffer,data.byteOffset,data.byteLength),T=BAY_STRIDE*3,n=bytes.length/T,count=[0,0,0,0],start=[0,0,0,0];
+ for(let k=0;k<n;k++)count[materialOf(bytes,k*T)]++;for(let k=1;k<4;k++)start[k]=start[k-1]+count[k-1];
+ const parts=MATERIAL_ORDER.map((material,k)=>({material,first:start[k]*3,count:count[k]*3})).filter(p=>p.count);if(parts.length<2)return {data,parts};
+ const sorted=new Uint8Array(bytes.length),next=[...start];for(let k=0;k<n;k++)sorted.set(bytes.subarray(k*T,k*T+T),next[materialOf(bytes,k*T)]++*T);
+ return {data:sorted,parts};
+}
 const withSky=(source,sky)=>source.replace('//SKY//',()=>sky);
 const IDENTITY=new Float32Array([1,0,0,0,1,0,0,0,1]);
 export function createBayRenderer(gl,world,{reduced=false,look={}}={}){
  const derivatives=!!gl.getExtension('OES_standard_derivatives'),SKY_NOW=look.sky||SKY,shaded=(own,usual)=>withSky(own||usual,SKY_NOW),MAIN=shaded(look.fragment,FRAGMENT);
- const compile=(type,source)=>{const sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error('bay shader: '+gl.getShaderInfoLog(sh));return sh;};
- const programOf=(v,f)=>{const p=gl.createProgram();gl.attachShader(p,compile(gl.VERTEX_SHADER,v));gl.attachShader(p,compile(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error('bay program: '+gl.getProgramInfoLog(p));
-  const u={},a={};for(let k=0;k<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);k++){const n=gl.getActiveUniform(p,k).name;u[n]=gl.getUniformLocation(p,n);}for(let k=0;k<gl.getProgramParameter(p,gl.ACTIVE_ATTRIBUTES);k++){const n=gl.getActiveAttrib(p,k).name;a[n]=gl.getAttribLocation(p,n);}return {p,u,a};};
- const main=programOf(VERTEX,derivatives?MAIN:MAIN.replace('#extension GL_OES_standard_derivatives : enable','')),water=programOf(WATER_VS,shaded(look.water,WATER_FS)),sky=programOf(SKY_VS,shaded(look.backdrop,SKY_FS)),glows=programOf(GLOW_VS,GLOW_FS),sheer=programOf(SHEER_VS,SHEER_FS),signs=programOf(SIGN_VS,shaded(look.signs,SIGN_FS));
+ // Started first and asked for afterwards, so the browser may prepare them side by side.
+ const start=(v,f)=>{const p=gl.createProgram(),shaders=[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]].map(([type,source])=>{const sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);gl.attachShader(p,sh);return sh;});['aP','aN','aC','aM'].forEach((name,k)=>gl.bindAttribLocation(p,k,name));gl.linkProgram(p);return {p,shaders};};
+ const finish=({p,shaders})=>{if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error('bay program: '+(shaders.map(sh=>gl.getShaderInfoLog(sh)).filter(Boolean).join(' ')||gl.getProgramInfoLog(p)));for(const sh of shaders)gl.deleteShader(sh);
+  const u={},a={};for(let k=0;k<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);k++){const n=gl.getActiveUniform(p,k).name;u[n]=gl.getUniformLocation(p,n);}for(let k=0;k<gl.getProgramParameter(p,gl.ACTIVE_ATTRIBUTES);k++){const n=gl.getActiveAttrib(p,k).name;a[n]=gl.getAttribLocation(p,n);}return {p,u,a};},programOf=(v,f)=>finish(start(v,f));
+ const meshes=list=>list.map(b=>({...b,...byMaterial(b.data)})),built={chunks:meshes(world.chunks),movers:meshes(world.movers),people:meshes(world.people)};
+ const present=new Set(Object.values(built).flatMap(list=>list.flatMap(b=>b.parts.map(p=>p.material)))),paints=derivatives?MAIN:MAIN.replace('#extension GL_OES_standard_derivatives : enable','');
+ const sources={whole:[VERTEX,only(paints,'whole')],...Object.fromEntries(MATERIAL_ORDER.filter(m=>present.has(m)).map(m=>[m,[VERTEX,only(paints,m)]])),water:[WATER_VS,shaded(look.water,WATER_FS)],sky:[SKY_VS,shaded(look.backdrop,SKY_FS)],glows:[GLOW_VS,GLOW_FS],sheer:[SHEER_VS,SHEER_FS],signs:[SIGN_VS,shaded(look.signs,SIGN_FS)]};
+ const started=Object.entries(sources).map(([name,pair])=>[name,start(...pair)]),programs=Object.fromEntries(started.map(([name,q])=>[name,finish(q)])),{water,sky,glows,sheer,signs}=programs;
  const upload=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);return b;};
- const chunk=c=>({...c,data:null,buffer:upload(c.data)});
- const chunks=world.chunks.map(chunk),movers=world.movers.map(m=>({...m,buffer:upload(m.data),data:null})),people=world.people.map(m=>({...m,buffer:upload(m.data),data:null}));
+ const [chunks,movers,people]=[built.chunks,built.movers,built.people].map(list=>list.map(b=>({...b,buffer:upload(b.data),data:null})));
  const glowBuffer=upload(world.glows),glowCount=world.glows.length/8,sheerBuffer=upload(world.sheer.data),sheerCount=world.sheer.count;
  const quad=upload(new Float32Array([-1,-1,3,-1,-1,3]));
  const W=3400,waters=look.waters||new Float32Array([-W,0,-W,W,0,-W,W,0,W,-W,0,-W,W,0,W,-W,0,W].map((v,k)=>k%3===0?v+390:k%3===2?v+350:v)),waterBuffer=upload(waters);
@@ -244,16 +273,27 @@ export function createBayRenderer(gl,world,{reduced=false,look={}}={}){
  const setMap=q=>{if(q.u.uMapBox)gl.uniform4f(q.u.uMapBox,world.map.x,world.map.z,1/(world.map.w*world.map.step),1/(world.map.h*world.map.step));if(!q.u.uMap)return;gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,map);gl.uniform1i(q.u.uMap,1);};
  const enabled=new Set();
  function attributes(list){const want=new Set(list);for(const a of enabled)if(!want.has(a)){gl.disableVertexAttribArray(a);enabled.delete(a);}for(const a of want)if(!enabled.has(a)){gl.enableVertexAttribArray(a);enabled.add(a);}}
- function bindMesh(b){gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);const a=main.a;gl.vertexAttribPointer(a.aP,3,gl.FLOAT,false,BAY_STRIDE,0);gl.vertexAttribPointer(a.aN,4,gl.BYTE,true,BAY_STRIDE,12);gl.vertexAttribPointer(a.aC,4,gl.UNSIGNED_BYTE,true,BAY_STRIDE,16);gl.vertexAttribPointer(a.aM,4,gl.UNSIGNED_BYTE,false,BAY_STRIDE,20);}
- function drawMesh(b,offset,turn){bindMesh(b);gl.uniform3f(main.u.uOffset,offset?offset[0]:0,offset?offset[1]:0,offset?offset[2]:0);gl.uniformMatrix3fv(main.u.uTurn,false,turn||IDENTITY);gl.drawArrays(gl.TRIANGLES,0,b.count);stats.vertices+=b.count;stats.calls++;}
- const turnMatrix=new Float32Array(9);
- function drawSky(view,mood,time,flip){gl.disable(gl.DEPTH_TEST);gl.useProgram(sky.p);attributes([sky.a.a]);gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.vertexAttribPointer(sky.a.a,2,gl.FLOAT,false,0,0);setSky(sky,mood,time);gl.uniform4f(sky.u.uCam,cos(view.yaw),sin(view.yaw),0,0);gl.uniform4f(sky.u.uLens,view.aspect,view.tangent,view.shift,view.zoom);gl.uniform2f(sky.u.uAnchor,view.anchor[0],view.anchor[1]);if(sky.u.uEye)gl.uniform3f(sky.u.uEye,view.x,view.y,view.z);gl.uniform1f(sky.u.uMirror,flip);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);}
+ function bindMesh(b){gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);gl.vertexAttribPointer(0,3,gl.FLOAT,false,BAY_STRIDE,0);gl.vertexAttribPointer(1,4,gl.BYTE,true,BAY_STRIDE,12);gl.vertexAttribPointer(2,4,gl.UNSIGNED_BYTE,true,BAY_STRIDE,16);gl.vertexAttribPointer(3,4,gl.UNSIGNED_BYTE,false,BAY_STRIDE,20);}
+ // One material of a batch, or the whole of it.
+ function drawMesh(b,material){let first=0,count=b.count;if(material!=='whole'){const part=b.parts.find(p=>p.material===material);if(!part)return;({first,count}=part);}bindMesh(b);gl.drawArrays(gl.TRIANGLES,first,count);stats.vertices+=count;stats.calls++;}
+ const turnMatrix=new Float32Array(9),STILL=[0,0,0],has=(b,material)=>material==='whole'||b.parts.some(p=>p.material===material);
+ // The sky is the farthest thing there is. It is painted last, so nothing that is hidden behind the land is ever worked out.
+ function drawSky(view,mood,time,flip){gl.depthFunc(gl.LEQUAL);gl.depthMask(false);gl.useProgram(sky.p);attributes([sky.a.a]);gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.vertexAttribPointer(sky.a.a,2,gl.FLOAT,false,0,0);setSky(sky,mood,time);gl.uniform4f(sky.u.uCam,cos(view.yaw),sin(view.yaw),0,0);gl.uniform4f(sky.u.uLens,view.aspect,view.tangent,view.shift,view.zoom);gl.uniform2f(sky.u.uAnchor,view.anchor[0],view.anchor[1]);if(sky.u.uEye)gl.uniform3f(sky.u.uEye,view.x,view.y,view.z);gl.uniform1f(sky.u.uMirror,flip);gl.drawArrays(gl.TRIANGLES,0,3);gl.depthMask(true);gl.depthFunc(gl.LESS);}
+ const near={chunks:[],movers:[],people:[]};
  function drawWorld(view,mood,time,flip){
-  gl.useProgram(main.p);attributes([main.a.aP,main.a.aN,main.a.aC,main.a.aM]);const u=main.u;gl.uniformMatrix4fv(u.uVP,false,flip<0?view.mirrorVP:view.vp);gl.uniform3f(u.uEye,view.x,view.y,view.z);setSky(main,mood,time);setMap(main);
-  gl.uniform3fv(u.uLight,mood.light);gl.uniform3fv(u.uShade,mood.shade);gl.uniform3fv(u.uLightDir,world.lightDirection);gl.uniform1f(u.uPower,mood.power);gl.uniform1f(u.uLamps,mood.lamps);gl.uniform1f(u.uFog,mood.fog);gl.uniform1f(u.uMist,mood.mist);gl.uniform1f(u.uMirror,flip);gl.uniform1f(u.uWind,reduced?0:.09);
-  for(const c of chunks){if(flip<0&&!c.mirror)continue;if(!view.visible(c,flip<0?min(c.range*.8,c.layer==='far'?4000:typeof c.mirror==='number'?c.mirror:look.mirrorRange||MIRROR_RANGE):c.range))continue;drawMesh(c);}
-  for(const m of movers){if(flip<0&&!m.mirror)continue;if(!view.visible(m,m.range||500))continue;m.place(reduced?0:time,(offset,matrix)=>drawMesh(m,offset,matrix));}
-  if(flip>0)for(const p of people){if(!view.visible(p,170))continue;const a=p.angle,c=cos(a),s=sin(a);turnMatrix.set([c,0,-s,0,1,0,s,0,c]);drawMesh(p,p.offset,turnMatrix);}
+  near.chunks.length=near.movers.length=near.people.length=0;
+  for(const c of chunks)if((flip>0||c.mirror)&&view.visible(c,flip<0?min(c.range*.8,c.layer==='far'?4000:typeof c.mirror==='number'?c.mirror:look.mirrorRange||MIRROR_RANGE):c.range))near.chunks.push(c);
+  for(const m of movers)if((flip>0||m.mirror)&&view.visible(m,m.range||500))near.movers.push(m);
+  if(flip>0)for(const p of people)if(view.visible(p,170))near.people.push(p);
+  attributes([0,1,2,3]);
+  for(const material of flip<0?['whole']:MATERIAL_ORDER){
+   const q=programs[material];if(!q)continue;const u=q.u;gl.useProgram(q.p);gl.uniformMatrix4fv(u.uVP,false,flip<0?view.mirrorVP:view.vp);gl.uniform3f(u.uEye,view.x,view.y,view.z);setSky(q,mood,time);setMap(q);
+   gl.uniform3fv(u.uLight,mood.light);gl.uniform3fv(u.uShade,mood.shade);if(u.uLightDir)gl.uniform3fv(u.uLightDir,world.lightDirection);gl.uniform1f(u.uPower,mood.power);if(u.uLamps)gl.uniform1f(u.uLamps,mood.lamps);gl.uniform1f(u.uFog,mood.fog);gl.uniform1f(u.uMist,mood.mist);gl.uniform1f(u.uMirror,flip);gl.uniform1f(u.uWind,reduced?0:.09);
+   gl.uniform3fv(u.uOffset,STILL);gl.uniformMatrix3fv(u.uTurn,false,IDENTITY);for(const c of near.chunks)drawMesh(c,material);
+   const put=(b,offset,turn)=>{gl.uniform3fv(u.uOffset,offset||STILL);gl.uniformMatrix3fv(u.uTurn,false,turn||IDENTITY);drawMesh(b,material);};
+   for(const m of near.movers)if(has(m,material))m.place(reduced?0:time,(offset,matrix)=>put(m,offset,matrix));
+   for(const p of near.people)if(has(p,material)){const c=cos(p.angle),s=sin(p.angle);turnMatrix.set([c,0,-s,0,1,0,s,0,c]);put(p,p.offset,turnMatrix);}
+  }
  }
  function drawGlows(view,mood,time,flip,h){
   gl.useProgram(glows.p);attributes([glows.a.aP,glows.a.aC]);gl.bindBuffer(gl.ARRAY_BUFFER,glowBuffer);gl.vertexAttribPointer(glows.a.aP,4,gl.FLOAT,false,32,0);gl.vertexAttribPointer(glows.a.aC,4,gl.FLOAT,false,32,16);
@@ -262,11 +302,17 @@ export function createBayRenderer(gl,world,{reduced=false,look={}}={}){
  }
  return {
   stats,chunks,people,movers,mirror,
+  // Everything once, in one corner: the smallest batch of each material, a mover, a person, and all that lies over them.
+  warm(mood){
+   const some=new Set();for(const material of present){const having=chunks.filter(c=>has(c,material)).sort((a,b)=>a.count-b.count);if(having[0])some.add(having[0]);}for(const list of [movers,people])if(list[0])some.add(list[0]);
+   const unit=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),view={x:0,y:2,z:0,yaw:0,zoom:1,anchor:[0,0],shift:0,tangent:.7,aspect:.46,water:true,vp:unit,mirrorVP:unit,visible:b=>some.has(b)};
+   gl.enable(gl.SCISSOR_TEST);gl.scissor(0,0,1,1);this.render(view,{...mood,motes:1},1,gl.drawingBufferWidth||2,gl.drawingBufferHeight||2);gl.disable(gl.SCISSOR_TEST);
+  },
   render(view,mood,time,w,h){
-   stats.vertices=stats.calls=0;const t=reduced?0:time;sizeMirror(w,h);const reflect=mirror.on&&mirror.ok&&view.water!==false;
-   if(reflect){gl.bindFramebuffer(gl.FRAMEBUFFER,mirror.frame);gl.viewport(0,0,mirror.w,mirror.h);gl.clear(gl.DEPTH_BUFFER_BIT);drawSky(view,mood,t,-1);drawWorld(view,mood,t,-1);drawGlows(view,mood,time,-1,mirror.h);gl.bindFramebuffer(gl.FRAMEBUFFER,null);}
+   stats.vertices=stats.calls=0;const t=reduced?0:time;gl.enable(gl.DEPTH_TEST);sizeMirror(w,h);const reflect=mirror.on&&mirror.ok&&view.water!==false;
+   if(reflect){gl.bindFramebuffer(gl.FRAMEBUFFER,mirror.frame);gl.viewport(0,0,mirror.w,mirror.h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);drawWorld(view,mood,t,-1);drawSky(view,mood,t,-1);drawGlows(view,mood,time,-1,mirror.h);gl.bindFramebuffer(gl.FRAMEBUFFER,null);}
    stats.mirrored=stats.vertices;
-   gl.viewport(0,0,w,h);gl.clear(gl.DEPTH_BUFFER_BIT);drawSky(view,mood,t,1);drawWorld(view,mood,t,1);
+   gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);drawWorld(view,mood,t,1);drawSky(view,mood,t,1);
    if(atlas){gl.useProgram(signs.p);attributes([signs.a.aP,signs.a.aU]);gl.bindBuffer(gl.ARRAY_BUFFER,atlas.buffer);gl.vertexAttribPointer(signs.a.aP,3,gl.FLOAT,false,28,0);gl.vertexAttribPointer(signs.a.aU,4,gl.FLOAT,false,28,12);setSky(signs,mood,t);const u=signs.u;gl.uniformMatrix4fv(u.uVP,false,view.vp);gl.uniform3f(u.uEye,view.x,view.y,view.z);gl.uniform3fv(u.uShade,mood.shade);gl.uniform3fv(u.uLight,mood.light);gl.uniform1f(u.uFog,mood.fog);gl.uniform1f(u.uPower,mood.power);gl.uniform1f(u.uLamps,mood.lamps);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,atlas.t);gl.uniform1i(u.uAtlas,2);if(look.signsHaveBacks)gl.enable(gl.CULL_FACE);gl.drawArrays(gl.TRIANGLES,0,atlas.count);gl.disable(gl.CULL_FACE);stats.vertices+=atlas.count;stats.calls++;}
    gl.useProgram(water.p);attributes([water.a.aP]);gl.bindBuffer(gl.ARRAY_BUFFER,waterBuffer);gl.vertexAttribPointer(water.a.aP,3,gl.FLOAT,false,12,0);setSky(water,mood,t);setMap(water);{const u=water.u;gl.uniformMatrix4fv(u.uVP,false,view.vp);gl.uniform3f(u.uEye,view.x,view.y,view.z);gl.uniform2f(u.uView,w,h);gl.uniform1f(u.uFog,mood.fog);gl.uniform1f(u.uMist,mood.mist);gl.uniform1f(u.uPower,mood.power);gl.uniform3fv(u.uShade,mood.shade);gl.uniform1f(u.uHasReflection,reflect?1:0);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,mirror.texture);gl.uniform1i(u.uReflection,2);}
    // A lagoon one can see into lays its own transparency over what stands on the sea floor.

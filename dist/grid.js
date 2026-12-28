@@ -62,7 +62,7 @@ export class GridWalker {
  constructor(world,{origin=GRID_ORIGIN,cell=CELL,i=0,j=0,heading=0,clearance=0,exempt=null,barrier=null}={}){
   this.world=world;this.clearance=clearance;this.exempt=exempt;this.barrier=barrier;this.origin=origin;this.cell=cell;this.i=i;this.j=j;this.heading=(heading%4+4)%4;
   const [x,z]=this.center(i,j);this.x=x;this.z=z;this.y=this.eyeHeight(x,z);this.yaw=headingYaw(this.heading);
-  this.action=null;this.cooldown=0;this.rest=0;this.steps=0;this.turns=0;this.bumps=0;this.travelled=0;this.speed=0;this.carry=null;
+  this.action=null;this.cooldown=0;this.rest=0;this.tail=null;this.steps=0;this.turns=0;this.bumps=0;this.travelled=0;this.speed=0;this.carry=null;
   this.edges=new Map();this.visited=new Set([this.key(i,j)]);
  }
  key(i,j){return i+','+j;}
@@ -76,7 +76,7 @@ export class GridWalker {
  }
  center(i,j){return [this.origin[0]+i*this.cell,this.origin[1]+j*this.cell];}
  cellOf(x,z){return [Math.round((x-this.origin[0])/this.cell),Math.round((z-this.origin[1])/this.cell)];}
- get busy(){return this.action!==null||this.cooldown>0||this.rest>0;}
+ get busy(){return this.action!==null||this.tail!==null||this.cooldown>0||this.rest>0;}
  // A step is legal only when the swept body reaches the next centre exactly: no water, no props, no sliding, and the
 // centre keeps `clearance` metres of room around the body (GRID_CLEARANCE in the game).
  canStep(i,j,ni,nj){
@@ -93,6 +93,14 @@ export class GridWalker {
   }
   return ok;
  }
+ // The last part of a turn only settles and the last part of a step only slows down, and both used to hold back whatever came
+ // next (D042). A step may set out while the view is still settling, and a turn may begin while the feet come to rest: the
+ // older movement plays on to its end as the `tail` beside the new one. Cells and headings change at once, as ever, and the
+ // body never leaves the line between two cell centres. Two steps or two turns never overlap here (`chain` is for turns).
+ blends(name){
+  const a=this.action;if(!a||this.tail||!COMMANDS.includes(name))return false;const turning=TURN_COMMANDS.has(name);
+  return a.kind==='turn'?!turning&&a.t>=a.duration*FEEL.turn.stride:a.kind==='step'&&turning&&a.m1===0&&a.t>=a.duration*FEEL.walk.swing;
+ }
  // Starts a command. Returns 'step', 'turn', 'blocked', or null while a previous action is still playing.
  // hold: the input is still held, so the step leaves its cell at full speed instead of slowing to a stop.
  // slow: one eased cell (a flicked side-step or step back), with a short rest before the next one.
@@ -105,10 +113,11 @@ export class GridWalker {
  command(name,{quick=false,hold=false,slow=false,run=false,stroll=false,side=false,look=0,chain=false}={}){
   const chaining=chain&&this.action!==null&&this.action.kind==='turn'&&TURN_COMMANDS.has(name)&&this.action.t>=this.action.duration*FEEL.turn.chain;
   // The pause after a turn only spaces out repeated turns: a step may start straight away.
-  if((this.action!==null&&!chaining)||!COMMANDS.includes(name)||(this.cooldown>0&&TURN_COMMANDS.has(name))||(slow&&this.rest>0))return null;
-  const carry=this.carry;this.carry=null;
+  const blending=this.blends(name);
+  if((this.action!==null&&!chaining&&!blending)||!COMMANDS.includes(name)||(this.cooldown>0&&TURN_COMMANDS.has(name))||(slow&&this.rest>0))return null;
+  const carry=this.carry;this.carry=null;if(blending)this.tail=this.action;else if(!this.action)this.tail=null;
   if(name==='turnLeft'||name==='turnRight'||name==='turnAround'){
-   const quarters=name==='turnRight'?1:name==='turnLeft'?-1:2,from=this.yaw+look,target=chaining?this.action.fromYaw+this.action.deltaYaw:this.yaw;
+   const quarters=name==='turnRight'?1:name==='turnLeft'?-1:2,from=this.yaw+look,target=chaining?this.action.fromYaw+this.action.deltaYaw:this.tail?.kind==='turn'?this.tail.fromYaw+this.tail.deltaYaw:this.yaw;if(this.tail?.kind==='turn')this.tail=null;
    // An about-face always turns to the right, through a full half turn.
    // The yaw stays continuous (it may pass beyond ±2π): snapping it back to headingYaw() at the end of a turn
    // jumped a full circle, and the camera, interpolating between frames, drew one frame facing elsewhere.
@@ -161,20 +170,26 @@ export class GridWalker {
  update(dt){
   this.travelled=0;this.speed=0;
   if(!(dt>0&&Number.isFinite(dt)))return null;
-  if(!this.action){this.carry=null;this.cooldown=Math.max(0,this.cooldown-dt);this.rest=Math.max(0,this.rest-dt);this.followGround(dt);return null;}
-  const a=this.action,spare=a.t+dt-a.duration;a.t=Math.min(a.duration,a.t+dt);const w=a.t/a.duration;
+  if(!this.action){this.carry=this.tail=null;this.cooldown=Math.max(0,this.cooldown-dt);this.rest=Math.max(0,this.rest-dt);this.followGround(dt);return null;}
   const px=this.x,pz=this.z;
-  if(a.kind==='step'){const s=a.s0+(1-a.s0)*hermite(w,a.m0,a.m1);this.x=a.ax+(a.bx-a.ax)*s;this.z=a.az+(a.bz-a.az)*s;}
-  else if(a.kind==='bump'){const push=Math.sin(Math.PI*w)**2*.12;this.x=a.ax+a.dx*push;this.z=a.az+a.dz*push;}
-  else this.yaw=a.fromYaw+a.deltaYaw*turnEase(w);
+  if(this.tail&&this.play(this.tail,dt))this.tail=null;
+  const a=this.action,spare=a.t+dt-a.duration,done=this.play(a,dt);
   this.followGround(dt);
-  if(a.kind==='step'){this.travelled=Math.hypot(this.x-px,this.z-pz);this.speed=this.travelled/dt;}
-  if(a.t<a.duration)return null;
-  // Land exactly on the grid: no accumulated drift after hundreds of steps.
-  if(a.kind==='turn'){this.yaw=Math.round((a.fromYaw+a.deltaYaw)/(Math.PI/2))*(Math.PI/2);this.cooldown=FEEL.turn.pause;}
-  else{[this.x,this.z]=this.center(this.i,this.j);if(a.slow)this.rest=FEEL.walk.rest;}
+  if(a.kind==='step'||this.x!==px||this.z!==pz){this.travelled=a.kind==='bump'&&!this.tail?0:Math.hypot(this.x-px,this.z-pz);this.speed=this.travelled/dt;}
+  if(!done)return null;
+  if(a.kind==='turn')this.cooldown=FEEL.turn.pause;else if(a.slow)this.rest=FEEL.walk.rest;
   if(a.kind==='step'&&a.m1>0)this.carry={dx:a.dx,dz:a.dz,speed:(1-a.s0)*a.m1*this.cell/a.duration,spare:Math.max(0,spare),frame:dt};
-  this.action=null;return a.kind;
+  // A step so quick that the turn before it is still settling hands the view back to it.
+  this.action=this.tail;this.tail=null;return a.kind;
+ }
+ // Moves one movement on by dt; true when it has landed, exactly on the grid: no accumulated drift after hundreds of steps.
+ play(a,dt){
+  a.t=Math.min(a.duration,a.t+dt);const w=a.t/a.duration,done=a.t>=a.duration;
+  if(a.kind==='turn')this.yaw=done?Math.round((a.fromYaw+a.deltaYaw)/(Math.PI/2))*(Math.PI/2):a.fromYaw+a.deltaYaw*turnEase(w);
+  else if(done)[this.x,this.z]=a.kind==='step'?[a.bx,a.bz]:[a.ax,a.az];
+  else if(a.kind==='step'){const s=a.s0+(1-a.s0)*hermite(w,a.m0,a.m1);this.x=a.ax+(a.bx-a.ax)*s;this.z=a.az+(a.bz-a.az)*s;}
+  else{const push=Math.sin(Math.PI*w)**2*.12;this.x=a.ax+a.dx*push;this.z=a.az+a.dz*push;}
+  return done;
  }
 }
 

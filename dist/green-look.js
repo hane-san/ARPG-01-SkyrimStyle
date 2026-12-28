@@ -47,13 +47,16 @@ uniform vec3 uEye,uLight,uShade,uWestDir,uEastDir;uniform float uPower,uLamps,uF
 //SKY//
 ${NOISE}
 float line(float x,float w,float fw){float d=abs(fract(x-.5)-.5);return 1.-smoothstep(w,w+fw,d);}
+//ONLY//
 void main(){
+#ifdef MIRRORED
  if(uMirror<0.&&vP.y<0.)discard;
+#endif
  vec3 toEye=uEye-vec3(vP.x,vP.y*uMirror,vP.z);float dist=length(toEye);vec3 V=toEye/dist;
  vec3 N=normalize(vN);if(dot(N,V*vec3(1.,uMirror,1.))<0.)N=-N;
- vec3 col=vC.rgb;float kind=floor(vM.x+.5),seed=floor(vM.w+.5),glow=vC.a,gloss=0.,wet=0.,near=1.-smoothstep(40.,150.,dist),close=1.-smoothstep(5.,26.,dist),mid=1.-smoothstep(18.,75.,dist),glassy=0.;
+ vec3 col=vC.rgb;KIND float seed=floor(vM.w+.5),glow=vC.a,gloss=0.,wet=0.,near=1.-smoothstep(40.,150.,dist),close=1.-smoothstep(5.,26.,dist),mid=1.-smoothstep(18.,75.,dist),glassy=0.;
  vec2 spot=(vP.xz+N.xz*1.7-uMapBox.xy)*uMapBox.zw;vec4 map=texture2D(uMap,spot),season=texture2D(uSeasons,(vP.xz-uMapBox.xy)*uMapBox.zw);
- vec3 G=normalize(vN),aN=abs(G);vec2 wall=kind>.5&&kind<1.5?vec2(dot(vP.xz,normalize(vec2(G.z,-G.x)+1e-5)),vP.y):vec2(aN.x>aN.z?vP.z:vP.x,vP.y);if(aN.y>.72)wall=vP.xz;
+ vec3 G=normalize(vN),aN=abs(G);vec2 wall=WALL?vec2(dot(vP.xz,normalize(vec2(G.z,-G.x)+1e-5)),vP.y):vec2(aN.x>aN.z?vP.z:vP.x,vP.y);if(aN.y>.72)wall=vP.xz;
 #ifdef GL_OES_standard_derivatives
  float px=clamp(fwidth(wall.x)+fwidth(wall.y),.001,1.);
 #else
@@ -62,9 +65,9 @@ void main(){
  float grime=noise(wall*vec2(.55,.16))*.6+noise(wall*vec2(2.1,.5)+7.)*.4;
  if(kind<.5){ // painted concrete, wood and iron: a = rust, b = moss
   float rust=vM.y/255.,moss=vM.z/255.;col*=.87+.24*grime;if(near>.02){vec2 w=wall+wall.yx*vec2(.31,-.27);col*=1.+((noise(w*8.3)-.5)*.13+(noise(w.yx*27.)-.5)*.12)*near;}
-  float r=smoothstep(.72-rust*.62,.86-rust*.5,noise(wall*vec2(.8,.3)+seed)*.65+noise(wall*3.1)*.35);col=mix(col,vec3(.52,.30,.19)*(.75+.55*noise(wall*5.)),r*min(1.,rust*2.2)*near*.85+r*rust*(1.-near)*.6);
-  float m=smoothstep(.62-moss*.5,.8-moss*.4,noise(vP.xz*.5+vP.y*.35+3.)*.6+noise(wall*1.7)*.4);col=mix(col,vec3(.38,.50,.29)*(.75+.5*noise(wall*6.)),m*min(1.,moss*2.)*(.45+.55*max(N.y,0.)));wet=season.g*.18*max(N.y,0.);
- }else if(kind<1.5){ // walls with windows: a = 0 balcony side, 1 stair side, 2 school, 3 clapboard; b = storey, c = seed
+  if(rust>0.){float r=smoothstep(.72-rust*.62,.86-rust*.5,noise(wall*vec2(.8,.3)+seed)*.65+noise(wall*3.1)*.35);col=mix(col,vec3(.52,.30,.19)*(.75+.55*noise(wall*5.)),r*min(1.,rust*2.2)*near*.85+r*rust*(1.-near)*.6);}
+  if(moss>0.){float m=smoothstep(.62-moss*.5,.8-moss*.4,noise(vP.xz*.5+vP.y*.35+3.)*.6+noise(wall*1.7)*.4);col=mix(col,vec3(.38,.50,.29)*(.75+.5*noise(wall*6.)),m*min(1.,moss*2.)*(.45+.55*max(N.y,0.)));}wet=season.g*.18*max(N.y,0.);
+ }else if(WALL){ // walls with windows: a = 0 balcony side, 1 stair side, 2 school, 3 clapboard; b = storey, c = seed
   float style=vM.y,storey=vM.z/20.,bay=style<.5?3.1:style<1.5?3.1:style<2.5?2.5:3.4;vec2 g=vec2(wall.x/bay+seed*.37,(vP.y-1.)/storey),id=floor(g),f=fract(g);
 #ifdef GL_OES_standard_derivatives
   vec2 fw=clamp(fwidth(g),.002,.5);
@@ -85,12 +88,14 @@ void main(){
   float on=step(1.-(.07+.17*uLamps),h2)*(1.-jungle);col=mix(col,pane,win);
   float lampy=max(on*(.5+.5*uLamps),grow*(.18+.55*uLamps)*smoothstep(.30,.62,leafy));vec3 bulb=grow>.5?mix(vec3(.72,.95,.62),vec3(1.,.74,.82),step(.6,fract(h*29.)))*(.5+.6*leafy):mix(vec3(1.,.80,.50),vec3(.80,.94,.84),step(.80,h))*(.82+.26*k.y);if(near>.02)bulb*=1.-near*.35*max(line(k.x,.022,fw.x*1.6),line(k.x+.5,.018,fw.x*1.6));col=mix(col,bulb,win*lampy);glow=max(glow,win*lampy);
   if(near>.02){float sash=max(line(k.x,.02,fw.x*1.7),line(k.x+.5,.016,fw.x*1.7));if(style>1.5)sash=max(sash,line(k.y+.36,.018,fw.y*2.));col=mix(col,vec3(.80,.82,.79)*(.7+.3*grime),sash*win*near*.8*(1.-lampy*.6));}glassy=win*(1.-lampy)*.22;
- }else if(kind<2.5){ // ground: b = floor kind; the map says what is paved, the seasons what has fallen
-  float floorKind=floor(vM.z+.5);vec2 g1=mat2(.8,.6,-.6,.8)*vP.xz,g2=mat2(.28,.96,-.96,.28)*vP.xz;float fine=noise(g1*5.3)*.5+noise(g2*11.7)*.32+noise(g1.yx*23.)*.18,grain=noise(g2*37.)*.55+noise(g1*71.)*.45;
+ }else if(GROUND){ // ground: b = floor kind; the map says what is paved, the seasons what has fallen
+  // Lookups that would come to nothing are left out: rust and moss where there is none, grain too far off to see, the lawn under a
+ // road and the road under a lawn (D042). None of it changes a colour by more than rounding.
+  float floorKind=floor(vM.z+.5);vec2 g1=mat2(.8,.6,-.6,.8)*vP.xz,g2=mat2(.28,.96,-.96,.28)*vP.xz;float fine=.5,grain=.5;if(mid>0.)fine=noise(g1*5.3)*.5+noise(g2*11.7)*.32+noise(g1.yx*23.)*.18;if(close>0.)grain=noise(g2*37.)*.55+noise(g1*71.)*.45;
   float paved=smoothstep(.42,.58,map.a+(noise(vP.xz*.62)-.5)*.42+(noise(vP.xz*2.7)-.5)*.2+(fine-.5)*.14*mid);
-  vec3 wild=col*(.80+.36*noise(vP.xz*.23))*(.88+.24*noise(vP.xz*3.7))*(1.+(fine-.5)*.42*mid+(grain-.5)*.42*close);wild=mix(wild,vec3(.74,.70,.44)*(.86+.3*fine),smoothstep(.6,.86,noise(vP.xz*.11+5.))*.4);wild=mix(wild,vec3(.52,.44,.35)*(.82+.4*grain),smoothstep(.64,.76,noise(vP.xz*.47+21.)*.7+fine*.3)*.45*mid);
-  vec3 road=mix(vec3(.47,.48,.50),vec3(.58,.57,.56),noise(vP.xz*.35))*(.92+.13*noise(vP.xz*4.))*(1.+(fine-.5)*.16*mid+(grain-.5)*.32*close);
-  vec2 bent=vP.xz+vec2(noise(vP.xz*2.3)-.5,noise(vP.xz*2.3+17.)-.5)*.42;float vein=abs(noise(bent*vec2(.21,.13)+2.)-.5),crack=smoothstep(.010+px*.08,.002,vein)*smoothstep(.36,.56,noise(vP.xz*.31+50.));road=mix(road,mix(vec3(.28,.29,.28),vec3(.40,.52,.28),smoothstep(.3,.6,fine)),crack*.85*(1.-smoothstep(25.,90.,dist)));
+  vec3 wild=col,road=col;if(paved<1.||(floorKind>1.5&&floorKind<2.5)){wild=col*(.80+.36*noise(vP.xz*.23))*(.88+.24*noise(vP.xz*3.7))*(1.+(fine-.5)*.42*mid+(grain-.5)*.42*close);wild=mix(wild,vec3(.74,.70,.44)*(.86+.3*fine),smoothstep(.6,.86,noise(vP.xz*.11+5.))*.4);wild=mix(wild,vec3(.52,.44,.35)*(.82+.4*grain),smoothstep(.64,.76,noise(vP.xz*.47+21.)*.7+fine*.3)*.45*mid);}
+  if(paved>0.||floorKind>1.5){road=mix(vec3(.47,.48,.50),vec3(.58,.57,.56),noise(vP.xz*.35))*(.92+.13*noise(vP.xz*4.))*(1.+(fine-.5)*.16*mid+(grain-.5)*.32*close);
+  if(dist<90.&&(floorKind<1.5||floorKind>7.5)){vec2 bent=vP.xz+vec2(noise(vP.xz*2.3)-.5,noise(vP.xz*2.3+17.)-.5)*.42;float vein=abs(noise(bent*vec2(.21,.13)+2.)-.5),crack=smoothstep(.010+px*.08,.002,vein)*smoothstep(.36,.56,noise(vP.xz*.31+50.));road=mix(road,mix(vec3(.28,.29,.28),vec3(.40,.52,.28),smoothstep(.3,.6,fine)),crack*.85*(1.-smoothstep(25.,90.,dist)));}
   if(floorKind>.5&&floorKind<1.5){ // interlocking bricks laid like waves, three faded colours
    vec2 t=vP.xz/vec2(.46,.23);t.x+=.5*mod(floor(t.y),2.)+.16*sin(vP.z*13.6);vec2 c=floor(t);float s=max(line(t.x,.05,px*3.),line(t.y,.08,px*5.))*(1.-smoothstep(.02,.16,px));float a=hash(c);road=mix(a<.42?vec3(.78,.62,.53):a<.72?vec3(.82,.76,.66):vec3(.66,.62,.60),vec3(.74,.66,.59),smoothstep(.03,.14,px));road*=(.86+.22*noise(vP.xz*.9))*(1.+(grain-.5)*.2*close);road=mix(road,vec3(.40,.47,.30)*(.7+.6*fine),max(s*.8,smoothstep(.66,.8,noise(vP.xz*.6+90.)*.6+fine*.4)*.75*mid));}
   else if(floorKind>1.5&&floorKind<2.5){ // the bare earth of schoolyards and playgrounds, combed by feet
@@ -104,14 +109,16 @@ void main(){
    float t=vP.x/.09;road=vec3(.76,.55,.34)*(.90+.16*hash(vec2(floor(vP.x/.72),floor(vP.z/2.2+hash(vec2(floor(vP.x/.72),2.))*2.))))*(1.-.10*line(t,.1,px*11.));paved=1.;glassy=.24;gloss=.5;}
   else if(floorKind>6.5&&floorKind<7.5){road=mix(vec3(.42,.60,.50),vec3(.36,.53,.47),noise(vP.xz*.5))*(.93+.12*fine);paved=1.;}
   else if(floorKind>7.5){vec2 t=vP.xz/.6;float s=max(line(t.x,.03,px*1.7),line(t.y,.03,px*1.7))*(1.-smoothstep(.1,.5,px));road=mix(vec3(.84,.86,.82),vec3(.74,.80,.78),hash(floor(t)))*(1.-.3*s)*(.88+.18*noise(vP.xz*1.7));paved=1.;}
-  else road*=1.-.14*smoothstep(.56,.72,noise(vP.xz*.17+31.));
+  else road*=1.-.14*smoothstep(.56,.72,noise(vP.xz*.17+31.));}
   col=mix(wild,road,paved);
   // What the season has dropped: blossom, gold, or puddles.
-  if(mid>.01||season.b+season.a>.02){vec2 t=vP.xz*3.1;vec2 c=floor(t);vec2 o=fract(t)-.5-(vec2(hash(c),hash(c+31.))-.5)*.7;float fleck=smoothstep(.27,.17,length(o*vec2(1.,1.5)))*mid,drifts=smoothstep(.42,.70,noise(vP.xz*.33+11.)*.7+fine*.3+(1.-paved)*.08);
+  if(season.b+season.a>0.){vec2 t=vP.xz*3.1;vec2 c=floor(t);vec2 o=fract(t)-.5-(vec2(hash(c),hash(c+31.))-.5)*.7;float fleck=smoothstep(.27,.17,length(o*vec2(1.,1.5)))*mid,drifts=smoothstep(.42,.70,noise(vP.xz*.33+11.)*.7+fine*.3+(1.-paved)*.08);
    float pinks=season.b*(.25+.75*drifts),golds=season.a*(.2+.8*drifts);col=mix(col,mix(vec3(.97,.80,.84),vec3(.93,.66,.74),hash(c+5.)),min(1.,pinks*(fleck*.95+.34*drifts)));float a=hash(c+9.);col=mix(col,a<.45?vec3(.93,.72,.28):a<.75?vec3(.86,.50,.24):vec3(.74,.30,.24),min(1.,golds*(fleck*.95+.30*drifts)));}
-  float pool=smoothstep(.50,.60,noise(vP.xz*.21+9.)*.6+noise(vP.xz*.83)*.28+.10*paved)*step(.7,N.y)*season.g;wet=max(wet,max(pool,season.g*.30));col*=1.-.30*season.g*(.5+.5*pool);
+  if(season.g>0.){float pool=smoothstep(.50,.60,noise(vP.xz*.21+9.)*.6+noise(vP.xz*.83)*.28+.10*paved)*step(.7,N.y)*season.g;wet=max(wet,max(pool,season.g*.30));col*=1.-.30*season.g*(.5+.5*pool);}
  }else if(kind<3.5){ // leaves: thin enough for the light to come through
-  if(vM.y+vM.z>.5){vec4 spray=texture2D(uLeaves,vec2(vM.y,vM.z)/256.);if(spray.a<mix(.46,.20,smoothstep(14.,90.,dist)))discard;col*=mix(vec3(.48,.50,.56),vec3(1.16,1.13,1.02),spray.r/max(spray.a,.2));}
+#ifdef SPRAY
+  if(SPRAY){vec4 spray=texture2D(uLeaves,vec2(vM.y,vM.z)/256.);if(spray.a<mix(.46,.20,smoothstep(14.,90.,dist)))discard;col*=mix(vec3(.48,.50,.56),vec3(1.16,1.13,1.02),spray.r/max(spray.a,.2));}
+#endif
   col*=.86+.28*noise(vP.xz*1.7+vP.y*1.3);wet=season.g*.10;
  }else if(kind<4.5){float p=vM.y/255.;glow=max(glow,1.)*(1.-p*(.5+.5*sin(uTime*(5.+seed*.05)+seed))*step(.6,noise(vec2(uTime*1.7+seed,seed))));
  }else if(kind<5.5){ // enamel and polished steel
@@ -123,11 +130,11 @@ void main(){
   float gravel=smoothstep(-11.6,-12.4,y)*smoothstep(-19.5,-18.6,y);vec2 t=vec2(vP.x+vP.z,vP.y)*1.5;vec2 c=floor(t);float d=length((fract(t)-.5)*vec2(.9,1.3));vec3 stone=mix(vec3(.60,.60,.58),vec3(.76,.68,.60),hash(c))*smoothstep(.62,.25,d);col=mix(col,mix(vec3(.50,.43,.36),stone,.85),gravel);col=mix(col,vec3(.47,.55,.57),smoothstep(-19.,-20.5,y));col*=.80+.30*noise(vec2(vP.x+vP.z,vP.y*3.)*.6)+.10*noise(vec2(vP.x-vP.z,vP.y*7.)*1.4);
  }
  // Snow keeps to whatever faces the sky.
- float snow=season.r*smoothstep(.30,.62,N.y+(noise(vP.xz*1.3+vP.y)-.5)*.35);if(kind>1.5&&kind<2.5)snow*=1.-.42*smoothstep(.45,.6,map.a)*smoothstep(.40,.62,noise(vP.xz*.5+3.));if(kind>3.5&&kind<4.5)snow=0.;
- col=mix(col,vec3(.90,.93,.985)*(.95+.08*noise(vP.xz*2.1)),snow*.94);
+ float snow=0.;if(season.r>0.){snow=season.r*smoothstep(.30,.62,N.y+(noise(vP.xz*1.3+vP.y)-.5)*.35);if(GROUND)snow*=1.-.42*smoothstep(.45,.6,map.a)*smoothstep(.40,.62,noise(vP.xz*.5+3.));if(kind>3.5&&kind<4.5)snow=0.;
+ col=mix(col,vec3(.90,.93,.985)*(.95+.08*noise(vP.xz*2.1)),snow*.94);}
  // Two suns are baked, a western and an eastern one; every part of the estate has its own share of them.
  float sw=smoothstep(-1.4,1.6,vP.y-(map.r*60.-20.)),se=smoothstep(-1.4,1.6,vP.y-(map.b*60.-20.));vec3 L=normalize(vN);
- float west=max(0.,dot(N,uWestDir)),east=max(0.,dot(N,uEastDir));if(kind>2.5&&kind<3.5){west=.40+.42*abs(dot(L,uWestDir))+.30*pow(max(0.,dot(-V,uWestDir)),3.);east=.40+.42*abs(dot(L,uEastDir))+.30*pow(max(0.,dot(-V,uEastDir)),3.);}
+ float west=max(0.,dot(N,uWestDir)),east=max(0.,dot(N,uEastDir));if(LEAF){west=.40+.42*abs(dot(L,uWestDir))+.30*pow(max(0.,dot(-V,uWestDir)),3.);east=.40+.42*abs(dot(L,uEastDir))+.30*pow(max(0.,dot(-V,uEastDir)),3.);}
  float open=mix(map.g,1.,smoothstep(0.,14.,vP.y-1.)),sunny=west*sw*uWest+east*se*uEast,lit=sw*uWest+se*uEast;
  vec3 ambient=mix(uShade*.66+uBand0*.13,uShade*.70+uBand2*.40+uBand1*.18,N.y*.5+.5)*mix(.60,1.,open);ambient+=uLight*.12*max(0.,-N.y);
  vec3 shine=col*(ambient+uLight*sunny*1.22*uPower);

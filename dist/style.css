@@ -82,7 +82,10 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 #automap{position:fixed;inset:auto;top:calc(var(--safe-top) + 68px);right:max(calc(4*var(--vw)),var(--safe-right));width:148px;height:148px;border:1px solid #f3f0e255;border-radius:6px;box-shadow:0 4px 18px #1d2e2a40;pointer-events:auto;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent}
 /* D025: the map is a button: a tap switches between the whole district and the close view. */
 #automap[hidden],body:not(.playing) #automap{display:none}
-.reading #automap{opacity:0}
+.reading #automap,.reading #map-arrow{opacity:0}
+/* D042: the arrow is laid over the map, so a turn moves this small thing alone. Its place comes from placeArrow in island.js. */
+#map-arrow{position:fixed;inset:0 auto auto 0;overflow:visible;pointer-events:none;will-change:transform;fill:#ffbb77;stroke:#18313c;stroke-width:var(--line,.16);stroke-linejoin:round}
+#map-arrow[hidden],body:not(.playing) #map-arrow{display:none}
 
 /* Grid mode (D016): two faint side-step buttons in the bottom corners, for touch. A press is one cell sideways and
    holding walks on cell by cell. They stay faint so the scene below remains the view, and never take focus. */
@@ -126,8 +129,9 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 .grid-mode.touch-ui .side-step.pressed{opacity:.9;background:#f3f0e233}
 .grid-mode.touch-ui #automap{border-radius:16px;border-color:#f3f0e23d}
 /* D024: a small arrow-only compass at the top right. It points to the north as you face, glance included. */
-#compass{display:none;position:fixed;top:calc(var(--safe-top) + 74px);right:calc(max(calc(4*var(--vw)),var(--safe-right)) + 160px);width:28px;height:28px;pointer-events:none;opacity:.78;filter:drop-shadow(0 1px 2px #1d2e2a59);transition:opacity .4s}
-#compass svg{width:100%;height:100%}
+#compass{display:none;position:fixed;top:calc(var(--safe-top) + 74px);right:calc(max(calc(4*var(--vw)),var(--safe-right)) + 160px);width:28px;height:28px;pointer-events:none;opacity:.78;will-change:transform;transition:opacity .4s}
+/* D042: its rim is a line, not a shadow: a shadow is worked out again for every angle, a line only turned. */
+#compass svg{width:100%;height:100%;overflow:visible;stroke:#16354980;stroke-width:1.5;stroke-linejoin:round;paint-order:stroke}
 #compass .north{fill:#f6f3e8}#compass .south{fill:#f6f3e8;opacity:.32}
 .grid-mode.playing #compass{display:block}
 .grid-mode.touch-ui #compass{right:max(calc(4*var(--vw)),var(--safe-right));top:calc(var(--safe-top) + 20px)}
@@ -189,7 +193,6 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 .grid-mode.touch-ui .side-step,.grid-mode.touch-ui #open-book,.grid-mode.touch-ui.travelling #open-book:not(:hover):not(:focus-visible){background:#1d394bb5;border-color:#fffdf670;border-radius:12px;color:#fffef6;backdrop-filter:none;-webkit-backdrop-filter:none}
 .grid-mode.touch-ui .side-step{opacity:.57}
 .grid-mode.touch-ui .side-step.pressed,.grid-mode.touch-ui #open-book:active{opacity:1;color:#213f4d;background:#f6f4e7}
-#compass svg{filter:drop-shadow(0 1px 1px #163549bf)}
 #compass .south{fill:#304f62;opacity:.85}
 @media(max-width:360px),(max-height:480px){
  .grid-mode.touch-ui #open-book span{display:none}
@@ -239,7 +242,7 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 #take-ferry[hidden],#take-bus[hidden],#take-sail[hidden]{display:none}
 /* The far islands' skies run from cream to night blue: their place names are light, with a soft dusk behind them. */
 .far-island #place{color:#fff8ea;text-shadow:0 0 14px #2a2350b3,0 1px 5px #241d48b3,0 0 2px #241d4899}
-.far-island #compass svg{filter:drop-shadow(0 0 3px #241d48cc)}
+.far-island #compass svg{stroke:#241d4899;stroke-width:2.2}
 
 /* D034: a screen too low for the picture (a phone on its side, above all) shows this page instead, and the walk rests. The
    same query stands in island.js. */

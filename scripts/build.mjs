@@ -6,7 +6,7 @@ import {ISLANDS,SHARED_FILES} from '../dist/islands.js';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),dist=path.join(root,'dist');
 const read=name=>readFile(path.join(dist,name),'utf8');
 // The modules of the first island, in the order they need one another; island.js comes last.
-const FIRST=['feel.js','islands.js','sight.js','watari.js','northland.js','terrain.js','movement.js','journey.js','grid.js','regions.js','music.js','watari-scenery.js','byways.js','northways.js','northlight.js','island.js'];
+const FIRST=['feel.js','islands.js','sight.js','pace.js','watari.js','northland.js','terrain.js','movement.js','journey.js','grid.js','regions.js','music.js','watari-scenery.js','byways.js','northways.js','northlight.js','island.js'];
 const [html,css,...sources]=await Promise.all(['index.html','style.css',...FIRST].map(read));
 const cssBlock=/<script>\s*window\.nagiBoot=[\s\S]*?<\/script>/;
 const loaderBlock=/<script type="module">[\s\S]*?<\/script>/;
@@ -18,12 +18,12 @@ const inline=sources.map(source=>source.split('\n').filter(line=>!/^const \{.*\}
 const islandLoader=/^const loadIsland=id=>import\(.*$/m,tuneLoader=/^const loadTune=\(\)=>import\(.*$/m;
 for(const loader of [islandLoader,tuneLoader])if(!loader.test(inline))throw new Error('Missing a loader: '+loader);
 // Already there when the first of them is built: the numbers they all share, and where the walker's head passes.
-const GIVEN=['feel.js','grid.js'];
+const GIVEN=['feel.js','grid.js','pace.js'];
 const sections=async(list,ready)=>(await Promise.all(list.map(async(name,at)=>{
  const source=await read(name),names=exportedNames(source),before=[...ready,...list.slice(0,at)];
  return ' bay['+JSON.stringify(name)+']=(()=>{\n'+source.replace(/await import\('\.\/([\w-]+\.js)'\+new URL\(import\.meta\.url\)\.search\)/g,(_,from)=>{if(!before.includes(from))throw new Error(name+' needs '+from+' first');return 'bay['+JSON.stringify(from)+']';}).replace(/^export /gm,'')+'\nreturn {'+names.join(',')+'};\n })();';
 }))).join('\n');
-const sharedParts='const farParts={"feel.js":{FEEL,FEEL_TABLE,FEEL_KNOBS,setFeel,resetFeel,feelText},"grid.js":{createLanes}};\nfunction sharedParts(){\n const bay=farParts;if(bay["stage.js"])return bay;\n'+await sections(SHARED_FILES,GIVEN)+'\n return bay;\n}\n';
+const sharedParts='const farParts={"feel.js":{FEEL,FEEL_TABLE,FEEL_KNOBS,setFeel,resetFeel,feelText},"grid.js":{createLanes},"pace.js":{createPace}};\nfunction sharedParts(){\n const bay=farParts;if(bay["stage.js"])return bay;\n'+await sections(SHARED_FILES,GIVEN)+'\n return bay;\n}\n';
 const farLoader=async({id,files})=>' '+id+':async()=>{\n const bay=sharedParts();if(bay['+JSON.stringify(id+'.js')+'])return bay['+JSON.stringify(id+'.js')+'];\n'+await sections(files,[...GIVEN,...SHARED_FILES])+'\n return bay['+JSON.stringify(id+'.js')+'];\n }';
 function exportedNames(source){
  const found=[];

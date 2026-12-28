@@ -1,6 +1,7 @@
 const {FEEL,readFeel}=await import('./feel.js'+new URL(import.meta.url).search);
 const {ISLANDS}=await import('./islands.js'+new URL(import.meta.url).search);
 const {createSight}=await import('./sight.js'+new URL(import.meta.url).search);
+const {createPace}=await import('./pace.js'+new URL(import.meta.url).search);
 const {useGridTerrain,START_LANDFORMS,terrainHeight,terrainStep,northGround,landBefore,onFloor,height,walkable,clamp,smooth,routes,landmarks,distanceToRoute,WORLD_BOUNDS,monuments,expeditionRoute,valleyRoute,easternRoute,saltRoute,MOON_DIRECTION}=await import('./terrain.js'+new URL(import.meta.url).search);
 const {CRUISE_SPEED,footStride,nearPlaneMargin,CollisionWorld,circleCollider,boxCollider,GestureInput,createMotionState,resetMotion,stepMotion,readMovementInput}=await import('./movement.js'+new URL(import.meta.url).search);
 const {journeyScenes,landscapeColor,readingSeconds,JourneyNotices}=await import('./journey.js'+new URL(import.meta.url).search);
@@ -303,7 +304,7 @@ function updateZoom(dt,looking){
 }
 // Portrait grid travel lifts the horizon a little (a lens shift, D023): the view keeps its 68 degrees but shows more of
 // the land ahead and less empty sky, above the bottom bar. Free walking and landscape screens keep a centred horizon.
-const portraitShift=()=>GRID_MODE?clamp((canvas.height/canvas.width-1)*.875,0,1)*FEEL.eye.lift:0;
+const portraitShift=()=>GRID_MODE?clamp((1/pictureShape-1)*.875,0,1)*FEEL.eye.lift:0;
 const addCircle=(x,z,r,kind='solid')=>obstacles.push(circleCollider(x,z,r,kind));
 const addBox=(x,z,hx,hz,kind='solid')=>obstacles.push(boxCollider(x,z,hx,hz,kind));
 function rock(x,z,s){let y=terrainHeight(x,z);sphere(x,y+s*.23,z,s,s*.55,s*.72,pal.stone,7,4);if(s>.7&&y>.3)addCircle(x,z,s*.6);}
@@ -1095,30 +1096,36 @@ let started=false,paused=false,muted=false,contextLost=false,time=0,last=perform
 const notices=new JourneyNotices(),seenScenes=new Set(),sceneDwell=new Map();
 const placeNode=document.querySelector('#place'),greetingNode=document.querySelector('#greeting'),travelBook=document.querySelector('#travel-book');
 let noticeContent=null,paintedNotice=null,previousMovement=false,stillFor=1;
-let stageScale=1;
+// Every island has a pace of its own: how sharp a picture this machine can paint there in time (D042).
+const homePace=createPace();let stageScale=1;
 // The picture is upright on every screen, at most three wide to four high (D034); the style sheet keeps the same shape.
 const FRAME=3/4;
-function resize(){const d=Math.min(devicePixelRatio||1,1.5)*stageScale,w=Math.round(Math.min(innerWidth,innerHeight*FRAME)*d),h=Math.round(innerHeight*d);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}addEventListener('resize',resize);resize();
+// The lens goes by the shape of the picture on the screen, not by its pixels: those are whole numbers, and a view that moved a
+// little whenever the sharpness changes would be seen (D042).
+let pictureShape=FRAME;
+function resize(){pictureShape=Math.min(innerWidth,innerHeight*FRAME)/innerHeight;const d=Math.min(devicePixelRatio||1,1.5)*stageScale,w=Math.round(Math.min(innerWidth,innerHeight*FRAME)*d),h=Math.round(innerHeight*d);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}addEventListener('resize',resize);resize();
 // On the grid the eye would rest exactly on lines that the sea and the ground are cut along. A triangle with a corner exactly
 // beside the eye has no place in the picture, and the renderer then smears it over up to half of it (D036). So the picture is
 // taken from two centimetres beside the line. One is already enough; a few millimetres are not. The far islands need none of
 // it: their ground is cut differently, and there the same shift would only roughen the paving.
 const EYE_ASIDE=GRID_MODE?[.023,.019]:[0,0];
-function vp(){const ex=camera.x+EYE_ASIDE[0],ez=camera.z+EYE_ASIDE[1];const k=zoomScale(),f=k/Math.tan(CAMERA_FOV*Math.PI/360),aspect=canvas.width/canvas.height,n=CAMERA_NEAR,far=2600,proj=[f/aspect,0,0,0,0,f,0,0,-viewAnchor[0]*(1-k),-(k*portraitShift()+viewAnchor[1]*(1-k)),(far+n)/(n-far),-1,0,0,2*far*n/(n-far),0];const c=Math.cos(camera.yaw),s=Math.sin(camera.yaw),view=[c,0,s,0,0,1,0,0,-s,0,c,0,-c*ex+s*ez,-camera.y,-s*ex-c*ez,1],out=new Float32Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++){let v=0;for(let k=0;k<4;k++)v+=proj[k*4+i]*view[j*4+k];out[j*4+i]=v;}return out;}
+function vp(){const ex=camera.x+EYE_ASIDE[0],ez=camera.z+EYE_ASIDE[1];const k=zoomScale(),f=k/Math.tan(CAMERA_FOV*Math.PI/360),aspect=pictureShape,n=CAMERA_NEAR,far=2600,proj=[f/aspect,0,0,0,0,f,0,0,-viewAnchor[0]*(1-k),-(k*portraitShift()+viewAnchor[1]*(1-k)),(far+n)/(n-far),-1,0,0,2*far*n/(n-far),0];const c=Math.cos(camera.yaw),s=Math.sin(camera.yaw),view=[c,0,s,0,0,1,0,0,-s,0,c,0,-c*ex+s*ez,-camera.y,-s*ex-c*ez,1],out=new Float32Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++){let v=0;for(let k=0;k<4;k++)v+=proj[k*4+i]*view[j*4+k];out[j*4+i]=v;}return out;}
 const DRAW_ORIGIN=[0,0,0],CLOUD_SHADE=.15,WORLD_SCENERY_BOUNDS={x:0,z:-25,r:100},CAMERA_AXES=['x','y','z','yaw'];
 let drawnVertices=0,drawCalls=0;const {face,visible}=createSight(CAMERA_FOV);
 function draw(b,offset=DRAW_ORIGIN,yaw=0,water=0,roll=0){gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);for(let i=0;i<3;i++){gl.enableVertexAttribArray(attrs[i]);gl.vertexAttribPointer(attrs[i],3,gl.FLOAT,false,36,i*12);}gl.uniform3fv(loc.uOffset,offset);gl.uniform1f(loc.uYaw,yaw);gl.uniform1f(loc.uRoll,roll);gl.uniform1f(loc.uWater,water);gl.drawArrays(gl.TRIANGLES,0,b.count);drawnVertices+=b.count;drawCalls++;}
 const sailAngle=sail=>(reduced?0:time*(sail.rate??.065))+sail.phase;
 function render(dt=0){
- face(camera,canvas.width/canvas.height);
+ // Before the picture, never after it: a canvas that changes its size is wiped clean.
+ const pace=(stage?.pace||homePace).frame(dt);if(pace.scale!==stageScale){stageScale=pace.scale;resize();}
+ face(camera,pictureShape);
  // The second island draws itself with its own shaders, from the same eye, lens and zoom.
  if(stage){
-  const drawn=stage.render({x:camera.x,y:camera.y,z:camera.z,yaw:camera.yaw,zoom:zoomScale(),anchor:viewAnchor,shift:portraitShift(),tangent:Math.tan(CAMERA_FOV*Math.PI/360)},time,canvas.width,canvas.height,dt);
-  drawnVertices=drawn.vertices;drawCalls=drawn.calls;if(stage.quality.scale!==stageScale){stageScale=stage.quality.scale;resize();}
+  const drawn=stage.render({x:camera.x,y:camera.y,z:camera.z,yaw:camera.yaw,zoom:zoomScale(),anchor:viewAnchor,shift:portraitShift(),tangent:Math.tan(CAMERA_FOV*Math.PI/360),aspect:pictureShape,mirror:pace.mirror},time,canvas.width,canvas.height);
+  drawnVertices=drawn.vertices;drawCalls=drawn.calls;
   return;
  }
  drawnVertices=0;drawCalls=0;gl.disable(gl.DEPTH_TEST);gl.useProgram(skyProg);gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf);const a=gl.getAttribLocation(skyProg,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
- gl.uniform1f(skyLoc.yaw,camera.yaw);gl.uniform1f(skyLoc.aspect,canvas.width/canvas.height);gl.uniform1f(skyLoc.tanHalfFov,Math.tan(CAMERA_FOV*Math.PI/360));gl.uniform1f(skyLoc.skyShift,portraitShift());gl.uniform1f(skyLoc.skyZoom,zoomScale());gl.uniform2f(skyLoc.skyAnchor,viewAnchor[0],viewAnchor[1]);gl.uniform3fv(skyLoc.moonDirection,MOON_DIRECTION);gl.uniform3fv(skyLoc.skyLow,skyMood.low);gl.uniform3fv(skyLoc.skyHigh,skyMood.high);gl.uniform1f(skyLoc.skyStars,skyMood.stars);gl.uniform1f(skyLoc.uDusk,skyMood.dusk);gl.uniform3fv(skyLoc.uSun,sunAt(skyMood.sun,sunNow));gl.uniform1f(skyLoc.skyClouds,skyMood.clouds);gl.drawArrays(gl.TRIANGLES,0,3);
+ gl.uniform1f(skyLoc.yaw,camera.yaw);gl.uniform1f(skyLoc.aspect,pictureShape);gl.uniform1f(skyLoc.tanHalfFov,Math.tan(CAMERA_FOV*Math.PI/360));gl.uniform1f(skyLoc.skyShift,portraitShift());gl.uniform1f(skyLoc.skyZoom,zoomScale());gl.uniform2f(skyLoc.skyAnchor,viewAnchor[0],viewAnchor[1]);gl.uniform3fv(skyLoc.moonDirection,MOON_DIRECTION);gl.uniform3fv(skyLoc.skyLow,skyMood.low);gl.uniform3fv(skyLoc.skyHigh,skyMood.high);gl.uniform1f(skyLoc.skyStars,skyMood.stars);gl.uniform1f(skyLoc.uDusk,skyMood.dusk);gl.uniform3fv(skyLoc.uSun,sunAt(skyMood.sun,sunNow));gl.uniform1f(skyLoc.skyClouds,skyMood.clouds);gl.drawArrays(gl.TRIANGLES,0,3);
  gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);gl.uniformMatrix4fv(loc.uVP,false,vp());gl.uniform3f(loc.uEye,camera.x,camera.y,camera.z);gl.uniform1f(loc.uTime,reduced?0:time);gl.uniform3fv(loc.uFog,skyMood.low);gl.uniform3fv(loc.uMoon,MOON_DIRECTION);gl.uniform3fv(loc.uZenith,skyMood.high);gl.uniform1f(loc.uDusk,skyMood.dusk);gl.uniform3fv(loc.uSun,sunNow);
  // The far snow ridge keeps its shape through a thinner haze; everything else uses the ordinary fog.
  // Before the cliff that haze lifts as the light turns, and the snow stands out in gold and rose.
@@ -1248,7 +1255,8 @@ function gridUpdate(dt){
  // (D022): no waiting for the landing and the pause, and the view carries on from where it is. Held keys keep the pause.
  {const a=walker.action;if(a&&a.kind==='turn'){const fresh=pendingCommands[0]||null,g=gridGesture.held?gridGesture.available():null,next=fresh&&TURN_COMMANDS.has(fresh)?fresh:g&&TURN_COMMANDS.has(g)?g:null;
   if(next&&walker.command(next,{look:lookYaw,chain:true})==='turn'){if(next===fresh)pendingCommands.shift();else gridGesture.take(next);lookYaw=0;activeCommand=next;}}}
- if(!walker.action){
+ // The next command: at once when nothing is playing, and during the last part of what is, where the two can overlap (D042).
+ if(!walker.action||walker.blends(pendingCommands[0]||held)){
   const fresh=pendingCommands[0]||null,command=fresh||held;
   // A fresh press that arrives during the short pause after a turn waits for it, rather than being dropped.
   if(!(command&&TURN_COMMANDS.has(command)&&walker.cooldown>0)){if(fresh)pendingCommands.shift();activeCommand=command;}
@@ -1262,6 +1270,8 @@ function gridUpdate(dt){
    // The far islands are places to run through (D029): there a held upward flick breaks into a run after a few walked cells.
    const run=!!stage&&fromGesture&&command==='forward'&&strides>=FEEL.walk.runAfter;
    const slow=(fromGesture||fromSide)&&!TURN_COMMANDS.has(command)&&!run;
+   // The short rest spaces out a walk that is held on; a new flick is a new wish and need not wait for it.
+   if(slow&&strides===0&&fromGesture)walker.rest=0;
    // A turn starts from where the glance already is, and the glance hands over to it, so the view never jumps.
    const result=walker.command(command,{quick:keys.has('ShiftLeft')||keys.has('ShiftRight'),slow,run,look:TURN_COMMANDS.has(command)?lookYaw:0,hold:command===held&&!slow&&!(fromGesture&&ONE_SHOT.has(command))});
    if(result==='turn')lookYaw=0;
@@ -1326,13 +1336,13 @@ async function openStage(id){
  return built[id];
 }
 function goAshore(next,to){
- const from=stage?.id;stage=next;stageScale=stage?stage.quality.scale:1;resize();
+ const from=stage?.id;stage=next;const pace=stage?.pace||homePace;pace.arrive();stageScale=pace.scale;resize();
  document.body.classList.toggle('far-island',!!stage);
  if(stage)walker=stage.arrive(to);
  else{
   // Off the ferry at the landing, off the bus on the grass beside its stop, or off the little sail on the shore by it.
   const [i,j]=RIDES[STAGES[from]?.by]?.back||[0,0];
-  walker=homeWalker;Object.assign(walker,{i,j,heading:0,action:null,carry:null,cooldown:0,rest:0,speed:0,yaw:0});[walker.x,walker.z]=walker.center(i,j);walker.y=walker.eyeHeight(walker.x,walker.z);
+  walker=homeWalker;Object.assign(walker,{i,j,heading:0,action:null,tail:null,carry:null,cooldown:0,rest:0,speed:0,yaw:0});[walker.x,walker.z]=walker.center(i,j);walker.y=walker.eyeHeight(walker.x,walker.z);
   regionTracker.current=SHORE_REGION;regionTracker.candidate=null;skyMood.low.set(SHORE_REGION.sky[0]);skyMood.high.set(SHORE_REGION.sky[1]);skyMood.fog=1;skyMood.stars=skyMood.clouds=skyMood.dusk=skyMood.glow=0;
  }
  touched=walker.i+','+walker.j;activeCommand=bumpedCommand=bumpedAt=null;pendingCommands=[];lookYaw=0;zoomLevel=zoomSpeed=0;viewFov=CAMERA_FOV;berthReady=0;berthHinted=null;automapKey=null;
@@ -1708,11 +1718,25 @@ function districtGround(i,j){if(stage)return stage.open(i,j);const k=i+','+j;let
 // them; roads are drawn as continuous paths; hedges are soft green rather than bright white; and the labels sit in their
 // own strip along the top, so no border or gate ever runs through the text.
 const MAP_HEAD=18;
+// The arrow lies over the map as a small picture of its own, so turning only turns the arrow (D042). The whole map used to be
+// painted anew for every few degrees, in the very moment that has the least time to spare.
+const mapArrow=document.querySelector('#map-arrow'),arrowAt={x:0,y:0,size:0,seen:null};
+function placeArrow(cx,cy,unit){
+ arrowAt.x=automap.offsetLeft+automap.clientLeft+cx;arrowAt.y=automap.offsetTop+automap.clientTop+cy;arrowAt.seen=null;
+ if(arrowAt.size!==unit){arrowAt.size=unit;mapArrow.style.width=mapArrow.style.height=2*unit+'px';mapArrow.style.margin=-unit+'px';mapArrow.style.setProperty('--line',Math.max(1,unit*.16)/unit);}
+}
+function turnArrow(){
+ const degrees=Math.round(-player.yaw*180/Math.PI*2)/2;if(degrees===arrowAt.seen)return;arrowAt.seen=degrees;
+ mapArrow.style.transform='translate('+arrowAt.x.toFixed(2)+'px,'+arrowAt.y.toFixed(2)+'px) rotate('+degrees+'deg)';
+}
 function drawAutomap(){
  if(!walker||!automapCtx)return;
- const key=automapMode+','+walker.i+','+walker.j+','+walker.heading+','+Math.round(player.yaw*40)+','+walker.visited.size+','+(stage?.progress?.found??'')+found+','+automapShown+','+innerWidth+'x'+innerHeight;
+ paintAutomap();if(automapShown)turnArrow();
+}
+function paintAutomap(){
+ const key=automapMode+','+walker.i+','+walker.j+','+walker.heading+','+walker.visited.size+','+(stage?.progress?.found??'')+found+','+automapShown+','+innerWidth+'x'+innerHeight;
  if(key===automapKey)return;automapKey=key;
- automap.hidden=!automapShown;if(!automapShown)return;
+ automap.hidden=!automapShown;mapArrow.toggleAttribute('hidden',!automapShown);if(!automapShown)return;
  const size=automap.clientWidth||148,ratio=Math.min(devicePixelRatio||1,2);
  if(automap.width!==Math.round(size*ratio)){automap.width=automap.height=Math.round(size*ratio);}
  const c=automapCtx;c.setTransform(ratio,0,0,ratio,0,0);c.clearRect(0,0,size,size);
@@ -1720,7 +1744,7 @@ function drawAutomap(){
  const w=size-14,h=size-MAP_HEAD-7,box=Math.min(w,h),frame={c,size,ratio,ox:7+(w-box)/2,oy:MAP_HEAD+(h-box)/2,box};
  if(automapMode==='area'){
   if(!stage){drawDistrict(frame);return;}
-  stage.drawChart(frame,drawArrow,RIDES[STAGES[stage.id].by].mark);mapHeader(c,size,stage.name);
+  stage.drawChart(frame,placeArrow,RIDES[STAGES[stage.id].by].mark);mapHeader(c,size,stage.name);
   automap.setAttribute('aria-label','地図（全体）：'+stage.name+'、'+HEADING_NAMES[walker.heading]+'を向いています。タップで近くの地図へ。');return;
  }
  const radius=5,unit=box/(radius*2+1),i0=walker.i-radius,j0=walker.j-radius,n=radius*2+1;
@@ -1748,7 +1772,7 @@ function drawAutomap(){
   if(seen){c.beginPath();c.arc(X(i)+unit/2,Y(j)+unit/2,unit*.28,0,Math.PI*2);c.fill();}
  }
  for(let j=j0;j<j0+n;j++)for(let i=i0;i<i0+n;i++){const to=berthAt(i,j);if(to)RIDES[STAGES[STAGES[to]?to:stage.id].by].mark(c,X(i)+unit/2,Y(j)+unit/2,unit*.42);}
- drawArrow(c,X(walker.i)+unit/2,Y(walker.j)+unit/2,unit*.9);
+ placeArrow(X(walker.i)+unit/2,Y(walker.j)+unit/2,unit*.9);
  mapHeader(c,size,HEADING_NAMES[walker.heading]+'向き · 近く');
  automap.setAttribute('aria-label','地図（近く）：'+HEADING_NAMES[walker.heading]+'を向いています。歩いたマス '+walker.visited.size+'。タップで区画全体の地図へ。');
 }
@@ -1787,10 +1811,6 @@ function mapHeader(c,size,label){
  // North is always up: a small pointer and N at the right of the strip.
  const x=size-9;c.textAlign='right';c.fillText('N',x,MAP_HEAD/2+1);c.beginPath();c.moveTo(x-12,MAP_HEAD/2-3);c.lineTo(x-9,MAP_HEAD/2+4);c.lineTo(x-15,MAP_HEAD/2+4);c.closePath();c.fill();
 }
-function drawArrow(c,cx,cy,unit){
- c.save();c.translate(cx,cy);c.rotate(-player.yaw);c.beginPath();c.moveTo(0,-unit*.78);c.lineTo(unit*.58,unit*.52);c.lineTo(0,unit*.22);c.lineTo(-unit*.58,unit*.52);c.closePath();
- c.fillStyle='#ffbb77';c.fill();c.lineWidth=Math.max(1,unit*.16);c.lineJoin='round';c.strokeStyle='#18313c';c.stroke();c.restore();
-}
 function drawDistrict({c,size,ratio,ox,oy,box}){
  const [ai,aj]=areaOf(walker.i,walker.j),[i0,j0]=areaStart(ai,aj),unit=box/AREA_SIZE,snap=v=>Math.round(v*ratio)/ratio,X=i=>snap(ox+(i-i0)*unit),Y=j=>snap(oy+(j-j0)*unit);
  for(let j=j0;j<j0+AREA_SIZE;j++)for(let i=i0;i<i0+AREA_SIZE;i++){
@@ -1809,7 +1829,7 @@ function drawDistrict({c,size,ratio,ox,oy,box}){
  c.fillStyle='#fff2ce';
  for(const [i,j,ni,nj] of rim){if(!areaGates.has(edgeKey(i,j,ni,nj)))continue;const x=(X(i)+X(ni))/2+unit/2,y=(Y(j)+Y(nj))/2+unit/2;c.beginPath();c.arc(x,y,Math.max(1.8,unit*.36),0,Math.PI*2);c.fill();}
  if(ai===0&&aj===0){drawBoat(c,X(FERRY_BERTH.i)+unit/2,Y(FERRY_BERTH.j)+1.5,3.1);drawBus(c,X(BUS_STOP.i)+unit/2,Y(BUS_STOP.j)+unit/2+1.5,2.9);drawSail(c,X(SAIL_BERTH.i)+unit/2+1,Y(SAIL_BERTH.j)+unit/2+1,2.9);}
- drawArrow(c,X(walker.i)+unit/2,Y(walker.j)+unit/2,Math.max(unit*1.3,4.6));
+ placeArrow(X(walker.i)+unit/2,Y(walker.j)+unit/2,Math.max(unit*1.3,4.6));
  const region=areaRegions.get(ai+','+aj),n=region?.area||areaOrder.indexOf(ai+','+aj)+1;
  mapHeader(c,size,n>0?'第'+n+'区':'区画外');
  automap.setAttribute('aria-label','地図（区画全体）：'+(n>0?'第'+n+'区':'区画外')+'、'+HEADING_NAMES[walker.heading]+'を向いています。タップで近くの地図へ。');
@@ -1847,7 +1867,7 @@ for(const button of sideButtons){
  button.addEventListener('pointerup',releaseSide);button.addEventListener('pointercancel',releaseSide);button.addEventListener('lostpointercapture',releaseSide);
  button.addEventListener('contextmenu',e=>e.preventDefault());
 }
-addEventListener('pointerdown',e=>{if(e.pointerType==='touch')document.body.classList.add('touch','touch-ui');},true);
+addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;const list=document.body.classList;if(!list.contains('touch-ui'))automapKey=null;list.add('touch','touch-ui');},true);
 // Touch screens get the bottom bar layout (D023): < メニュー … map > with a step-back v in the middle.
 if(matchMedia('(pointer:coarse),(hover:none)').matches)document.body.classList.add('touch-ui');
 let ready=false;

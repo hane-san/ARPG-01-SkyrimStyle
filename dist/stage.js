@@ -1,6 +1,7 @@
 // What every far island has in common (D029, D030): a walker on its own cells, moods that blend from region to region,
-// a chart, and a picture quality that follows the machine. bay.js and green.js only say what is theirs.
+// a chart, and a pace for its pictures. bay.js and green.js only say what is theirs.
 const {FEEL}=await import('./feel.js'+new URL(import.meta.url).search);
+const {createPace}=await import('./pace.js'+new URL(import.meta.url).search);
 const {max,min,exp,atan,sin,cos,hypot,round}=Math;
 const MOOD_COLOURS=['sunColour','cloudLit','cloudShade','light','shade'];
 export function createStage(plan,{GridWalker,visible}){
@@ -13,15 +14,7 @@ export function createStage(plan,{GridWalker,visible}){
  const meshes=new Map(renderer.people.map(p=>[p.id,p]));
  const npcs=residents.map(r=>{const m=meshes.get(r.id);return {x:r.i*cell,z:r.j*cell,y:m.offset[1],name:r.name,lines:r.lines,last:-100,index:0,get angle(){return m.angle;},set angle(v){m.angle=v;}};});
  const scenes=plan.scenes.map(s=>({...s,x:s.i*cell,z:s.j*cell,radius:s.radius}));
- // Quality follows the machine: when frames stay slow the mirror goes first, then a little sharpness.
- const quality={level:0,slow:0,scale:1,mean:.0167,before:0,trial:0,paced:false};
- // A screen that only refreshes thirty times a second (power saving) gains nothing from that, so the mirror comes back.
- function pace(dt){
-  if(dt<=0||dt>=.3)return;const q=quality;q.mean+=(dt-q.mean)*.03;q.slow=q.slow*.985+(dt>(q.paced?.045:.0265)?1:0)*.015;
-  if(q.trial>0){q.trial-=dt;if(q.trial<=0&&q.mean>q.before*.87){q.level=0;q.slow=0;q.paced=true;renderer.mirror.on=true;}return;}
-  if(q.slow<=.72||q.level>=2)return;
-  q.level++;q.slow=.2;if(q.level===1){renderer.mirror.on=false;if(!q.paced){q.before=q.mean;q.trial=3;}}else q.scale=.78;
- }
+ const pace=createPace();
  // The mirror is only drawn when there is water to see it in: a few rays across the view look for some.
  let wateryAt=-1,watery=true;
  function seesWater(view,time){
@@ -30,9 +23,9 @@ export function createStage(plan,{GridWalker,visible}){
   return watery;
  }
  const order=[...renderer.chunks];let sortedAt=-1;
- const chart=plan.paintChart(document.createElement('canvas')),wide=plan.size.i1+1,high=plan.size.j1+1;
+ const chart=plan.paintChart(document.createElement('canvas')),wide=plan.size.i1+1,high=plan.size.j1+1,sheet={paper:document.createElement('canvas'),of:null,marked:new Set()};
  const stage={
-  id,name,tracks:plan.tracks,npcs,npcCells:residents.map(r=>[r.i,r.j]),scenes,places:plan.places,quality,renderer,scenery,mood,
+  id,name,tracks:plan.tracks,npcs,npcCells:residents.map(r=>[r.i,r.j]),scenes,places:plan.places,pace,renderer,scenery,mood,
   get walker(){return walker;},get region(){return region;},
   // Back where the ferry or the bus stops, with every cell walked before still on the chart.
   arrive(to){const old=walker;walker=newWalker(arrivals[to]||first);walker.edges=old.edges;for(const k of old.visited)walker.visited.add(k);region=regionAt(walker.x,walker.z);Object.assign(mood,copyMood(region.mood));candidate=null;return walker;},
@@ -49,26 +42,32 @@ export function createStage(plan,{GridWalker,visible}){
    const m=region.mood,k=1-exp(-dt*FEEL.air.far);for(let b=0;b<4;b++)for(let q=0;q<3;q++)mood.bands[b][q]+=(m.bands[b][q]-mood.bands[b][q])*k;for(const n of MOOD_COLOURS)for(let q=0;q<3;q++)mood[n][q]+=(m[n][q]-mood[n][q])*k;for(const n of MOOD_NUMBERS)mood[n]+=(m[n]-mood[n])*k;
    return entered;
   },
-  render(view,time,w,h,dt=0){
-   pace(dt);
+  render(view,time,w,h){
+   renderer.mirror.on=view.mirror!==false;
    // Nearest first, so hidden walls behind near ones cost nothing.
    if(time-sortedAt>.4||time<sortedAt){sortedAt=time;for(const c of order)c.near=(c.x-view.x)**2+(c.z-view.z)**2;order.sort((a,b)=>a.near-b.near);renderer.chunks.splice(0,order.length,...order);}
    // Tiles meet exactly at cell centres, where a walker stands; a corner exactly in the eye's own plane confuses the depth of
    // the whole tile. A centimetre and a bit to the side keeps every corner clear of it.
-   const {y,yaw,zoom,anchor,shift,tangent}=view,x=view.x+.013,z=view.z+.017,aspect=w/h,f=zoom/tangent,c=cos(yaw),s=sin(yaw),V=[c,0,s,0,0,1,0,0,-s,0,c,0,-c*x+s*z,-y,-s*x-c*z,1];
+   const {y,yaw,zoom,anchor,shift,tangent}=view,x=view.x+.013,z=view.z+.017,aspect=view.aspect||w/h,f=zoom/tangent,c=cos(yaw),s=sin(yaw),V=[c,0,s,0,0,1,0,0,-s,0,c,0,-c*x+s*z,-y,-s*x-c*z,1];
    const project=(n,far)=>{const p=[f/aspect,0,0,0,0,f,0,0,-anchor[0]*(1-zoom),-(zoom*shift+anchor[1]*(1-zoom)),(far+n)/(n-far),-1,0,0,2*far*n/(n-far),0],out=new Float32Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++){let v=0;for(let k=0;k<4;k++)v+=p[k*4+i]*V[j*4+k];out[j*4+i]=v;}return out;};
    renderer.render({x,y,z,yaw,zoom,anchor,shift,tangent,aspect,water:seesWater({x,z,yaw,tangent,aspect},time),vp:project(.22,3600),mirrorVP:project(1.1,3600),visible},mood,time,w,h);
    return renderer.stats;
   },
   // The whole island fits the map's frame; the walked cells glow on it.
-  drawChart({c,ox,oy,box},arrow,berth){
-   const u=box/max(wide,high),x0=ox+(box-wide*u)/2,y0=oy+(box-high*u)/2;c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(chart,x0,y0,wide*u,high*u);
-   c.fillStyle='rgba(255,200,132,.92)';const s=max(u*1.15,1.25);for(const k of walker.visited){const [i,j]=k.split(',').map(Number);c.fillRect(x0+(i+.5)*u-s/2,y0+(j+.5)*u-s/2,s,s);}
+  drawChart({c,size,ox,oy,box},arrow,berth){
+   const u=box/max(wide,high),x0=ox+(box-wide*u)/2,y0=oy+(box-high*u)/2;
+   // The chart in the size of the map, with the walked cells on it, is kept: a step only adds the cell it came to.
+   const k=c.canvas.width/size,W=c.canvas.width;if(sheet.paper.width!==W||sheet.of!==walker.visited){sheet.paper.width=sheet.paper.height=W;sheet.of=walker.visited;sheet.marked.clear();const p=sheet.paper.getContext('2d');p.setTransform(k,0,0,k,0,0);p.imageSmoothingEnabled=true;p.imageSmoothingQuality='high';p.drawImage(chart,x0,y0,wide*u,high*u);p.fillStyle='rgba(255,200,132,.92)';}
+   const p=sheet.paper.getContext('2d'),s=max(u*1.15,1.25);for(const cellKey of walker.visited){if(sheet.marked.has(cellKey))continue;sheet.marked.add(cellKey);const [i,j]=cellKey.split(',').map(Number);p.fillRect(x0+(i+.5)*u-s/2,y0+(j+.5)*u-s/2,s,s);}
+   c.drawImage(sheet.paper,0,0,size,size);
    plan.overlay?.(c,(i,j)=>[x0+(i+.5)*u,y0+(j+.5)*u],u,{x0,y0,wide:wide*u,high:high*u});
    for(const k of berths.keys()){const [i,j]=k.split(',').map(Number);berth(c,x0+(i+.5)*u,y0+(j+.5)*u,3);}
-   arrow(c,x0+(walker.i+.5)*u,y0+(walker.j+.5)*u,5.2);
+   arrow(x0+(walker.i+.5)*u,y0+(walker.j+.5)*u,5.2);
   }
  };
+ // One corner of the first picture is painted here, behind the mist, with something of everything in it. A phone prepares each
+ // way of painting when it is first used, and used to do so in the middle of the first turn towards it.
+ renderer.warm(mood);
  return stage;
 }
 // Roads as one joined-up path on a chart.

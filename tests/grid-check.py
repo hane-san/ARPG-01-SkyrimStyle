@@ -81,6 +81,12 @@ window._gridQA={
  smeared(i,j,h){const e=this.eye(i,j,h);return this.differs(this.picture(e),this.picture({...e,x:e.x+.06,z:e.z+.06}),40);},
  stirs(i,j,h){const e=this.eye(i,j,h);return this.differs(this.picture(e),this.picture(e,6),3);},
  go(i,j,h){walker.action=null;walker.i=i;walker.j=j;[walker.x,walker.z]=walker.center(i,j);walker.y=walker.eyeHeight(walker.x,walker.z);if(h!==undefined){walker.heading=h;walker.yaw=-h*Math.PI/2;}},
+ // How often the small map has been painted, and where its arrow lies: how far from the walked cell on the map, and its angle.
+ mapDrawn:(()=>{let n=0;const clear=automapCtx.clearRect;automapCtx.clearRect=function(...a){n++;return clear.apply(this,a);};return()=>n;})(),
+ arrow(){
+  const own=mapArrow.getBoundingClientRect(),map=automap.getBoundingClientRect(),size=map.width-2,[i0,j0]=areaStart(...areaOf(walker.i,walker.j)),unit=arrowAt.size/1.3,turned=mapArrow.style.transform.split("rotate(")[1];
+  return {off:Math.abs((own.x+own.width/2-map.x-1)-(size/2+(walker.i-i0-AREA_SIZE/2+.5)*unit)),down:own.y+own.height/2-map.y,degrees:parseFloat(turned),unit};
+ },
  corridor(n){
   const seen=new Set(['0,0']),queue=[[0,0]],dirs=[[0,-1],[1,0],[0,1],[-1,0]];
   while(queue.length){const [i,j]=queue.shift();
@@ -280,12 +286,16 @@ with sync_playwright() as pw:
   # The drawn view never jumps while turning, including through north (a full-circle snap flashed one wrong frame).
   page.evaluate("window._yaws=[];(function sample(){_yaws.push(nagi.camera.yaw);if(_yaws.length<100000)requestAnimationFrame(sample);})()")
   turns0=page.evaluate('nagi.grid.turns')
+  drawn=page.evaluate('_gridQA.mapDrawn()')
   for key in ['e','e','e','e','e','q','q','q','q','q']:page.keyboard.press(key);settle(page)
   # Every press counts, even ones that arrive while a turn is still playing: ten turns land back on the heading.
   page.wait_for_function(f'nagi.grid.turns>={turns0+10}&&!nagi.grid.busy&&nagi.grid.heading==={h}',timeout=30000);settle(page)
   yaws=page.evaluate('_yaws');page.evaluate('_yaws.length=100000')
   assert len(yaws)>20 and max(abs(b-a) for a,b in zip(yaws,yaws[1:]))<1,max(abs(b-a) for a,b in zip(yaws,yaws[1:]))
   assert page.evaluate('nagi.grid.heading')==h
+  # A turn only turns the arrow (D042): the map under it is painted at most once for each new heading, never for each angle.
+  assert page.evaluate('_gridQA.mapDrawn()')-drawn<=10,(drawn,page.evaluate('_gridQA.mapDrawn()'))
+  arrow=page.evaluate('_gridQA.arrow()');assert arrow['off']<1.5 and abs(arrow['degrees']+page.evaluate('nagi.position.yaw')*180/math.pi)%360<.6,arrow
   # Walking on until the sea or a prop: a bump neither moves nor adds a footstep.
   before=page.evaluate('nagi.grid.bumps');page.keyboard.down('w');page.wait_for_function(f'nagi.grid.bumps>{before}',timeout=60000)
   # Holding on against the wall bumps once only: no repeated nudge that reads as camera shake.
