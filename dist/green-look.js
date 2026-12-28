@@ -73,37 +73,52 @@ void main(){
   if(moss>0.){float m=smoothstep(.62-moss*.5,.8-moss*.4,noise(vP.xz*.5+vP.y*.35+3.)*.6+noise(wall*1.7)*.4);col=mix(col,vec3(.38,.50,.29)*(.75+.5*noise(wall*6.)),m*min(1.,moss*2.)*(.45+.55*max(N.y,0.)));}wet=season.g*.18*max(N.y,0.);
  }else if(WALL){ // walls with windows: a = 0 balcony side, 1 stair side, 2 school, 3 clapboard; b = storey, c = seed; the glow carries where the foot of the wall is
   float foot=floor(vC.a*255.+.5)*.1,up=vP.y-foot;
-  float style=vM.y,storey=vM.z/20.,bay=style<.5?3.1:style<1.5?3.1:style<2.5?2.5:3.4;vec2 g=vec2(wall.x/bay+seed*.37,up/storey),id=floor(g),f=fract(g);
+  bool flats=vM.z>195.;float side=floor((vM.z-200.)/15.+.5),style=flats?min(side,1.):vM.y,storey=flats?2.64:vM.z/20.,bay=style<1.5?3.1:style<2.5?2.5:3.4;if(flats)up-=.8;vec2 g=vec2(flats?vM.y/8.:wall.x/bay+seed*.37,up/storey),id=floor(g),f=fract(g);
 #ifdef GL_OES_standard_derivatives
   vec2 fw=clamp(fwidth(g),.002,.5);
 #else
   vec2 fw=vec2(clamp(dist*.0016,.01,.5));
 #endif
-  float h=hash(id+seed*1.7),h2=hash(id*1.7+seed+11.);vec4 r=style<.5?vec4(.07,.93,.03,.80):style<1.5?(fract(id.x*.5)<.25?vec4(.22,.66,.42,.78):vec4(.36,.58,.50,.76)):style<2.5?vec4(.04,.96,.27,.90):vec4(.34,.66,.34,.72);
-  vec2 aa=fw*1.1;float win=smoothstep(r.x-aa.x,r.x+aa.x,f.x)*(1.-smoothstep(r.y-aa.x,r.y+aa.x,f.x))*smoothstep(r.z-aa.y,r.z+aa.y,f.y)*(1.-smoothstep(r.w-aa.y,r.w+aa.y,f.y));float soft=smoothstep(.22,.5,max(fw.x,fw.y));win=mix(win,(r.y-r.x)*(r.w-r.z),soft);if(abs(N.y)>.6)win=0.;
-  float old=style<1.5?.34:1.;col*=mix(1.,.86+.24*grime,style<1.5?.6:1.);col*=1.+((noise(wall*7.1)-.5)*(style<1.5?.05:.12))*near;if(style<1.5)col*=1.07;float streak=noise(vec2(wall.x*1.4,vP.y*.07+seed));col*=1.-.17*old*smoothstep(.5,.85,streak);
+  vec4 r=style<.5?vec4(.07,.93,.03,.80):style<1.5?(fract(id.x*.5)<.25?vec4(.22,.66,.42,.78):vec4(.36,.58,.50,.76)):style<2.5?vec4(.04,.96,.27,.90):vec4(.34,.66,.34,.72);
+  // The numbered blocks, from the photographs (D044): a runs along the wall in eighths of a bay, four bays to a staircase, and b
+  // says which side it is: 0 the long balconies, 1 the stairs, 2 the stairs with a small balcony to each home, 3 a gable.
+  if(flats){float q=g.x;if(side<.5)r=mod(id.x,2.)<.5?vec4(.17,.84,.02,.76):vec4(.10,.72,.02,.76);
+   else if(side<2.5){float z=mod(q,4.),m=min(z,4.-z),c=step(.67,m);f.x=m;id.x=floor(q/4.)*4.+(z>2.?3.-c:c);r=side<1.5?(c<.5?vec4(.10,.56,.02,.75):vec4(.78,1.24,.02,.75)):(c<.5?vec4(.15,.62,.02,.75):vec4(.95,1.35,.32,.76));}
+   else{float c=step(1.31,q);f.x=q;id.x=c+50.;r=vec4(.98+.44*c,1.20+.44*c,.40,.73);}}
+  float h=hash(id+seed*1.7),h2=hash(id*1.7+seed+11.);
+  vec2 aa=fw*1.1;float win=smoothstep(r.x-aa.x,r.x+aa.x,f.x)*(1.-smoothstep(r.y-aa.x,r.y+aa.x,f.x))*smoothstep(r.z-aa.y,r.z+aa.y,f.y)*(1.-smoothstep(r.w-aa.y,r.w+aa.y,f.y));float soft=smoothstep(.22,.5,max(fw.x,fw.y));win=mix(win,(r.y-r.x)*(r.w-r.z)*(side>2.5&&flats?.3:1.),soft);if(abs(N.y)>.6||flats&&up<0.)win=0.;
+  float old=1.;if(win<1.){ // what a window covers, and below what a wall covers, is not worked out at all
+  col*=.86+.24*grime;if(near>0.)col*=1.+((noise(wall*7.1)-.5)*(style<1.5?.09:.12))*near;if(flats){
+   // The paint has come off in maps, and what is under it is darker and has drunk a great deal of rain.
+   float peel=noise(wall*vec2(.62,.21)+seed*2.3)*.50+noise(wall*vec2(2.3,1.1)+seed)*.30+(mid>0.?noise(wall*7.3):.5)*.20,bare=smoothstep(.575,.625,peel);col=mix(col*vec3(.93,.925,.89),vec3(.66,.64,.59)*(.80+.34*grime),bare*.58);col*=1.-.12*smoothstep(.022,.0,abs(peel-.588))*mid;float torn=mid>0.?smoothstep(.50,.60,noise(wall*.11+seed*5.)):0.;if(torn>0.){float vein=abs(noise(wall*.42+seed*3.)+.35*noise(wall*1.9)-.68),crack=(1.-smoothstep(.004,.012+fw.x*.05,vein))*torn*smoothstep(.40,.56,noise(wall*vec2(1.1,.7)+seed*2.))*mid;col=mix(col,vec3(.36,.41,.34),crack*.32*(1.-win));}float rust=smoothstep(.62,.80,noise(vec2(wall.x*2.3+seed,3.)))*smoothstep(.2,.9,f.y)*(1.-win);col=mix(col,col*vec3(.86,.70,.55),rust*.30);col*=1.-(side<2.5?.26:0.)*smoothstep(.70,1.,f.y)*step(0.,up);col=mix(vec3(.70,.74,.78)*(.9+.2*grime),col,smoothstep(-.32,-.28,up));}float streak=noise(vec2(wall.x*1.4,vP.y*.07+seed));col*=1.-.17*old*smoothstep(.5,.85,streak);
   // Rain has drawn long green tongues down from the roof edge and up from the ground.
   float tongue=noise(vec2(wall.x*.55,seed+vP.y*.02));col=mix(col,vec3(.42,.53,.38)*(.8+.4*noise(wall*2.3)),smoothstep(.50,.80,tongue+.30*smoothstep(3.,0.,up)+.16*smoothstep(10.,14.,up)+(noise(wall*1.9)-.5)*.3)*.62*old);
-  if(style>2.5)col*=1.-.20*line(vP.y/.24,.06,px*4.)*mid;else col*=1.-.16*line(g.y,.014,fw.y)*(1.-soft);
-  vec3 R=reflect(-V*vec3(1.,uMirror,1.),N);R.xz+=(vec2(h,h2)-.5)*.05;vec2 k=(f-r.xz)/(r.yw-r.xz);vec3 pane=mix(vec3(.11,.15,.16),band(max(R.y,.03))*.92,.40+.35*pow(1.-max(0.,dot(N,V)),2.));
+  if(style>2.5)col*=1.-.20*line(vP.y/.24,.06,px*4.)*mid;else col*=1.-.16*line(g.y,.014,fw.y)*(1.-soft);}
+  if(win>0.){vec3 R=reflect(-V*vec3(1.,uMirror,1.),N);R.xz+=(vec2(h,h2)-.5)*.05;vec2 k=(f-r.xz)/(r.yw-r.xz);vec3 pane=mix(vec3(.11,.15,.16),band(max(R.y,.03))*.92,.40+.35*pow(1.-max(0.,dot(N,V)),2.));
   float cloth=step(.52,h2);vec3 hue=mix(vec3(.88,.80,.66),fract(h2*7.)<.33?vec3(.72,.80,.76):fract(h2*7.)<.66?vec3(.86,.64,.58):vec3(.90,.86,.76),step(.3,fract(h2*13.)));pane=mix(pane,hue*(.80-.12*sin(k.x*44.)*near),cloth*smoothstep(.02,.05,abs(k.x-.5)-.5+.26+.22*fract(h*5.))*.82);
   // Some rooms have become terrariums: leaves press against the glass, lit from within.
-  float jungle=step(.70,h),leafy=noise(vec2(wall.x*2.7,vP.y*2.1)+h*40.)*.6+noise(vec2(wall.x*7.,vP.y*5.)+h*9.)*.4;float grow=jungle*step(.35,fract(h*17.));
+  float jungle=step(flats?.73:.70,h),leafy=noise(vec2(wall.x*2.7,vP.y*2.1)+h*40.)*.6+noise(vec2(wall.x*7.,vP.y*5.)+h*9.)*.4;float grow=jungle*step(.35,fract(h*17.));
   vec3 inside=mix(vec3(.10,.19,.13),mix(vec3(.38,.60,.34),vec3(.62,.72,.36),noise(wall*3.+seed)),smoothstep(.38,.62,leafy));pane=mix(pane,inside*(.8+.6*k.y),jungle*.86);
-  float on=step(1.-(.07+.17*uLamps),h2)*(1.-jungle);col=mix(col,pane,win);
+  float on=step(1.-(flats?.11+.17*uLamps:.07+.17*uLamps),h2)*(1.-jungle);col=mix(col,pane,win);
   float lampy=max(on*(.5+.5*uLamps),grow*(.18+.55*uLamps)*smoothstep(.30,.62,leafy));vec3 bulb=grow>.5?mix(vec3(.72,.95,.62),vec3(1.,.74,.82),step(.6,fract(h*29.)))*(.5+.6*leafy):mix(vec3(1.,.80,.50),vec3(.80,.94,.84),step(.80,h))*(.82+.26*k.y);if(near>.02)bulb*=1.-near*.35*max(line(k.x,.022,fw.x*1.6),line(k.x+.5,.018,fw.x*1.6));col=mix(col,bulb,win*lampy);glow=max(glow,win*lampy);
-  if(near>.02){float sash=max(line(k.x,.02,fw.x*1.7),line(k.x+.5,.016,fw.x*1.7));if(style>1.5)sash=max(sash,line(k.y+.36,.018,fw.y*2.));col=mix(col,vec3(.80,.82,.79)*(.7+.3*grime),sash*win*near*.8*(1.-lampy*.6));}glassy=win*(1.-lampy)*.22;
+  if(near>.02){float sash=max(line(k.x,.02,fw.x*1.7),line(k.x+.5,.016,fw.x*1.7));if(style>1.5)sash=max(sash,line(k.y+.36,.018,fw.y*2.));col=mix(col,vec3(.80,.82,.79)*(.7+.3*grime),sash*win*near*.8*(1.-lampy*.6));}glassy=win*(1.-lampy)*.22;}
  }else if(GROUND){ // ground: b = floor kind; the map says what is paved, the seasons what has fallen
   // Lookups that would come to nothing are left out: rust and moss where there is none, grain too far off to see, the lawn under a
  // road and the road under a lawn (D042). None of it changes a colour by more than rounding.
   float floorKind=floor(vM.z+.5);vec2 g1=mat2(.8,.6,-.6,.8)*vP.xz,g2=mat2(.28,.96,-.96,.28)*vP.xz;float fine=.5,grain=.5;if(mid>0.)fine=noise(g1*5.3)*.5+noise(g2*11.7)*.32+noise(g1.yx*23.)*.18;if(close>0.)grain=noise(g2*37.)*.55+noise(g1*71.)*.45;
-  float paved=smoothstep(.42,.58,map.a+(noise(vP.xz*.62)-.5)*.42+(noise(vP.xz*2.7)-.5)*.2+(fine-.5)*.14*mid);
+  float tuftAt=0.;float paved=smoothstep(.42,.58,map.a+(noise(vP.xz*.62)-.5)*.42+(noise(vP.xz*2.7)-.5)*.2+(fine-.5)*.14*mid);
   vec3 wild=col,road=col;if(paved<1.||(floorKind>1.5&&floorKind<2.5)){wild=col*(.80+.36*noise(vP.xz*.23))*(.88+.24*noise(vP.xz*3.7))*(1.+(fine-.5)*.42*mid+(grain-.5)*.42*close);wild=mix(wild,vec3(.74,.70,.44)*(.86+.3*fine),smoothstep(.6,.86,noise(vP.xz*.11+5.))*.4);wild=mix(wild,vec3(.52,.44,.35)*(.82+.4*grain),smoothstep(.64,.76,noise(vP.xz*.47+21.)*.7+fine*.3)*.45*mid);}
   if(paved>0.||floorKind>1.5){road=mix(vec3(.47,.48,.50),vec3(.58,.57,.56),noise(vP.xz*.35))*(.92+.13*noise(vP.xz*4.))*(1.+(fine-.5)*.16*mid+(grain-.5)*.32*close);
-  if(dist<90.&&(floorKind<1.5||floorKind>7.5)){vec2 bent=vP.xz+vec2(noise(vP.xz*2.3)-.5,noise(vP.xz*2.3+17.)-.5)*.42;float vein=abs(noise(bent*vec2(.21,.13)+2.)-.5),crack=smoothstep(.010+px*.08,.002,vein)*smoothstep(.36,.56,noise(vP.xz*.31+50.));road=mix(road,mix(vec3(.28,.29,.28),vec3(.40,.52,.28),smoothstep(.3,.6,fine)),crack*.85*(1.-smoothstep(25.,90.,dist)));}
-  if(floorKind>.5&&floorKind<1.5){ // interlocking bricks laid like waves, three faded colours
-   vec2 t=vP.xz/vec2(.46,.23);t.x+=.5*mod(floor(t.y),2.)+.16*sin(vP.z*13.6);vec2 c=floor(t);float s=max(line(t.x,.05,px*3.),line(t.y,.08,px*5.))*(1.-smoothstep(.02,.16,px));float a=hash(c);road=mix(a<.42?vec3(.78,.62,.53):a<.72?vec3(.82,.76,.66):vec3(.66,.62,.60),vec3(.74,.66,.59),smoothstep(.03,.14,px));road*=(.86+.22*noise(vP.xz*.9))*(1.+(grain-.5)*.2*close);road=mix(road,vec3(.40,.47,.30)*(.7+.6*fine),max(s*.8,smoothstep(.66,.8,noise(vP.xz*.6+90.)*.6+fine*.4)*.75*mid));}
-  else if(floorKind>1.5&&floorKind<2.5){ // the bare earth of schoolyards and playgrounds, combed by feet
+  float patches=dist<90.&&(floorKind<1.5||floorKind>7.5)?noise(vP.xz*.31+50.):0.;if(patches>.30){vec2 bent=vP.xz+vec2(noise(vP.xz*2.3)-.5,noise(vP.xz*2.3+17.)-.5)*.42;float vein=abs(noise(bent*vec2(.21,.13)+2.)-.5),crack=smoothstep(.016+px*.08,.003,vein)*smoothstep(.30,.50,patches);road=mix(road,mix(vec3(.30,.33,.26),vec3(.42,.56,.29),smoothstep(.3,.6,fine)),crack*.9*(1.-smoothstep(25.,90.,dist)));tuftAt=max(crack,smoothstep(.62,.80,patches*.7+fine*.3));}
+  // Interlocking bricks laid like waves, three faded colours. Concrete and asphalt were poured over them later; where that has
+  // broken up they have come back, with moss between them.
+  float waves=floorKind>.5&&floorKind<1.5?1.:floorKind<.5||floorKind>8.5&&floorKind<9.5?smoothstep(.500,.512,noise(vP.xz*.083+71.)*.66+noise(vP.xz*.43+13.)*.24+fine*.10):0.;
+  if(waves<1.&&floorKind>8.5&&floorKind<9.5){ // plain concrete paths, cast in lengths, patched here and there
+   vec2 t=vP.xz/vec2(2.5,2.5);float s=max(line(t.x,.0022,px*.4),line(t.y,.0022,px*.4))*(1.-smoothstep(.05,.3,px));road=mix(vec3(.70,.69,.65),vec3(.62,.61,.58),noise(vP.xz*.4))*(.965+.06*hash(floor(t)))*(1.-.24*s)*(1.+(fine-.5)*.14*mid+(grain-.5)*.24*close);road=mix(road,vec3(.45,.52,.36)*(.7+.6*fine),max(s*.62*mid,smoothstep(.58,.74,noise(vP.xz*.6+90.)*.6+fine*.4)*.8*mid));
+  }
+  if(waves>0.){vec3 over=road*(1.-.30*(1.-abs(waves*2.-1.)));
+   vec2 t=vP.xz/vec2(.46,.23);t.x+=.5*mod(floor(t.y),2.)+.16*sin(vP.z*13.6);vec2 c=floor(t);float s=max(line(t.x,.05,px*3.),line(t.y,.08,px*5.))*(1.-smoothstep(.02,.16,px));float a=hash(c);road=mix(a<.42?vec3(.78,.62,.53):a<.72?vec3(.82,.76,.66):vec3(.66,.62,.60),vec3(.74,.66,.59),smoothstep(.03,.14,px));road*=(.86+.22*noise(vP.xz*.9))*(1.+(grain-.5)*.2*close);road=mix(road,vec3(.40,.47,.30)*(.7+.6*fine),max(s*.8,smoothstep(.66,.8,noise(vP.xz*.6+90.)*.6+fine*.4)*.75*mid));road=mix(over,road,waves);tuftAt*=1.-waves;}
+  if(floorKind>1.5&&floorKind<2.5){ // the bare earth of schoolyards and playgrounds, combed by feet
    road=mix(vec3(.80,.70,.56),vec3(.70,.59,.46),noise(vP.xz*.27))*(.93+.12*noise(vP.xz*5.))*(1.+(fine-.5)*.12*mid+(grain-.5)*.24*close);wild=mix(road,wild,smoothstep(.56,.72,noise(vP.xz*.21+33.)*.62+fine*.3)*.8);paved=smoothstep(.25,.55,map.a+fine*.2);}
   else if(floorKind>2.5&&floorKind<3.5){ // the other lawn: clipped in stripes, impossibly even
    float s=smoothstep(-.12,.12,sin((vP.x+vP.z)*.52));road=mix(vec3(.34,.50,.31),vec3(.47,.60,.37),s)*(.92+.16*noise(vP.xz*.6))*(1.+(grain-.5)*.34*close+(fine-.5)*.12*mid);wild=road;paved=0.;}
@@ -113,22 +128,24 @@ void main(){
   else if(floorKind>5.5&&floorKind<6.5){ // gymnasium floor with every game's lines at once
    float t=vP.x/.09;road=vec3(.76,.55,.34)*(.90+.16*hash(vec2(floor(vP.x/.72),floor(vP.z/2.2+hash(vec2(floor(vP.x/.72),2.))*2.))))*(1.-.10*line(t,.1,px*11.));paved=1.;glassy=.24;gloss=.5;}
   else if(floorKind>6.5&&floorKind<7.5){road=mix(vec3(.42,.60,.50),vec3(.36,.53,.47),noise(vP.xz*.5))*(.93+.12*fine);paved=1.;}
-  else if(floorKind>8.5){ // plain concrete paths, cast in lengths, patched here and there
-   vec2 t=vP.xz/vec2(2.5,2.5);float s=max(line(t.x,.0022,px*.4),line(t.y,.0022,px*.4))*(1.-smoothstep(.05,.3,px));road=mix(vec3(.70,.69,.65),vec3(.62,.61,.58),noise(vP.xz*.4))*(.965+.06*hash(floor(t)))*(1.-.24*s)*(1.+(fine-.5)*.14*mid+(grain-.5)*.24*close);road=mix(road,vec3(.45,.52,.36)*(.7+.6*fine),smoothstep(.68,.84,noise(vP.xz*.6+90.)*.6+fine*.4)*.5*mid);}
-  else if(floorKind>7.5){vec2 t=vP.xz/.6;float s=max(line(t.x,.03,px*1.7),line(t.y,.03,px*1.7))*(1.-smoothstep(.1,.5,px));road=mix(vec3(.84,.86,.82),vec3(.74,.80,.78),hash(floor(t)))*(1.-.3*s)*(.88+.18*noise(vP.xz*1.7));paved=1.;}
-  else road*=1.-.14*smoothstep(.56,.72,noise(vP.xz*.17+31.));}
+  else if(floorKind>7.5&&(floorKind<8.5||floorKind>9.5)){vec2 t=vP.xz/(floorKind>9.5?.17:.6); // tiles; 10 are the small white ones at the foot of the stairs
+   float s=max(line(t.x,.03,px*1.7),line(t.y,.03,px*1.7))*(1.-smoothstep(.1,.5,px));road=mix(vec3(.84,.86,.82),vec3(.74,.80,.78),hash(floor(t)))*(1.-.3*s)*(.88+.18*noise(vP.xz*1.7));paved=1.;}
+  else if(floorKind<.5)road*=1.-.14*smoothstep(.56,.72,noise(vP.xz*.17+31.));}
   col=mix(wild,road,paved);
+  if(dist<120.&&floorKind<9.5&&(floorKind<.5||floorKind>8.5)){road=mix(road,vec3(.43,.54,.31)*(.68+.62*fine),tuftAt*.62*mid);col=mix(wild,road,paved);}
+  if(close>0.&&season.r<.5){vec2 t=vP.xz*2.3,c=floor(t);float b=hash(c+41.),l=length(fract(t)-.5-(vec2(hash(c+2.),hash(c+6.))-.5)*.7);float green=mix(smoothstep(.45,.60,fine),tuftAt,paved);col=mix(col,b<.5?vec3(.96,.95,.88):b<.75?vec3(.95,.82,.42):vec3(.78,.70,.92),step(.80,hash(c+77.))*smoothstep(.085,.055,l)*green*close);}
   // What the season has dropped: blossom, gold, or puddles.
   if(season.b+season.a>0.){vec2 t=mat2(.86,.51,-.51,.86)*vP.xz*4.3;vec2 c=floor(t);float e=hash(c+17.),turn=e*6.28;vec2 o=fract(t)-.5-(vec2(hash(c),hash(c+31.))-.5)*.62;o=vec2(cos(turn)*o.x+sin(turn)*o.y,cos(turn)*o.y-sin(turn)*o.x)/(.55+.75*fract(e*7.3));o.x+=o.y*o.y*1.2;float fleck=smoothstep(.25,.19,length(o*vec2(1.9,1.)))*mid,drifts=smoothstep(.42,.70,noise(vP.xz*.33+11.)*.7+fine*.3+(1.-paved)*.08);
    float pinks=season.b*(.25+.75*drifts),golds=season.a*(.2+.8*drifts);col=mix(col,mix(vec3(.97,.80,.84),vec3(.93,.66,.74),hash(c+5.)),min(1.,pinks*(fleck*.95+.34*drifts)));float a=hash(c+9.);col=mix(col,a<.45?vec3(.93,.72,.28):a<.75?vec3(.86,.50,.24):vec3(.74,.30,.24),min(1.,golds*fleck*.95));col=mix(col,vec3(.80,.58,.32)*(.8+.4*fine),golds*.26*drifts*(1.-.5*fleck));}
+  if(season.g<.3&&season.r<.5&&paved>.5&&mid>.02&&(floorKind<1.5||floorKind>8.5)&&floorKind<9.5){float low=noise(vP.xz*.17+63.)*.66;if(low>.30){float puddle=smoothstep(.640,.668,low+noise(vP.xz*.71+5.)*.34)*step(.9,N.y)*mid;wet=max(wet,puddle*.92);col*=1.-.30*puddle;}}
   if(season.g>0.){float pool=smoothstep(.50,.60,noise(vP.xz*.21+9.)*.6+noise(vP.xz*.83)*.28+.10*paved)*step(.7,N.y)*season.g;wet=max(wet,max(pool,season.g*.30));col*=1.-.30*season.g*(.5+.5*pool);}
  }else if(kind<3.5){ // leaves: thin enough for the light to come through
 #ifdef SPRAY
   if(SPRAY){col*=mix(vec3(.48,.50,.56),vec3(1.16,1.13,1.02),spray.r/max(spray.a,.2));}
 #endif
   col*=.86+.28*noise(vP.xz*1.7+vP.y*1.3);
-  if(seed>249.5&&seed<250.5){ // the heart of a crown is painted with leaves too, lighter ones over darker
-   float k=.60;for(int n=0;n<2;n++){vec2 q=mat2(.8,.6,-.6,.8)*wall*(2.3+1.1*float(n))+float(n)*5.3,c=floor(q);float e=hash(c+3.),a=e*6.28;vec2 o=fract(q)-.5-(vec2(hash(c+11.),hash(c+23.))-.5)*.4;o=vec2(cos(a)*o.x+sin(a)*o.y,cos(a)*o.y-sin(a)*o.x);k=max(k,(.70+.42*hash(c+7.))*smoothstep(.46,.38,length(o*vec2(1.45,1.))));}col*=mix(.84,k,1.-smoothstep(35.,110.,dist));}
+  if(seed>249.5&&seed<252.5){ // the heart of a crown is painted with leaves too, lighter ones over darker; a clipped hedge (252) with small ones
+   float k=.60;for(int n=0;n<2;n++){vec2 q=mat2(.8,.6,-.6,.8)*wall*(2.3+1.1*float(n))*(seed>251.?3.1:1.)+float(n)*5.3,c=floor(q);float e=hash(c+3.),a=e*6.28;vec2 o=fract(q)-.5-(vec2(hash(c+11.),hash(c+23.))-.5)*.4;o=vec2(cos(a)*o.x+sin(a)*o.y,cos(a)*o.y-sin(a)*o.x);k=max(k,(.70+.42*hash(c+7.))*smoothstep(.46,.38,length(o*vec2(1.45,1.))));}col*=mix(.84,k,1.-smoothstep(35.,110.,dist));}
  }else if(kind<4.5){float p=vM.y/255.;glow=max(glow,1.)*(1.-p*(.5+.5*sin(uTime*(5.+seed*.05)+seed))*step(.6,noise(vec2(uTime*1.7+seed,seed))));
  }else if(kind<5.5){ // enamel and polished steel
   vec3 R=reflect(-V*vec3(1.,uMirror,1.),N);vec3 env=R.y>0.?skyColour(normalize(R)):band(.02)*.55+uShade*.2;float metal=vM.y/255.;col=mix(col*(.72+.34*grime),mix(env,env*col*1.35,metal),.24+.46*metal+.24*pow(1.-max(0.,dot(N,V)),3.));gloss=.6;
@@ -204,6 +221,16 @@ void main(){vec3 toEye=uEye-vP;float dist=length(toEye);vec3 V=toEye/dist,N=norm
  vec3 R=reflect(-V,normalize(N+vec3(run*.10,0.,run*.06)));float F=.05+.72*pow(1.-max(0.,dot(N,V)),3.2);vec3 env=R.y>0.?skyColour(normalize(R)):uBand0*.7;
  float moss=smoothstep(.62,.84,noise(w*.8+31.)*.6+noise(w*3.)*.4)*vM.z/255.;float alpha=clamp(F+fogged*.24+vC.a*.30+moss*.42,0.,.92);
  vec3 c=mix(mix(vC.rgb*(uBand1*.7+.25),env,clamp(F*1.4,0.,1.)),vec3(.42,.56,.38),moss*.7);c=mix(c,uBand0,fogged*.35);c+=uSunColour*pow(toSun(R),90.)*.6*uSky;c=mix(c,vC.rgb*1.1,vC.a*uLamps*.7);
+ // Glazed fronts: one sheet is painted as many panes in old copper bars, counted in eighths by a (across) and by the kind less
+ // eight (up, three to a storey). Some panes are gone but for a corner, some have a star in them, and leaves press from behind.
+ if(vM.x>7.5){vec2 g=vec2(vM.y,vM.x-8.)/8.,id=floor(g),f=fract(g);float h=noise(id*1.37+vM.w*3.1+.5),h2=noise(id.yx*2.11+vM.w*1.7+9.5),e=min(min(f.x,1.-f.x),min(f.y,1.-f.y)),soft=.012+dist*.0013;
+  float corner=h2<.5?f.x+f.y:1.-f.x+f.y,gone=step(h,.30)*smoothstep(.0,.02+soft,corner-.30-.5*h2);
+  vec2 q=f-vec2(.3+.4*h2,.35+.3*h);float turn=abs(fract(atan(q.y,q.x)*1.115+h2*3.)-.5)*length(q),star=step(.30,h)*step(h,.37)*(1.-smoothstep(.002,.006+soft*.6,turn))*smoothstep(.55,.05,length(q))*smoothstep(45.,12.,dist);
+  float leaf=noise(g*2.3+vM.w)*.62+noise(g*6.7+vM.w*2.)*.38,rise=1.25-fract(g.y/3.)*1.5,green=smoothstep(.50,.56,leaf*.75+rise*.32)*step(.42,noise(floor(g/vec2(5.,3.))*3.7+vM.w));
+  if(h2>.70){vec3 hue=h2>.86?vec3(.96,.72,.52):h2>.78?vec3(.94,.84,.50):vec3(.52,.84,.86);c=mix(c,hue*(uBand1*.6+.45),.62);alpha=max(alpha,.40);}
+  c=mix(c,mix(vec3(.16,.32,.20),vec3(.50,.70,.36),noise(g*4.1+3.))*(uBand1*.5+.42),green*.92);alpha=mix(alpha,.90,green);c=mix(c,vec3(.90),star*.55);alpha=max(alpha,star*.45)*(1.-gone);
+  float bar=(1.-smoothstep(.030,.030+soft,e))*mix(1.,.45,smoothstep(20.,110.,dist));c=mix(c,mix(vec3(.36,.56,.49),vec3(.55,.37,.24),step(.66,noise(g*3.3+20.)))*(uBand1*.55+.38),bar);alpha=max(alpha,bar);
+  c=mix(c,vC.rgb*1.15,vC.a*uLamps*.55*(1.-bar)*(1.-green*.5));}
  float d=dist*uFog,fog=1.-exp(-d*.0017-d*d*.0000021);c=mix(c,haze(-V),fog);gl_FragColor=vec4(finish(c)*alpha,alpha);}`;
 // Weather: a box of drifting things that travels with the eye. 0 rain, 1 snow, 2 petals, 3 leaves, 4 motes.
 const AIR_VS=`attribute vec4 aS;attribute vec2 aQ;uniform mat4 uVP;uniform vec3 uEye,uAcross;uniform float uTime,uKind;varying vec2 vQ;varying vec4 vC;

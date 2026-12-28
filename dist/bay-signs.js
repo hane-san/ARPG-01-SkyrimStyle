@@ -43,6 +43,7 @@ function paint(c,s,x,y,w,h,r){
   c.fillStyle='#8fa3a6';c.fillRect(x,y,w,h);c.strokeStyle='#dfe7e2';c.lineWidth=2;for(let k=1;k<12;k++){c.beginPath();c.moveTo(x+k*w/12,y);c.lineTo(x+k*w/12,y+h);c.moveTo(x,y+k*h/9);c.lineTo(x+w,y+k*h/9);c.stroke();}
   c.save();c.beginPath();c.arc(x+w/2,y+h/2,h*.43,0,7);c.clip();const bars=['#f1efe2','#d9c45a','#69b5b8','#7fae62','#b87aa6','#c4574a','#4a5e9c'];bars.forEach((b,k)=>{c.fillStyle=b;c.fillRect(x+w/2-h*.43+k*h*.86/7,y,h*.86/7+1,h*.62);});c.fillStyle='#20283c';c.fillRect(x,y+h*.60,w,h*.14);for(let k=0;k<8;k++){c.fillStyle='hsl(40 8% '+k*13+'%)';c.fillRect(x+w/2-h*.43+k*h*.86/8,y+h*.74,h*.86/8+1,h*.26);}c.restore();c.strokeStyle='#f4f1e2';c.lineWidth=5;c.beginPath();c.arc(x+w/2,y+h/2,h*.43,0,7);c.stroke();c.fillStyle='#f4f1e2';c.font='800 '+h*.09+'px '+FONT;c.fillText('球体放送　終了しました',x+w/2,y+h*.67);
  }else if(s.style==='number'){c.fillStyle='#8e3d36';c.font='800 '+h*.92+'px '+FONT;c.fillText(text,x+w/2,y+h*.54);c.globalCompositeOperation='destination-out';for(let k=0;k<60;k++){c.globalAlpha=.6*r();c.fillRect(x+r()*w,y+r()*h,2+r()*10,2+r()*14);}c.globalAlpha=1;c.globalCompositeOperation='source-over';}
+ else if(s.style==='raised'){const size=fit(h*.86,w*.94);c.fillStyle='rgba(70,74,78,.45)';c.fillText(text,x+w/2+size*.05,y+h*.53+size*.05);c.fillStyle='#3d4246';c.fillText(text,x+w/2,y+h*.53);} // figures of dark metal, standing a little off the wall
  else if(s.style==='paint'){c.fillStyle='#efe6d2';fit(h*.82,w*.96);c.fillText(text,x+w/2,y+h*.53);}
  else if(s.style==='road'){const size=Math.min(w*.92,h/n);c.fillStyle='#ece2cd';[...text].forEach((g,k)=>{c.save();c.translate(x+w/2,y+(k+.5)*h/n);c.scale(w*.92/size,h/n/size*.96);c.font='800 '+size*.95+'px '+FONT;c.fillText(g,0,size*.03);c.restore();});c.globalCompositeOperation='destination-out';for(let k=0;k<150;k++){c.globalAlpha=.9*r();c.fillRect(x+r()*w,y+r()*h,1+r()*7,1+r()*9);}c.globalAlpha=1;c.globalCompositeOperation='source-over';}
  else if(s.style==='noren'){c.fillStyle='#b8463a';for(let k=0;k<4;k++)c.fillRect(x+k*w/4+2,y,w/4-4,h);c.fillStyle='#f6ead2';c.font='800 '+h*.8+'px '+FONT;c.fillText(text,x+w/2,y+h*.52);}
@@ -60,7 +61,7 @@ function paint(c,s,x,y,w,h,r){
 }
 export function paintBaySigns(signs,light,floor,both=false){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=SHEET;const c=canvas.getContext('2d'),places=new Map(),data=[];
- const sized=signs.map((s,k)=>{const density=s.style==='mural'?26:s.style==='test'?38:s.style==='number'?26:s.style==='tall'?46:s.style==='road'?34:s.style==='plate'?92:s.style==='chalk'?88:s.style==='tale'?112:58,w=Math.min(620,Math.round(s.w*density)),h=Math.min(660,Math.round(s.h*density));return {s,w,h,id:s.style+'|'+s.text+'|'+w+'x'+h,k};}).sort((a,b)=>b.h-a.h);
+ const sized=signs.map((s,k)=>{const density=s.style==='mural'?26:s.style==='test'?38:s.style==='number'?26:s.style==='tall'?46:s.style==='road'?34:s.style==='plate'?92:s.style==='chalk'?88:s.style==='tale'?112:s.style==='raised'?72:s.style==='gable'?36:58,w=Math.min(620,Math.round(s.w*density)),h=Math.min(660,Math.round(s.h*density));return {s,w,h,id:s.style+'|'+s.text+'|'+w+'x'+h,k};}).sort((a,b)=>b.h-a.h);
  let x=2,y=2,row=0,dropped=0;
  for(const q of sized){let p=places.get(q.id);if(!p){if(x+q.w+2>SHEET){x=2;y+=row+3;row=0;}if(y+q.h+2>SHEET){dropped++;continue;}p={x,y,w:q.w,h:q.h};places.set(q.id,p);paint(c,q.s,x,y,q.w,q.h,rand(q.k*91+7));x+=q.w+3;row=Math.max(row,q.h);}q.p=p;}
  for(const {s,p} of sized){if(!p)continue;
@@ -71,6 +72,6 @@ export function paintBaySigns(signs,light,floor,both=false){
   const nx=Math.sin(s.yaw),nz=Math.cos(s.yaw),rx=nz*s.w/2,rz=-nx*s.w/2,facing=Math.max(0,nx*light[0]+nz*light[2]),shine=s.style==='neon'||s.style==='test'?1:s.style==='noren'?.35:s.style==='tale'?.24:0,o=.02;
   const at=(u,v)=>[s.x+rx*u+nx*o,s.y+s.h/2*v,s.z+rz*u+nz*o,(p.x+(u+1)/2*p.w)/SHEET,(p.y+(1-v)/2*p.h)/SHEET,facing,shine],A=at(-1,-1),B=at(1,-1),D=at(1,1),E=at(-1,1);data.push(...A,...B,...D,...A,...D,...E);
   // Seen from behind, a hanging sign reads the right way round there too; paint on a wall and a blackboard have no back.
-  if(both&&!['number','paint','chalk'].includes(s.style)){const back=(u,v)=>[s.x-rx*u-nx*o,s.y+s.h/2*v,s.z-rz*u-nz*o,(p.x+(u+1)/2*p.w)/SHEET,(p.y+(1-v)/2*p.h)/SHEET,Math.max(0,-nx*light[0]-nz*light[2]),shine],A=back(-1,-1),B=back(1,-1),D=back(1,1),E=back(-1,1);data.push(...A,...B,...D,...A,...D,...E);}}
+  if(both&&!['number','paint','chalk','raised','gable'].includes(s.style)){const back=(u,v)=>[s.x-rx*u-nx*o,s.y+s.h/2*v,s.z-rz*u-nz*o,(p.x+(u+1)/2*p.w)/SHEET,(p.y+(1-v)/2*p.h)/SHEET,Math.max(0,-nx*light[0]-nz*light[2]),shine],A=back(-1,-1),B=back(1,-1),D=back(1,1),E=back(-1,1);data.push(...A,...B,...D,...A,...D,...E);}}
  return {canvas,data:new Float32Array(data),count:data.length/7,dropped,used:y+row};
 }

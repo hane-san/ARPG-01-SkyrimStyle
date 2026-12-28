@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {GREEN_CELL,GREEN_SIZE,GREEN_ARRIVAL,GREEN_ROOF,STREAM,greenReach,greenWorld,greenOpen,greenStep,greenHeight,greenRegions,greenRegionAt,greenResidents,greenProps,greenScenes,greenPlaces,greenParks,greenSlabs,greenHalls,greenWays,greenPads,greenSurface,greenCorners,greenThickets,GREEN_PLAN,STEEP,POOL_LEVEL,pondDepth,hallAt,isRoof,isWater,isBuilt,planAt,rimDistance,wayAt} from '../dist/green-map.js';
+import {GREEN_CELL,GREEN_SIZE,GREEN_ARRIVAL,GREEN_ROOF,STREAM,greenReach,greenWorld,greenOpen,greenStep,greenHeight,greenRegions,greenRegionAt,greenResidents,greenProps,greenScenes,greenPlaces,greenParks,greenSlabs,FLAT_DEPTH,greenHalls,greenWays,greenPads,greenSurface,greenCorners,greenThickets,GREEN_PLAN,STEEP,POOL_LEVEL,pondDepth,hallAt,isRoof,isWater,isBuilt,planAt,rimDistance,wayAt} from '../dist/green-map.js';
 import {levelAt,landHeight,LAND_STEP} from '../dist/green-land.js';
 import {GREEN_TRACKS,readBars,chordLine} from '../dist/green-music.js';
 import {TRACKS,RegionMusic} from '../dist/music.js';
 import {BAY_TRACKS} from '../dist/bay-music.js';
 import {GridWalker} from '../dist/grid.js';
 import {ISLANDS} from '../dist/islands.js';
+import {onPaper} from './weigh.js';
 
 const seen=greenReach(),cells=[...seen.keys()].map(k=>k.split(',').map(Number)),has=(i,j)=>seen.has(i+','+j),SIDES=[[1,0],[-1,0],[0,1],[0,-1]];
 const near=(x,z,r)=>cells.some(([i,j])=>Math.hypot(i*GREEN_CELL-x,j*GREEN_CELL-z)<=r);
@@ -84,6 +85,33 @@ test('the flats stand as numbered; three roofs are a road in the sky and are rea
  assert.deepEqual(greenWays.map(w=>w.id),['snail','bridge','slide','pipe']);assert.ok(cells.some(([i,j])=>j===STREAM.bridge&&i===STREAM.i),'the stream has its bridge');assert.ok(greenPads.size>=6&&[...greenPads].some(k=>seen.has(k)));
  // Rooms are entered by their doors only.
  for(const h of greenHalls)for(let j=h.j0;j<=h.j1;j++)for(let i=h.i0;i<=h.i1;i++)for(const [a,b] of SIDES)if(hallAt(i+a,j+b)!==h&&greenStep(i,j,i+a,j+b))assert.ok(h.doors.some(d=>d.join()===[i,j,i+a,j+b].join()||d.join()===[i+a,j+b,i,j].join()),h.id);
+});
+
+test('the blocks are the recorded ones: forty of them, a hundred and sixty staircases, some stepped halfway along',()=>{
+ assert.equal(greenSlabs.length,40);assert.equal(greenSlabs.reduce((n,s)=>n+s.stairs,0),160);
+ for(const s of greenSlabs){
+  assert.ok(s.bodies.length===1||s.bodies.length===2,s.name);assert.equal(s.bodies.reduce((n,b)=>n+b.stairs,0),s.stairs,s.name);
+  // A block keeps its measured length, so an end may stand a little way into the next cell, but well clear of whoever walks there.
+  const ends=s.bodies.flatMap(b=>[b.u0,b.u1]),cells=(s.along?s.i1-s.i0+1:s.j1-s.j0+1)*GREEN_CELL;assert.ok((Math.max(...ends)-Math.min(...ends)-cells)/2<=1.25,s.name+' leaves 2.5 m to the middle of the next cell');
+  for(const b of s.bodies)assert.ok(Math.abs((b.u1-b.u0)-b.stairs*s.bay*4)<1e-6&&Math.abs(b.v)+FLAT_DEPTH/2<=s.wide/2+1e-6,s.name);
+ }
+});
+
+test('the splashing pond lies at the head of the stream, in water nobody walks into, and the path goes by',()=>{
+ for(const [i,j] of STREAM.pond){assert.ok(isWater(i,j));assert.ok(!greenOpen(i,j));}
+ assert.equal(greenProps.filter(p=>p.kind==='jabu').length,1);for(const j of [33,34,35,36])assert.ok(has(38,j),'the greenway at '+j);
+});
+
+test('paintings, open rooms and sheds: each picture hangs once, every torn gable has its ten rooms, long sheds lie along their cells',async()=>{
+ await onPaper(async()=>{
+  const {MURALS}=await import('../dist/green-murals.js'),{buildGreenScenery,OPENED,PAINTED}=await import('../dist/green-scenery.js'),names=new Set(greenSlabs.map(s=>s.name));
+  for(const n of [...Object.keys(OPENED),...Object.keys(PAINTED)])assert.ok(names.has(n),n);
+  assert.deepEqual(Object.values(PAINTED).map(p=>p[1]).sort(),Object.keys(MURALS).sort());assert.ok(!Object.keys(OPENED).some(n=>PAINTED[n]),'a wall is either painted or gone');
+  for(const [,rooms] of Object.values(OPENED)){assert.equal(rooms.length,10);assert.ok(new Set(rooms).size>=8);}
+  const {chunks}=buildGreenScenery(),points=[];for(const {data,count} of chunks){const read=new DataView(data.buffer,data.byteOffset,data.byteLength);for(let v=0;v<count;v++){const x=read.getFloat32(v*24,true),y=read.getFloat32(v*24+4,true),z=read.getFloat32(v*24+8,true);points.push([x,y,z]);}}
+  // A shed longer from north to south used to be turned twice, and lay across the way beside it.
+  for(const p of greenProps.filter(p=>p.kind==='shed')){const half=(Math.max(p.w,p.d)*GREEN_CELL-1.2)/2,deep=p.d>p.w,y=greenHeight(p.x,p.z);for(const e of [-1,1]){const x=p.x+(deep?0:e*half),z=p.z+(deep?e*half:0);assert.ok(points.some(q=>Math.abs(q[1]-y-2.3)<.4&&Math.hypot(q[0]-x,q[2]-z)<2.4),`${p.i},${p.j}`);}}
+ });
 });
 
 test('the ordinary grid walker walks the terrace with the same steps and turns',()=>{
