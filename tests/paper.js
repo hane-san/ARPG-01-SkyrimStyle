@@ -3,14 +3,14 @@
 import assert from 'node:assert/strict';
 import {CELL,GRID_ORIGIN,GRID_CLEARANCE,GridWalker} from '../dist/grid.js';
 import {CollisionWorld,circleCollider,boxCollider} from '../dist/movement.js';
-import {useGridTerrain,terrainHeight,height,walkable} from '../dist/terrain.js';
+import {useGridTerrain,terrainHeight,height,walkable,northGround} from '../dist/terrain.js';
 useGridTerrain(GRID_ORIGIN,CELL);
 export const cellCentre=(i,j)=>[GRID_ORIGIN[0]+i*CELL,GRID_ORIGIN[1]+j*CELL];
 export function onPaper(build){
  const solids=[],batches=[],hung=[],turning=[],falling=[],faces=[];let points=[],corners=0;
  const put=(list,n)=>{for(const p of list){assert.ok(p.every(Number.isFinite),'a corner at '+p);points.push(p);}corners+=n;};
  const around=(x,y,z,a,b,c)=>[[x-a,y-b,z-c],[x+a,y+b,z+c]];
- build({hex:s=>[0,2,4].map(k=>parseInt(s.slice(k,k+2),16)/255),height:terrainHeight,cellCentre,CELL,
+ build({hex:s=>[0,2,4].map(k=>parseInt(s.slice(k,k+2),16)/255),height:terrainHeight,cellCentre,CELL,north:northGround(),
   tri:(a,b,c)=>{put([a,b,c],3);faces.push([a,b,c]);},quad:(a,b,c,d)=>{put([a,b,c,d],6);faces.push([a,b,c],[a,c,d]);},branch:(a,b,r)=>put([a,b].flatMap(p=>around(...p,r,r,r)),36),
   box:(x,y,z,w,h,d)=>put([[x-w/2,y,z-d/2],[x+w/2,y+h,z+d/2]],36),sphere:(x,y,z,a,b,c,_,seg=10,rings=6)=>put(around(x,y,z,a,b,c),seg*rings*6),cone:(x,y,z,a,b,h,_,seg=9)=>put([[x-a,y,z-a],[x+a,y+h,z+a]],seg*9),
   addBox:(x,z,hx,hz,kind)=>solids.push(boxCollider(x,z,hx,hz,kind)),addCircle:(x,z,r,kind)=>solids.push(circleCollider(x,z,r,kind)),

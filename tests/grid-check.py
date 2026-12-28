@@ -33,7 +33,11 @@ window._gridQA={
   const both=(a,b)=>walker.canStep(...a,...b)&&walker.canStep(...b,...a),way=list=>list.slice(1).every((c,k)=>both(list[k],c)),[a,b,c,d]=NORTHWAYS.gate,seen=new Set(['0,0']),queue=[[0,0]];
   for(const [i,j] of queue)for(const [x,z] of HEADINGS){const k=(i+x)+','+(j+z);if(!seen.has(k)&&walker.canStep(i,j,i+x,j+z)){seen.add(k);queue.push([i+x,j+z]);}}
   return {clefts:way([[-3,-28],[-2,-28],[-1,-28],[0,-28]])&&way([[-2,-28],[-2,-29],[-2,-30],[-1,-30],[-1,-31]]),rock:walker.canStep(-2,-29,-1,-29)||walker.canStep(-1,-29,-2,-29),roots:way([[4,-36],[5,-36],[6,-36],[7,-36],[8,-36]])&&way([[6,-37],[6,-36],[6,-35]])&&way([[7,-37],[7,-36],[7,-35]]),
-   gate:both([a,b],[c,d])&&areaGates.has(edgeKey(a,b,c,d)),shores:NORTHWAYS.views.every(([i,j])=>seen.has(i+','+j)),order:areaOrder.slice(0,4).map(String)};
+   gate:both([a,b],[c,d])&&areaGates.has(edgeKey(a,b,c,d)),shores:NORTHWAYS.views.every(([i,j])=>seen.has(i+','+j)),order:areaOrder.slice(0,4).map(String),
+   // The lookout, the hollow and the pool (D039): one walks out over the gorge, down into the flowers and across the water, and the floor there is stone or wood, not the land.
+   lookout:way([[-8,-41],[-7,-41],...Array.from({length:9},(_,k)=>[-7,-42-k]),[-6,-50],[-5,-50],[-4,-50]])&&surfaceAt(...cellCentre(-4,-50))==='stone'&&height(...cellCentre(-4,-50))-terrainHeight(...cellCentre(-4,-50))>10,
+   rail:HEADINGS.filter(([x,z])=>walker.canStep(-4,-50,-4+x,-50+z)).length===1,hollow:way([[22,-25],[22,-26],[22,-27],[22,-28],[22,-29],[23,-29],[24,-29]]),
+   stones:way([[20,-25],...northGround().way.map(p=>walker.cellOf(...p)),[21,-21],[20,-21],[19,-21],[18,-21],[17,-22],[17,-23]].flatMap((c,k,l)=>k&&c[0]!==l[k-1][0]&&c[1]!==l[k-1][1]?[[l[k-1][0],c[1]],c]:[c])),sky:[[22,-21],[24,-22],[18,-21],[22,-22]].every(([i,j])=>regionTracker.resolve(...cellCentre(i,j),null)===areaRegionAt(...cellCentre(20,-25)))};
  },
  sounds(){
   const made=[],delay=audioCtx.createDelay,ring=audioCtx.createOscillator,was=[player.x,player.z],at=(x,z)=>{player.x=x;player.z=z;made.length=0;},out={},step=()=>{footstep(surfaceAt(player.x,player.z),5);return made.length;},wait=()=>{for(let k=0;k<900;k++)updateNearSounds(1/60);return made.length;};
@@ -41,8 +45,8 @@ window._gridQA={
   at(...cellCentre(-1,-3));out.road=step();at(...cellCentre(...BYWAYS.cloister));out.passage=step();at(...cellCentre(0,0));out.away=wait();at(...cellCentre(...BYWAYS.hut));out.hut=wait()>0;
   // Running water and the sails of the pinwheels are heard beside them and not from the landing; the paddles knock as the wheel turns (D037).
   const heard=(i,j)=>{at(...cellCentre(i,j));wait();return [nearLevels.water,nearLevels.sails];},[farWater,farSails]=heard(0,0),[wheel]=heard(6,-13),[,sails]=heard(-4,-7);out.loops=[farWater===0,farSails===0,wheel>.4,sails>.1];
-  // The wind is heard in the clefts, the leaves under the great tree, and neither anywhere else (D038).
-  const air=(i,j)=>{at(...cellCentre(i,j));wait();return [nearLevels.wind,nearLevels.leaves].map(v=>+v.toFixed(3));},[cleft,none]=air(-2,-29),[calm,crown]=air(6,-36),far=air(0,0);out.air=[cleft>.1,none===0,calm===0,crown>.02,far[0]===0,far[1]===0];
+  // The wind is heard in the clefts, the leaves under the great tree, and neither anywhere else (D038). At the end of the lookout it blows again (D039).
+  const air=(i,j)=>{at(...cellCentre(i,j));wait();return [nearLevels.wind,nearLevels.leaves].map(v=>+v.toFixed(3));},[cleft,none]=air(-2,-29),[calm,crown]=air(6,-36),far=air(0,0),[rim]=air(-4,-50);out.air=[cleft>.1,none===0,calm===0,crown>.02,far[0]===0,far[1]===0,rim>.1];
   at(...cellCentre(6,-13));const before=knocks,then=time;for(let k=0;k<240;k++){time+=1/60;updateNearSounds(1/60);}time=then;out.knocks=knocks-before>=2&&knocks-before<=5;
   delete audioCtx.createDelay;delete audioCtx.createOscillator;[player.x,player.z]=was;return out;
  },
@@ -160,14 +164,14 @@ with sync_playwright() as pw:
   # and every place name, islander greeting and quiet scene can be reached from the landing.
   bad_roads=page.evaluate('_gridQA.roads()');assert bad_roads==[],bad_roads
   reach=page.evaluate('_gridQA.reach()')
-  assert reach['dialReached'] and reach['cells']>=13861,reach
+  assert reach['dialReached'] and reach['cells']>=13881,reach
   assert page.evaluate('_gridQA.dial()')==[25,True,True,True,5,5,9,11]
   assert reach['places']==[] and reach['islanders']==[] and reach['scenes']==[] and reach['islandersOnGrid'],reach
   # No reachable cell off the roads stands with its nose against a rock or a wall (D018).
   assert reach['clearance']>=1.2,reach['clearance']
   # The byways (D036). The glass house can be entered from the road and left by its north door.
   byways=page.evaluate('_gridQA.byways()');assert byways=={'way':True,'rock':[],'floors':['sand','stone','stone','grass'],'hangings':18,'outside':0},byways
-  north=page.evaluate('_gridQA.northways()');order=north.pop('order');assert north=={'clefts':True,'rock':False,'roots':True,'gate':True,'shores':True} and order[0]=='0,0',(north,order)
+  north=page.evaluate('_gridQA.northways()');order=north.pop('order');assert north=={'clefts':True,'rock':False,'roots':True,'gate':True,'shores':True,'lookout':True,'rail':True,'hollow':True,'stones':True,'sky':True} and order[0]=='0,0',(north,order)
   # Where the eye stands exactly on an edge of the sea or the ground, half the picture used to be smeared with its colour.
   smeared=[page.evaluate('([i,j,h])=>_gridQA.smeared(i,j,h)',at) for at in ([-1,-4,2],[25,-28,2],[1,-52,0])];assert max(smeared)<.05,smeared
   # The shadows of the clouds drift, and what hangs under the eaves of the hut swings.
@@ -182,7 +186,7 @@ with sync_playwright() as pw:
   # Under reduced motion the same view stands still.
   still=browser.new_page(viewport={'width':330,'height':440},reduced_motion='reduce');still.on('pageerror',lambda e:errors.append(str(e)));install(still)
   still.goto(base,wait_until='networkidle');still.wait_for_function('!!window._gridQA',timeout=30000)
-  assert [still.evaluate('([i,j,h])=>_gridQA.stirs(i,j,h)',at) for at in ([2,-12,0],[6,-14,2],[-1,-6,1],[5,-36,1])]==[0,0,0,0];still.close()
+  assert [still.evaluate('([i,j,h])=>_gridQA.stirs(i,j,h)',at) for at in ([2,-12,0],[6,-14,2],[-1,-6,1],[5,-36,1],[20,-23,1])]==[0,0,0,0,0];still.close()
   print('layout:',reach['cells'],'reachable cells; all roads open; all places, islanders and scenes reachable',flush=True)
   assert 'マス目' in page.locator('.notes p').inner_text()
   page.bring_to_front()
@@ -192,7 +196,7 @@ with sync_playwright() as pw:
   page.wait_for_function("document.hasFocus() && document.activeElement===document.querySelector('#world') && !document.hidden",timeout=15000)
   # Steps come back twice in the stone passage and nowhere else; the vessels ring only for whoever is near the hut (D036).
   page.wait_for_function("nagi.audioState==='running'",timeout=15000)
-  assert page.evaluate('_gridQA.sounds()')=={'road':0,'passage':2,'away':0,'hut':True,'loops':[True]*4,'air':[True]*6,'knocks':True}
+  assert page.evaluate('_gridQA.sounds()')=={'road':0,'passage':2,'away':0,'hut':True,'loops':[True]*4,'air':[True]*7,'knocks':True}
   start=page.evaluate('nagi.position');assert cell(page)==(0,0) and start['yaw']==0 and page.evaluate('nagi.grid.road')
   assert page.locator('#automap').is_visible() and page.evaluate('nagi.grid.automap')
   box=page.locator('#automap').bounding_box();assert box['width']>=140,box

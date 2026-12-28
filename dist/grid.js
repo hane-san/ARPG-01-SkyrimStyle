@@ -67,9 +67,10 @@ export class GridWalker {
  }
  key(i,j){return i+','+j;}
  // The eye rides an averaged ground (nine samples up to 2.6 m away), so gliding over the terrain's straight triangle
- // edges never jolts the view; a short exponential settle smooths what is left.
+ // edges never jolts the view; a short exponential settle smooths what is left. On a narrow floor built over the land the
+ // gorge or the water beside it is no ground under the feet, and does not pull the eye down (D039).
  eyeHeight(x,z){
-  const h=this.world.height,r=EYE_SPREAD;let sum=h(x,z)*2,weight=2;
+  const land=this.world.height,own=this.world.floor?.(x,z)?land(x,z):null,h=own===null?land:(a,b)=>Math.max(own,land(a,b)),r=EYE_SPREAD;let sum=h(x,z)*2,weight=2;
   for(const k of [1,.5])for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const w=k===1?.6:1;sum+=h(x+dx*r*k,z+dz*r*k)*w;weight+=w;}
   return sum/weight+FEEL.eye.height;
  }

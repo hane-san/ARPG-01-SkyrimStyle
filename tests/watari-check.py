@@ -64,13 +64,14 @@ def layout_digest(objects):
 
 # What the byways (D036) changed in the grid's layout, by name: one poplar where the stone passage stands, two fences where
 # the rock stands, and the north sill of the glass house, now in two halves with a door between them. In the north (D038) a
-# fence gave way to the wall of rock, and two to the roots of the great tree.
+# fence gave way to the wall of rock, and two to the roots of the great tree. The lookout, the hollow and the pool (D039) add three
+# rails and move nothing, though the ground there is another.
 def solid(x,z,hx,hz,kind):return {'type':'box','x':x,'z':z,'hx':hx,'hz':hz,'kind':kind}
 MOVED_AWAY=[{'type':'circle','x':-7,'z':7.5,'r':.14,'kind':'tree'},solid(-22,3.75,11.25,.11,'greenhouse-sill'),solid(-18.25,-45,.06,3.75,'fence'),solid(-29.5,-41.25,3.75,.06,'fence'),
  solid(-3.25,-187.5,.06,3.75,'fence'),solid(60.5,-236.25,3.75,.06,'fence'),solid(53,-236.25,3.75,.06,'fence')]
 HALVES=[solid(-28.4,3.75,4.85,.11,'greenhouse-sill'),solid(-15.6,3.75,4.85,.11,'greenhouse-sill')]
 def before_byways(obs):
- ours=[o for o in obs if o['kind'].startswith('byway')];assert len(ours)==40+13,len(ours)
+ ours=[o for o in obs if o['kind'].startswith('byway')];assert len(ours)==40+13+3,len(ours)
  rest=[o for o in obs if o not in ours]
  for half in HALVES:assert rest.count(half)==1,half;rest.remove(half)
  return rest+MOVED_AWAY

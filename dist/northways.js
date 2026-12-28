@@ -1,8 +1,10 @@
 const {bywayKit,SHADOW}=await import('./byways.js'+new URL(import.meta.url).search);
+const {NORTHLAND}=await import('./northland.js'+new URL(import.meta.url).search);
 // Byways of the wide district north of the small island (Issue #21, D038). Grid travel only, like the ones on the small
 // island: rock and roots stand on the borders and corners between cells, so no cell that could be reached is lost.
 // Three places on the way round the bay: a wall of layered rock with clefts, a tree whose roots stand over the road, and a
-// cape in the water that is another shape from every shore.
+// cape in the water that is another shape from every shore. Then three that change the ground (D039, see northland.js): a
+// lookout over the gorge, a hollow of white flowers, and stones across a still pool.
 export const NORTHWAYS=Object.freeze({
  // The wall stands on the line between two columns of cells, beside the road where it climbs.
  wall:-1.5,clefts:[-28,-29,-30],
@@ -13,7 +15,12 @@ export const NORTHWAYS=Object.freeze({
  // One more gate in the hedge, on the beach, so that the way leads round the bay.
  gate:[9,-31,10,-31],
  // Sides of road cells where no fence is set: the wall takes the first, the others stay open under the roots.
- faced:['-2,-29>-1,-29'],open:['6,-36>6,-35','7,-36>7,-35']});
+ faced:['-2,-29>-1,-29'],open:['6,-36>6,-35','7,-36>7,-35'],
+ // The way along the rim of the gorge, from the road to the lookout, and the last cell of its planks.
+ rim:[[-7,-40],[-7,-50],[-6,-50]],lookout:[-4,-50]});
+// Posts of an older footbridge, left standing in the pool: place in cells, thickness, height over the water. Their reflections
+// are drawn by the water itself.
+export const POOL_POSTS=Object.freeze([[18.62,-23.5,.11,2.5],[18.95,-23.66,.11,2.45],[18.8,-23.02,.1,1.7],[19.14,-23.16,.1,2.1],[19.06,-22.6,.1,1.35],[19.4,-22.72,.09,.7],[19.3,-22.16,.1,1.75],[19.64,-22.3,.09,1.1],[23.1,-22.62,.1,1.5],[23.72,-22.95,.1,2.2],[24.02,-23.2,.09,1.2]]);
 // The outline of the cape from each of the three shores, from left to right and as a share of its height, and the arch where one
 // can look through. The plates are cut after these, and a test holds them against the rock itself.
 export const CAPE_SHAPES=Object.freeze([
@@ -34,8 +41,26 @@ export const leafShade=(x,z,top)=>`float leafShade(vec3 p,float clock){
  float arch=1.-smoothstep(3.2,4.6,length((p.xz-vec2(${x.toFixed(2)},${z.toFixed(2)}))*vec2(.55,1.)));
  return max(arch,(1.-smoothstep(9.5,14.,far))*(1.-.9*smoothstep(.12,.42,gaps)));
 }`;
-export function buildNorthways({box,cone,sphere,branch,quad,tri,height,hex,sceneryBatch,addBox,addCircle,cellCentre,CELL:C}){
- const {rnd,blend,tone,leaf,spray,vine,ground,LIME,OLD,MOSS,WOOD,CREAM,LEAF,BRASS}=bywayKit({tri,branch,height,hex},880417),{sin,cos,PI,min,max,hypot,abs}=Math;
+// The water behind the spit hardly moves: it takes on the colour of the sky, and the old posts stand in it upside down. A line
+// drawn up from the eye's point on the water meets a post or it does not, so there is no second picture of the world to paint.
+export const stillWater=north=>{
+ if(!north)return 'vec3 stillWater(vec3 col,vec2 p,vec3 ray,vec3 low,vec3 high,float clock){return col;}';
+ const f=v=>v.toFixed(3),[px,pz]=north.poolAt,[rx,rz]=NORTHLAND.pool.reach;
+ return `float mirrored(vec2 p,vec3 up,vec4 post){vec2 w=post.xy-p;float t=dot(w,up.xz)/max(.0001,dot(up.xz,up.xz));float side=length(w-up.xz*t);return step(0.,t)*(1.-smoothstep(post.z*.75,post.z*1.25+.004*t,side))*(1.-smoothstep(post.w-.12,post.w+.06,up.y*t));}
+vec3 stillWater(vec3 col,vec2 p,vec3 ray,vec3 low,vec3 high,float clock){
+ vec2 q=(p-vec2(${f(px)},${f(pz)}))/vec2(${f(rx+2.5)},${f(rz+2.5)});q*=q;
+ float still=1.-smoothstep(.72,1.,dot(q,q));
+ if(still<=0.)return col;
+ vec3 up=vec3(ray.x+.0035*sin(p.y*3.1+clock*.5),abs(ray.y)+.004*sin(p.x*1.7+p.y*2.3-clock*.4),ray.z+.0035*sin(p.x*2.7-clock*.45));
+ float grazing=1.-smoothstep(.03,.6,abs(ray.y));
+ col=mix(col,mix(low,high,smoothstep(.02,.5,up.y)),still*(.34+.5*grazing));
+ float post=0.;
+ ${POOL_POSTS.map(([i,j,r,h])=>{const [x,z]=north.at([i,j]);return `post=max(post,mirrored(p,up,vec4(${f(x)},${f(z)},${f(r)},${f(h)})));`;}).join('\n ')}
+ return mix(col,vec3(.50,.50,.47),post*still*(.45+.4*grazing));
+}`;};
+// Everything is built from its own seed, one place after the other.
+export function buildNorthways({box,cone,sphere,branch,quad,tri,height,hex,sceneryBatch,addBox,addCircle,cellCentre,CELL:C,north}){
+ const {rnd,blend,tone,leaf,spray,vine,ground,LIME,OLD,MOSS,WOOD,PALE,CREAM,LEAF,BRASS}=bywayKit({tri,branch,height,hex},880417),{sin,cos,PI,min,max,hypot,abs}=Math;
  // The same beds of stone run through the wall and through the cape: colour, thickness and how far each stands out.
  const BEDS=[['d9cdb2',.95,.0],['c7a88f',.5,-.2],['e6dcc6',1.2,.14],['b5a794',.32,-.24],['cfb69a',.8,.02],['b78f82',.42,-.16],['ddd3bd',1.05,.12],['a19585',.26,-.24],['c9bca3',.75,.04],['d8bfa6',.6,-.08],['b9b7ab',.9,.1]].map(([c,t,o])=>({c:hex(c),t,o}));
  // The beds dip a little towards the sea, all of them alike, so a line that ends at a cleft goes on behind it.
@@ -145,6 +170,64 @@ export function buildNorthways({box,cone,sphere,branch,quad,tri,height,hex,scene
   // Flat stones lead down to the first shore from the road.
   const path=[[1,-21],[2,-21],[2,-22],[3,-22],[3,-23],[4,-23],[4,-24]].map(p=>cellCentre(...p));let k=0;for(let n=1;n<path.length;n++){const [a,b]=[path[n-1],path[n]];for(let q=0;q<5;q++,k++){const t=q/5,X=a[0]+(b[0]-a[0])*t+.3*sin(k*2.1),Z=a[1]+(b[1]-a[1])*t+.3*cos(k*1.7),r=.36+.08*sin(k*1.7);for(let e=0;e<7;e++){const p=e/7*PI*2,o=(e+1)/7*PI*2;tri(ground(X,Z),ground(X+cos(p)*r,Z+sin(p)*r*.82),ground(X+cos(o)*r,Z+sin(o)*r*.82),[LIME,OLD,CREAM][k%3]);}}}
   sceneryBatch(26,-140,18,true);
+ }
+
+ // 08. The lookout. A way of flat stones follows the rim of the gorge to two old towers of rock; between them the planks run
+ // out over the edge, and at their end the whole gorge lies open.
+ {
+  const D=north.deck,L=D.level,z=D.z,W=D.half-.1,grey=['b3a78f','a79b84','bdb29b','9f947e'].map(hex),beam=hex('8b7f6c');
+  for(let x=D.x0-.55,k=0;x<D.x1-.2;x+=.47,k++){const a=x,b=Math.min(D.x1,x+.41),e=.06*rnd(0,1);box((a+b)/2,L-.1,z+e-.03,b-a,.1,2*W+.2+e,grey[(k*7+(k>>2))%4]);}
+  // A sill of stone where the planks begin.
+  box(D.x0-.75,L-.5,z,.62,.56,2*W+.9,OLD);box(D.x0-.75,L+.06,z,.7,.05,2*W+1,LIME);
+  for(const s of [-1,1]){
+   for(let k=0;k<6;k++){const a=D.x0-.6+(D.x1-D.x0+.4)*k/6,b=D.x0-.6+(D.x1-D.x0+.4)*(k+1)/6,h=.62-.06*k;box((a+b)/2,L-.1-h,z+s*1.55,b-a,h,.3,beam);}
+   // Struts lean back to the foot of the slope.
+   for(const [x,b] of [[D.x1-2.6,-33.2],[D.x1-8.6,-35.6]]){const foot=[b,height(b,z+s*2)+.1,z+s*2];branch(foot,[x,L-.55,z+s*1.55],.2,beam);sphere(foot[0],foot[1]-.1,foot[2],.62,.42,.62,OLD,7,3);}
+   // The rail: posts, a broad hand rail and two thin rods, so that the depth shows between them.
+   const n=11,x0=D.x0+.15,step=(D.x1-.1-x0)/n;for(let k=0;k<=n;k++)box(x0+step*k,L-.34,z+s*W,.1,1.36,.1,CREAM);
+   box((x0+D.x1)/2,L+1.02,z+s*W,D.x1-x0+.1,.07,.17,PALE);for(const h of [.36,.7])branch([x0,L+h,z+s*W],[D.x1-.1,L+h,z+s*W],.018,BRASS);
+   addBox((x0+D.x1)/2,z+s*W,(D.x1-x0)/2,.08,'byway-rail');}
+  // Two posts, not three: the middle of the view stays open.
+  for(const s of [-1,1])box(D.x1-.1,L-.34,z+s*W/3,.1,1.36,.1,CREAM);box(D.x1-.1,L+1.02,z,.17,.07,2*W+.1,PALE);for(const h of [.36,.7])branch([D.x1-.1,L+h,z-W],[D.x1-.1,L+h,z+W],.018,BRASS);addBox(D.x1-.1,z,.08,W,'byway-rail');
+  // Beams wedge the planks between the towers.
+  for(const x of [-29.2,-31])box(x,L-.5,z,.3,.3,8.2,beam);
+  // A bench at the end, along the rail.
+  box(D.x1-2.6,L+.36,z+W-.42,2.6,.08,.46,PALE);for(const e of [-1,1])box(D.x1-2.6+e*1.05,L,z+W-.42,.09,.36,.4,beam);
+  sceneryBatch(-31,z,17);
+  const R=NORTHWAYS.rim.map(c=>cellCentre(...c));let k=0;for(let n=1;n<R.length;n++){const [a,b]=[R[n-1],R[n]],l=hypot(b[0]-a[0],b[1]-a[1]);for(let t=n===1?3.2:.4;t<l-(n===2?4.6:0);t+=1.55,k++){const X=a[0]+(b[0]-a[0])*t/l+.32*sin(k*2.1),Z=a[1]+(b[1]-a[1])*t/l+.32*cos(k*1.7),r=.37+.08*sin(k*1.7);if(k%9===7)continue;for(let e=0;e<7;e++){const p=e/7*PI*2,o=(e+1)/7*PI*2;tri(ground(X,Z),ground(X+cos(p)*r,Z+sin(p)*r*.82),ground(X+cos(o)*r,Z+sin(o)*r*.82),[LIME,OLD,CREAM][k%3]);}}}
+  sceneryBatch(-44.5,-307,40,true);
+  // Cairns on the side of the gorge.
+  for(const [i,j] of [[-6.62,-41.5],[-6.58,-45.5],[-6.6,-48.5]]){const [x,Z]=cellCentre(i,j);let y=height(x,Z)-.06;for(let q=0;q<5;q++){const r=.44-.075*q,h=.2-.02*q;sphere(x+rnd(-.05,.05),y+h*.6,Z+rnd(-.05,.05),r,h,r*.9,[OLD,LIME,CREAM][(q+(j|0)+99)%3],7,3);y+=h*1.15;}}
+  sceneryBatch(-41.6,-307,32);
+ }
+
+ // 20. A hollow of white flowers. From afar its rim is a white line on the hill; within, the near ground rises on every side,
+ // and nothing is left but flowers and sky.
+ {
+  const [x,z]=cellCentre(...NORTHLAND.hollow.at),{crest}=NORTHLAND.hollow,white=['f7f4ea','ece9dd','fffdf5','e4e4da'].map(hex),stem=hex('8ea586');
+  const bloom=(X,Z,s,l,n)=>{const y=height(X,Z),a=rnd(0,PI*2),tx=rnd(-.12,.12)*l,tz=rnd(-.12,.12)*l,o=[X+tx,y+l,Z+tz],c=white[(X*7+Z*3+900|0)%4];tri([X-.012,y-.02,Z],[X+.012,y-.02,Z],o,stem);for(let k=0;k<n;k++){const p=a+k/n*PI*2,w=PI/n*.86;tri(o,[o[0]+cos(p-w)*s,o[1]+s*.34,o[2]+sin(p-w)*s],[o[0]+cos(p+w)*s,o[1]+s*.34,o[2]+sin(p+w)*s],c);}};
+  // Close on the rim, in drifts on the slopes, a few on the outer side.
+  const drifts=Array.from({length:22},()=>[rnd(0,PI*2),rnd(3.4,10.5),rnd(.9,2.1)]);
+  for(let k=0;k<900;k++){const a=rnd(0,PI*2),d=crest+rnd(-2.3,2.3)*rnd(.3,1);bloom(x+cos(a)*d,z+sin(a)*d,rnd(.11,.19),rnd(.16,.4),k%3?4:5);}
+  for(const [a,d,r] of drifts)for(let k=0;k<26;k++){const b=rnd(0,PI*2),q=r*Math.sqrt(rnd(0,1));bloom(x+cos(a)*d+cos(b)*q,z+sin(a)*d+sin(b)*q,rnd(.12,.2),rnd(.18,.44),5);}
+  for(let k=0;k<520;k++){const a=rnd(0,PI*2),d=14+9*rnd(0,1)**1.6;bloom(x+cos(a)*d,z+sin(a)*d,rnd(.11,.17),rnd(.14,.3),4);}
+  for(let k=0;k<420;k++){const a=rnd(0,PI*2),d=rnd(1.5,14.5),X=x+cos(a)*d,Z=z+sin(a)*d,y=height(X,Z),b=rnd(0,PI),h=rnd(.16,.4),w=rnd(.02,.035);tri([X-cos(b)*w,y-.02,Z-sin(b)*w],[X+cos(b)*w,y-.02,Z+sin(b)*w],[X+rnd(-.09,.09),y+h,Z+rnd(-.09,.09)],LEAF[k%4]);}
+  sceneryBatch(x,z,24);
+ }
+
+ // 24. Stones across the still pool behind the spit, one bend after another. An older footbridge has left its posts beside them.
+ {
+  const S=NORTHLAND.stones,way=S.way.map(c=>cellCentre(...c)),[ox,oz]=north.poolAt,wet=hex('8e9791');
+  const stone=(X,Z,r,top)=>{const n=9,a=rnd(0,1),rim=[],low=[];for(let k=0;k<n;k++){const p=a+k/n*PI*2,q=r*rnd(.86,1.08);rim.push([X+cos(p)*q,top-.05,Z+sin(p)*q*.92]);low.push([X+cos(p)*q*1.07,-.35,Z+sin(p)*q*.98]);}const c=[LIME,OLD,CREAM][(X*3+Z*5+1200|0)%3];for(let k=0;k<n;k++){const e=(k+1)%n;tri([X,top,Z],rim[e],rim[k],c);quad(rim[k],rim[e],low[e],low[k],wet);}};
+  for(let n=1;n<way.length;n++){const [a,b]=[way[n-1],way[n]];for(let k=0;k<5;k++){const t=k/5,X=a[0]+(b[0]-a[0])*t,Z=a[1]+(b[1]-a[1])*t;if(height(X,Z)>S.level-.02)continue;const u=(b[0]-a[0])/C,v=(b[1]-a[1])/C,o=k?rnd(-.13,.13):0;stone(X-v*o,Z+u*o,k?rnd(.52,.64):.92,S.level);}}
+  // A last stone for the end that lies on the sand, and two that nobody steps on.
+  for(const [i,j,r] of [[20.42,-22.7,.42],[21.6,-22.35,.36],[22.45,-22.5,.4]])stone(...cellCentre(i,j),r,.16);
+  POOL_POSTS.forEach(([i,j,r,h],n)=>{const [X,Z]=cellCentre(i,j),bed=height(X,Z),lean=.05*sin(n*2.3);branch([X-lean*.6,bed-.2,Z],[X+lean,h,Z+lean*.5],r,PALE);sphere(X+lean,h,Z+lean*.5,r*1.02,r*.5,r*1.02,CREAM,7,2);branch([X,-.05,Z],[X+lean*.05,.16,Z],r*1.04,wet);});
+  // One pair still carries its beam.
+  {const [[a,b],[c,d]]=[POOL_POSTS[0],POOL_POSTS[1]].map(([i,j])=>cellCentre(i,j)),u=(c-a)*.18,v=(d-b)*.18;branch([a-u,2.3,b-v],[c+u,2.26,d+v],.09,WOOD);}
+  // Dry grass on the spit.
+  for(let k=0;k<70;k++){const t=rnd(0,1)*(north.line.length-1),q=min(north.line.length-2,Math.floor(t)),f=t-q,[a,b]=[north.line[q],north.line[q+1]],X=a[0]+(b[0]-a[0])*f+rnd(-1.9,1.9),Z=a[1]+(b[1]-a[1])*f+rnd(-1.9,1.9);if(height(X,Z)>.5)spray(X,height(X,Z)-.03,Z,5,rnd(.25,.45),.028,1.1);}
+  sceneryBatch(ox,oz,34);
  }
  void cone;
 }
