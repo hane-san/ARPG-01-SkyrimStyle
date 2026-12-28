@@ -283,6 +283,8 @@ export function createBayRenderer(gl,world,{reduced=false,look={}}={}){
  function drawWorld(view,mood,time,flip){
   near.chunks.length=near.movers.length=near.people.length=0;
   for(const c of chunks)if((flip>0||c.mirror)&&view.visible(c,flip<0?min(c.range*.8,c.layer==='far'?4000:typeof c.mirror==='number'?c.mirror:look.mirrorRange||MIRROR_RANGE):c.range))near.chunks.push(c);
+  // Nearest first: whatever stands in front is painted before what it hides, and the hidden part is never worked out (D043).
+  for(const c of near.chunks)c.away=(c.x-view.x)**2+(c.z-view.z)**2;near.chunks.sort((a,b)=>a.away-b.away);
   for(const m of movers)if((flip>0||m.mirror)&&view.visible(m,m.range||500))near.movers.push(m);
   if(flip>0)for(const p of people)if(view.visible(p,170))near.people.push(p);
   attributes([0,1,2,3]);

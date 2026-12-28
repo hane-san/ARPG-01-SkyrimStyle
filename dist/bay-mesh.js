@@ -38,11 +38,12 @@ export class Mesh{
  box(x,y,z,w,h,d,foot=.84,lid=null){
   const a=x-w/2,b=x+w/2,c=y,e=y+h,f=z-d/2,g=z+d/2,k=[foot,foot,1,1];
   this.quad([a,c,g],[b,c,g],[b,e,g],[a,e,g],k);this.quad([b,c,f],[a,c,f],[a,e,f],[b,e,f],k);this.quad([b,c,g],[b,c,f],[b,e,f],[b,e,g],k);this.quad([a,c,f],[a,c,g],[a,e,g],[a,e,f],k);
-  const was=[this.k,this.rgb];if(lid){this.k=0;this.rgb=lid;}this.quad([a,e,g],[b,e,g],[b,e,f],[a,e,f]);if(y>.6)this.quad([a,c,f],[b,c,f],[b,c,g],[a,c,g],foot*.86);[this.k,this.rgb]=was;return this;
+  const was=[this.k,this.rgb,this.glow];if(lid){this.k=0;this.rgb=lid;this.glow=0;}this.quad([a,e,g],[b,e,g],[b,e,f],[a,e,f]);if(y>.6)this.quad([a,c,f],[b,c,f],[b,c,g],[a,c,g],foot*.86);[this.k,this.rgb,this.glow]=was;return this;
  }
  // A square beam between two points.
  strut(p,q,r=.1,r2=r){
-  const d=[q[0]-p[0],q[1]-p[1],q[2]-p[2]],l=hypot(...d)||1;let u=Math.abs(d[1])>l*.9?[1,0,0]:[0,1,0];
+  const d=[q[0]-p[0],q[1]-p[1],q[2]-p[2]],l=hypot(...d);if(l<1e-6)return this; // the ridge of a square roof is a point: no beam (D043)
+  let u=Math.abs(d[1])>l*.9?[1,0,0]:[0,1,0];
   let s=[d[1]*u[2]-d[2]*u[1],d[2]*u[0]-d[0]*u[2],d[0]*u[1]-d[1]*u[0]];const sl=hypot(...s);s=s.map(v=>v/sl);const t=[(s[1]*d[2]-s[2]*d[1])/l,(s[2]*d[0]-s[0]*d[2])/l,(s[0]*d[1]-s[1]*d[0])/l];
   const ring=(c,w)=>[[1,1],[1,-1],[-1,-1],[-1,1]].map(([a,b])=>[c[0]+(s[0]*a+t[0]*b)*w,c[1]+(s[1]*a+t[1]*b)*w,c[2]+(s[2]*a+t[2]*b)*w]),A=ring(p,r),B=ring(q,r2);
   for(let k=0;k<4;k++)this.quad(A[k],A[(k+1)%4],B[(k+1)%4],B[k]);return this;

@@ -162,9 +162,9 @@ python tests/journey-check.py
 
 ## 第三の島「緑雨の台」（2026-12-26）
 
-浜の停留所に待つ古いバスで、雲の上に浮かぶ団地へ行けます。棟・公園・道は実在の団地と同じ大きさで、歩くと四季がめぐります。`?stage=green` を付けて開くと、終点の停留所から始まります。設計と台帳は [docs/green-terrace.md](docs/green-terrace.md)。
+浜の停留所に待つ古いバスで、雲の上に浮かぶ団地へ行けます。棟・公園・道は実在の団地と同じ大きさ、地面の高さも測量どおりで、歩くと四季がめぐります。`?stage=green` を付けて開くと、終点の停留所から始まります。設計と台帳は [docs/green-terrace.md](docs/green-terrace.md)。
 
-棟・道・公園・水の配置は © OpenStreetMap contributors（[ODbL](https://opendatacommons.org/licenses/odbl/1-0/)）と Overture Maps Foundation のデータを、西の山並みは公開の標高データ Terrain Tiles（SRTMほか）を加工して作成しました。自転車置き場などの位置は、国土地理院の空中写真（2008年度）を見て書き起こしました。山の高さは約1.7倍に誇張しています。
+棟・道・公園・水の配置は © OpenStreetMap contributors（[ODbL](https://opendatacommons.org/licenses/odbl/1-0/)）と Overture Maps Foundation のデータを、西の山並みは公開の標高データ Terrain Tiles（SRTMほか）を加工して作成しました。地面の高さは国土地理院の標高タイル（5 mメッシュ）を、木・駐車場・自転車置き場などの位置は同院の空中写真（2008年度）を加工して作成しました。山の高さは約1.7倍に誇張しています。
 
 ## 第四の島「明けもどろの島」（2026-12-27）
 
