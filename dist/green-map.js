@@ -96,8 +96,27 @@ export const GREEN_PLAN=Object.freeze([
  '                   ========================================== '
 ]);
 export const planAt=(i,j)=>GREEN_PLAN[j]?.[i]||' ';
-// The numbered blocks as they are: [first column, last column, first row, last row]. Five storeys, all of them.
-export const greenSlabs=Object.freeze(Object.entries({'2-1':[29,36,5,6],'2-2':[24,28,4,5],'2-3':[23,28,9,11],'2-4':[29,36,10,12],'2-5':[32,36,16,17],'2-6':[26,31,16,17],'3-1':[31,36,22,23],'3-2':[31,36,27,28],'3-3':[26,29,27,28],'3-4':[26,29,21,22],'3-5':[21,22,14,20],'3-6':[21,22,22,29],'4-1':[54,57,21,22],'4-2':[51,57,26,27],'4-3':[46,49,26,27],'4-4':[46,52,20,21],'4-5':[41,42,17,22],'4-6':[41,42,24,28],'5-1':[51,56,37,38],'5-2':[51,57,43,44],'5-3':[47,49,42,43],'5-4':[46,49,37,38],'5-5':[41,42,36,44],'6-1':[32,36,36,37],'6-2':[28,36,42,43],'6-3':[26,31,36,37],'6-4':[21,26,42,43],'6-5':[21,22,33,40],'7-1':[49,57,49,50],'7-2':[51,57,54,55],'7-3':[46,49,54,55],'7-4':[46,48,48,49],'7-5':[41,42,46,51],'7-6':[41,42,53,57],'8-1':[51,57,60,61],'8-2':[52,57,66,67],'8-3':[47,51,65,66],'8-4':[47,49,60,61],'8-5':[42,43,60,68],'8-6':[43,48,71,72]}).map(([name,[i0,i1,j0,j1]])=>Object.freeze({name,block:Number(name[0]),i0,i1,j0,j1,y:levelAt(i0,j0)})));
+// The numbered blocks as they are: [first column, last column, first row, last row, staircases, how many of those stand before
+// the step in its length]. Five storeys, all of them, and ten homes to a staircase, two on every floor. The staircases were
+// counted from the measured length of every block (one to 11.3 m); they add up to the homes the records give for each number.
+// The longer blocks are two bodies, the second set back from the first by about three metres (D044).
+const FLATS={'2-1':[29,36,5,6,5,3],'2-2':[24,28,4,5,3],'2-3':[23,28,9,11,4,2],'2-4':[29,36,10,12,5,3],'2-5':[32,36,16,17,3],'2-6':[26,31,16,17,4],
+ '3-1':[31,36,22,23,4],'3-2':[31,36,27,28,4],'3-3':[26,29,27,28,3],'3-4':[26,29,21,22,3],'3-5':[21,22,14,20,5,3],'3-6':[21,22,22,29,5,3],
+ '4-1':[54,57,21,22,3],'4-2':[51,57,26,27,5,2],'4-3':[46,49,26,27,3],'4-4':[46,52,20,21,5,3],'4-5':[41,42,17,22,4,2],'4-6':[41,42,24,28,3],
+ '5-1':[51,56,37,38,4,2],'5-2':[51,57,43,44,5,2],'5-3':[47,49,42,43,2],'5-4':[46,49,37,38,3],'5-5':[41,42,36,44,6,3],
+ '6-1':[32,36,36,37,3],'6-2':[28,36,42,43,6,3],'6-3':[26,31,36,37,4],'6-4':[21,26,42,43,4],'6-5':[21,22,33,40,5,3],
+ '7-1':[49,57,49,50,6,3],'7-2':[51,57,54,55,5,2],'7-3':[46,49,54,55,3],'7-4':[46,48,48,49,2],'7-5':[41,42,46,51,4,2],'7-6':[41,42,53,57,3],
+ '8-1':[51,57,60,61,5,2],'8-2':[52,57,66,67,4],'8-3':[47,51,65,66,3],'8-4':[47,49,60,61,2],'8-5':[42,43,60,68,6,3],'8-6':[43,48,71,72,4,2]};
+// `bodies` are in metres from the middle of the block, u along it and v across it, positive on the sunny side; `bay` is a quarter
+// of one staircase with its two homes. A block may stand a little over its cells at the ends, never on a walker's line.
+export const FLAT_DEPTH=11.2;
+export const greenSlabs=Object.freeze(Object.entries(FLATS).map(([name,[i0,i1,j0,j1,stairs,first=0]])=>{
+ const along=i1-i0>=j1-j0,long=((along?i1-i0:j1-j0)+1)*7.5,wide=((along?j1-j0:i1-i0)+1)*7.5,bay=min(11.2,(long+2.4)/stairs)/4,half=stairs*bay*2,side=along?1:-1;
+ // Where people walk on the roof the step is hidden under its deck; where there is a third row it has its real width.
+ const step=!first?0:['7-1','7-5'].includes(name)?.5:wide>16?1.7:1.3,bodies=first?[{u0:-half,u1:first*bay*4-half,v:-step*side,stairs:first},{u0:first*bay*4-half,u1:half,v:step*side,stairs:stairs-first}]:[{u0:-half,u1:half,v:0,stairs}];
+ return Object.freeze({name,block:Number(name[0]),i0,i1,j0,j1,y:levelAt(i0,j0),along,wide,stairs,bay,bodies:Object.freeze(bodies.map(Object.freeze))});
+}));
+
 // The rim of the terrace, in cells: beyond it there is only cloud.
 export const GREEN_RIM=Object.freeze([[16,-.8],[24,-1.2],[37,-1],[48,-1.4],[58,-1],[61.2,1.5],[61.8,12],[61.4,24],[62,38],[61.3,52],[61.9,66],[61.2,74.5],[57,76.6],[46,76.2],[36,77],[26,76.3],[18.6,76.6],[17.6,70],[18,60],[17.3,52],[14,48.4],[8,47],[2,46.5],[-.8,42],[-1.4,30],[-.8,16],[1,7],[6,2.5],[11,1]]);
 // Signed distance to the rim in cells, positive on the terrace.
@@ -126,8 +145,10 @@ export const greenParks=Object.freeze([
 const FOOT=[[25.7,51,2.55,1.5],[27.5,51.15,1.3,1.35],[22.9,49.75,.68,.6],[22.35,50.75,.5,.42],[22.4,51.65,.44,.38],[22.7,52.4,.38,.34],[23.25,53,.34,.3]];
 export function pondDepth(i,j){let best=-9;for(const [x,z,a,b] of FOOT){const d=(1-hypot((i-x)/a,(j-z)/b))*min(a,b);if(d>best)best=d;}return best;}
 // The stream lies in its channel; the school pool keeps its level on a raised deck; the pond is the zero of all heights.
-export const STREAM=Object.freeze({i:39,j0:35,j1:41,bridge:38,level:5.4}),POOL_LEVEL=levelAt(34,63)-.35;
-export const isWater=(i,j)=>pondDepth(i,j)>.12||i===STREAM.i&&j>=STREAM.j0&&j<=STREAM.j1&&j!==STREAM.bridge||'qw'.includes(planAt(i,j))&&planAt(i,j)!==' ';
+// Its head is the stepped pond of the photographs, two cells by two.
+export const STREAM=Object.freeze({i:39,j0:35,j1:41,bridge:38,level:5.4,pond:Object.freeze([[39,34],[40,34],[40,35]])}),POOL_LEVEL=levelAt(34,63)-.35;
+export const inStream=(i,j)=>i===STREAM.i&&j>=STREAM.j0&&j<=STREAM.j1&&j!==STREAM.bridge||STREAM.pond.some(([a,b])=>a===i&&b===j);
+export const isWater=(i,j)=>pondDepth(i,j)>.12||inStream(i,j)||'qw'.includes(planAt(i,j))&&planAt(i,j)!==' ';
 const pads=[];for(let i=22;i<=28;i++)pads.push([i,51]);for(const j of [49,50,52,53])pads.push([26,j]);pads.push([23,50],[24,50],[24,52]);
 export const greenPads=new Set(pads.filter(([i,j])=>pondDepth(i,j)>.12).map(p=>key(...p)));
 
@@ -194,7 +215,7 @@ prop('mound',18,4,{w:3});prop('sidepipes',18,6);prop('swings',30,8,{w:2});prop('
 prop('kiteAnchor',43,10);prop('goal',39,6);prop('goal',47,6);prop('bleachers',44,1,{w:2});prop('windsock',46,12);prop('weathercocks',56,7);prop('dish',51,6);prop('smallKites',41,3,{open:true});prop('bench',52,13);prop('susuki',56,3);prop('susuki',56,11);prop('susuki',52,12);
 // the glasshouse in the middle of the greenway
 for(const [i,j,k] of [[37,34,'treefern'],[40,33,'banana'],[40,36,'palm'],[37,37,'monstera'],[40,38,'palm'],[37,39,'banana'],[40,40,'treefern'],[37,41,'palm']])prop(k,i,j);
-prop('basin',40,34);prop('sandpit',39,46);prop('incubator',37,35);prop('birdcage',40,55);prop('steppingStones',39,38,{open:true});prop('snail',39,49);prop('cocoons',38,40,{open:true});
+prop('jabu',39,34,{w:2,d:2});prop('sandpit',39,46);prop('incubator',37,35);prop('birdcage',40,55);prop('steppingStones',39,38,{open:true});prop('snail',39,49);prop('cocoons',38,40,{open:true});
 // rain: hydrangeas round the footprint on the floor of the hollow
 prop('animals',21,32);prop('umbrellaStand',26,33);prop('boatPond',21,48);prop('jizo',20,56);prop('frog',22,54);prop('busWaiting',19,42);prop('valve',30,53);prop('pumpHouse',34,48,{d:2});for(const [i,j] of [[27,39],[29,39],[31,39],[26,38],[30,38],[34,40],[22,48],[28,48],[28,49],[21,50],[21,52],[25,54],[28,54],[29,54]])prop('hydrangea',i,j);prop('willow',28,53);
 // after school
@@ -323,14 +344,14 @@ const mood=(bands,sunColour,cloudLit,cloudShade,light,shade,n)=>Object.freeze({b
  power:n.power??1,sun:n.sun??.3,lamps:n.lamps??.3,stars:n.stars??0,fog:n.fog??1,ring:0,mist:n.mist??.4,west:n.west??1,east:n.east??0,banks:n.banks??.5,towers:n.towers??0,scales:n.scales??0,cover:n.cover??0,rain:n.rain??0,snow:n.snow??0,petals:n.petals??0,leaves:n.leaves??0,motes:n.motes??0,aurora:n.aurora??0,damp:n.damp??0});
 const region=(id,name,en,track,m)=>Object.freeze({id,name,en,track,mood:m});
 export const greenRegions=Object.freeze({
- terminus:region('terminus','バスの終点','THE LAST STOP','lastStop',mood('fbe3b4 f3c690 a9bfb6 5d8f9e','fff0c4','fff1d6','b39a9a','ffd79a','7f8ba0',{sun:.30,scales:.95,banks:.25,leaves:1,fog:.85,mist:.25,gain:1.1})),
- market:region('market','夕飯まえの商店街','SHOPS BEFORE SUPPER','supper',mood('ffce8c f49a72 a88aa4 56678f','ffe2a0','ffd8b0','8a6f8c','ffb879','776f96',{sun:.10,scales:.8,banks:.35,leaves:.45,lamps:1,fog:.95,mist:.35})),
- summer:region('summer','夏やすみの棟','SUMMER HOLIDAY BLOCKS','holiday',mood('f3f7e4 a8dfe6 52b4dd 1f74b9','fffbe6','ffffff','9fbcd0','fff6dc','6f93ad',{sun:.72,towers:1,banks:.12,power:1.12,west:.75,east:.25,fog:.7,mist:.12,gain:1.1})),
- winter:region('winter','八番棟の冬','WINTER AT NUMBER EIGHT','snowlight',mood('8d9cc4 5b6ea8 2f4384 162457','dfe8ff','b9c7e8','4d5b8c','a9bdf0','5d6ca0',{sun:.42,stars:1,lamps:1,banks:.3,snow:1,power:.55,fog:.9,mist:.4,aurora:.8})),
- green:region('green','緑道の大温室','THE GREENWAY UNDER GLASS','greenHeart',mood('eef3d6 cbe3cb 98cbbd 5ba1a4','fdffe0','fbffee','a5c5b4','f3ffd6','6c9188',{sun:.55,banks:.4,cover:.15,motes:1,damp:.55,lamps:.7,power:1.08,west:.7,east:.4,fog:1.25,mist:.55})),
- spring:region('spring','朝の花の棟','BLOSSOM MORNING BLOCKS','blossom',mood('ffeadc f9cfd2 bcd3e6 86afd8','fff4d8','ffffff','c9b4cc','ffe6cf','8f93b8',{sun:.28,west:0,east:1,banks:.45,petals:1,mist:.5,fog:.95})),
+ terminus:region('terminus','バスの終点','THE LAST STOP','lastStop',mood('fbe3b4 f3c690 a9bfb6 5d8f9e','fff0c4','fff1d6','b39a9a','ffd79a','7f8ba0',{sun:.30,scales:.95,banks:.25,leaves:1,fog:1,mist:.5,motes:.4,lamps:.6,gain:1.1})),
+ market:region('market','夕飯まえの商店街','SHOPS BEFORE SUPPER','supper',mood('ffce8c f49a72 a88aa4 56678f','ffe2a0','ffd8b0','8a6f8c','ffb879','776f96',{sun:.10,scales:.8,banks:.35,leaves:.45,lamps:1,fog:1.05,mist:.55,motes:.5})),
+ summer:region('summer','夏やすみの棟','SUMMER HOLIDAY BLOCKS','holiday',mood('f3f7e4 a8dfe6 52b4dd 1f74b9','fffbe6','ffffff','9fbcd0','fff6dc','6f93ad',{sun:.72,towers:1,banks:.12,power:1.12,west:.75,east:.25,fog:.85,mist:.32,motes:.35,lamps:.4,gain:1.1})),
+ winter:region('winter','八番棟の冬','WINTER AT NUMBER EIGHT','snowlight',mood('8d9cc4 5b6ea8 2f4384 162457','dfe8ff','b9c7e8','4d5b8c','a9bdf0','5d6ca0',{sun:.42,stars:1,lamps:1,banks:.3,snow:1,power:.55,fog:1,mist:.6,aurora:.9})),
+ green:region('green','緑道の大温室','THE GREENWAY UNDER GLASS','greenHeart',mood('eef3d6 cbe3cb 98cbbd 5ba1a4','fdffe0','fbffee','a5c5b4','f3ffd6','6c9188',{sun:.55,banks:.4,cover:.20,motes:1,damp:.62,lamps:.8,power:1.04,west:.7,east:.4,fog:1.6,mist:.85})),
+ spring:region('spring','朝の花の棟','BLOSSOM MORNING BLOCKS','blossom',mood('ffeadc f9cfd2 bcd3e6 86afd8','fff4d8','ffffff','c9b4cc','ffe6cf','8f93b8',{sun:.28,west:0,east:1,banks:.45,petals:1,mist:.72,fog:1.1,motes:.3,lamps:.5})),
  wind:region('wind','風の原','THE KITE FIELD','kite',mood('eef5ec bfe2e8 7cc1de 3f8fc8','fffbe2','ffffff','a9c2d2','fff3d2','7796b0',{sun:.6,scales:.55,banks:.6,west:.35,east:.65,leaves:.12,fog:.7,mist:.15,power:1.08})),
- rain:region('rain','あめふりの窪地','THE RAIN HOLLOW','rainfall',mood('e8eedd c6d9cc 9fbdb8 7096a0','f2f6e2','ecf2e6','8fa5a8','e6f0d8','86999f',{sun:.4,cover:.86,banks:.2,rain:1,power:.72,damp:1,lamps:.8,fog:1.05,mist:.6})),
+ rain:region('rain','あめふりの窪地','THE RAIN HOLLOW','rainfall',mood('dfe8de bacdcb 93abb8 6a8196','edf3e8','e4ece6','8a9dab','dcead9','8294a2',{sun:.4,cover:.95,banks:.2,rain:1,power:.56,damp:1,lamps:.95,fog:1.25,mist:.85,motes:.35})),
  school:region('school','放課後','AFTER SCHOOL','afterschool',mood('ffc98a f58d7f 9a6f9f 4a4c88','ffe9b0','ffc9a4','7d5f8e','ffb07c','75689a',{sun:.07,banks:.85,stars:.35,lamps:.8,motes:.25,mist:.45,fog:.95})),
  lawn:region('lawn','フェンスの向こう','BEYOND THE FENCE','otherNoon',mood('f8f4dc d6ebe2 8fd3da 3aa3c2','fffdf0','ffffff','b5cbd0','fffbe4','7ea2ac',{sun:.86,banks:.1,west:.5,east:.5,power:1.16,fog:.55,mist:.05})),
  field:region('field','桑と土器の小道','MULBERRY AND CLAY LANE','clay',mood('f1e6cc d9cfb8 a3b8ac 6f938f','fff3cc','fff4dc','ab9f96','f6dfae','84867c',{sun:.18,west:.2,east:.8,banks:.6,cover:.3,mist:1,fog:1.5,motes:.2})),
@@ -339,7 +360,7 @@ export const greenRegions=Object.freeze({
 export const greenRegionAt=(x,z)=>greenRegions[seasonAt(round(x/GREEN_CELL),round(z/GREEN_CELL))];
 
 export const greenPlaces=Object.freeze([
- ['終点　相模の台','THE LAST STOP',55,15,6],['五時の時計','THE FIVE O’CLOCK CLOCK',45,33,9],['まぼろしの大凧','THE GREAT KITE',44,7,10],['足あとの池','THE FOOTPRINT POND',26,50,7],['大温室の泉','THE SPRING UNDER GLASS',38,34,7],
+ ['終点　相模の台','THE LAST STOP',55,15,6],['五時の時計','THE FIVE O’CLOCK CLOCK',45,33,9],['まぼろしの大凧','THE GREAT KITE',44,7,10],['足あとの池','THE FOOTPRINT POND',26,50,7],['ジャブ池','THE SPLASHING POND',38,34,7],
  ['かたつむり公園','SNAIL PARK',39,51,6],['七の五　屋上','ROOF OF 7-5',41,48,6],['空の渡り廊下','THE GLASS PASSAGE',44,48,6],['長い長いすべり台','THE LONG, LONG SLIDE',54,51,6],['一階のろうか','THE GROUND-FLOOR CORRIDOR',24,65,6],['体育館の星空','STARS IN THE GYMNASIUM',32,58,7],['八月のプール','THE POOL THAT STAYED IN AUGUST',32,64,7],
  ['ひらいた門','THE OPEN GATE',13,14,7],['市松の給水塔','THE CHEQUERED WATER TOWER',8,40,8],['土の家','THE HOUSE OF EARTH',15,37,6],['雪の図書館','THE SNOW LIBRARY',49,70,6],['やぐら','THE FESTIVAL TOWER',47,48,6],
  ...greenParks.filter(p=>![9,10,14].includes(p.n)).map(p=>[p.name,p.en,p.i,p.j,9])
