@@ -23,9 +23,13 @@ function preprocess(source){
 // A card that remembers its programs and what is drawn with them, in order.
 function rememberingCard(){
  const base=standInCard(),drawn=[];let current=null;
- const own={createShader:()=>({}),shaderSource:(s,text)=>{s.text=text;},createProgram:()=>({parts:[]}),attachShader:(p,s)=>p.parts.push(s),useProgram:p=>{current=p;},drawArrays:(mode,first,count)=>drawn.push({program:current,first,count})};
- return {gl:new Proxy({},{get:(_,name)=>own[name]||base[name]}),drawn};
+ let buffer=null,turns=0;const uploads=[],own={createBuffer:()=>({}),bindBuffer:(_,b)=>{buffer=b;},bufferData:(_,data)=>{if(buffer)buffer.data=data;if(data instanceof Uint8Array)uploads.push(data);},uniformMatrix3fv:()=>{turns++;},createShader:()=>({}),shaderSource:(s,text)=>{s.text=text;},createProgram:()=>({parts:[]}),attachShader:(p,s)=>p.parts.push(s),useProgram:p=>{current=p;turns=0;},drawArrays:(mode,first,count)=>drawn.push({program:current,first,count,buffer,still:turns===1})};
+ return {gl:new Proxy({},{get:(_,name)=>own[name]||base[name]}),drawn,uploads};
 }
+
+// How far the middle of a batch is from the eye, from its own corners.
+const middles=new WeakMap();
+function middle({data}){if(middles.has(data))return middles.get(data);const f=new Float32Array(data.buffer,data.byteOffset,data.byteLength>>2),b=[1e9,-1e9,1e9,-1e9];for(let k=0;k<f.length;k+=BAY_STRIDE/4){b[0]=Math.min(b[0],f[k]);b[1]=Math.max(b[1],f[k]);b[2]=Math.min(b[2],f[k+2]);b[3]=Math.max(b[3],f[k+2]);}const m=[(b[0]+b[1])/2,(b[2]+b[3])/2];middles.set(data,m);return m;}
 
 test('render: sorting a batch by material keeps every triangle and never mixes two in one draw',()=>{
  const T=BAY_STRIDE*3,n=400,data=new Uint8Array(n*T);let q=7;
@@ -37,7 +41,9 @@ test('render: sorting a batch by material keeps every triangle and never mixes t
 });
 for(const {id,create} of ISLANDS)test(`render: ${id} paints what hides before what is hidden, and only leaves have holes`,async()=>{
  await onPaper(async()=>{
-  const module=await import('../dist/'+id+'.js'),{gl,drawn}=rememberingCard(),sight=createSight(68),stage=module[create]({gl,reduced:false,GridWalker,visible:sight.visible});
+  const module=await import('../dist/'+id+'.js'),{gl,drawn,uploads}=rememberingCard(),sight=createSight(68),stage=module[create]({gl,reduced:false,GridWalker,visible:sight.visible});
+  // Every corner of every shape is a real place: a beam of no length once gave the fourth island 48 that were not (D043).
+  assert.ok(uploads.length>300,String(uploads.length));for(const data of uploads){assert.equal(data.byteLength%(BAY_STRIDE*3),0);const [x,z]=middle({data});assert.ok(Number.isFinite(x)&&Number.isFinite(z),'a shape without a place');}
   // Everything is painted once in a corner while the mist is up, so no turn has to wait for a shader later.
   const warmed=new Set(drawn.map(d=>d.program));assert.ok(drawn.length>6,'the first picture is painted at once: '+drawn.length);drawn.length=0;
   const programs=new Map(),nameOf=p=>{if(!programs.has(p)){const {text,known}=preprocess(p.parts[1].text);programs.set(p,{text,known,name:known.has('KIND')?(known.has('MIRRORED')?'whole':known.has('SPRAY')?'spray':known.get('WALL')==='true'?'wall':known.get('GROUND')==='true'?'ground':'solid'):p.parts[0].text.includes('gl_Position=vec4(a,1.,1.)')?'sky':'other'});}return programs.get(p);};
@@ -46,6 +52,8 @@ for(const {id,create} of ISLANDS)test(`render: ${id} paints what hides before wh
    sight.face({...eye,yaw:k*Math.PI/4},390/844);drawn.length=0;stage.render({...eye,yaw:k*Math.PI/4,zoom:1,anchor:[0,0],shift:.16,tangent:Math.tan(34*Math.PI/180),mirror:false},1000+k,390,844);
    const order=drawn.map(d=>nameOf(d.program).name).filter((name,n,all)=>name!==all[n-1]),solid=order.filter(n=>n!=='other');order.forEach(n=>seen.add(n));
    assert.deepEqual(solid,[...MATERIAL_ORDER,'sky'].filter(n=>solid.includes(n)),'each paint once, the sky after all of them: '+order);assert.ok(solid.includes('sky'));
+   // Within one paint the nearest batch comes first (D043), so whatever it hides is never worked out.
+   for(const material of MATERIAL_ORDER){const away=drawn.filter(d=>d.still&&nameOf(d.program).name===material).map(d=>{const [x,z]=middle(d.buffer);return Math.hypot(x-eye.x,z-eye.z);});for(let n=1;n<away.length;n++)assert.ok(away[n]>=away[n-1]-.05,material+' '+away[n-1]+' before '+away[n]);}
    for(const d of drawn)assert.ok(warmed.has(d.program),'first used after the mist: '+nameOf(d.program).name);
   }
   assert.ok(seen.has('solid')&&seen.has('ground'),[...seen].join());

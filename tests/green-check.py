@@ -44,7 +44,7 @@ with FarIsland('green',signs) as far:
    dropped,count=page.evaluate('_farQA.signs()');assert dropped==0 and count>0,(dropped,count)
 
    # 4. All twelve regions: their sky, their piece, a real picture and a quiet WebGL.
-   spots={'terminus':(54,24,3),'wind':(44,8,1),'spring':(38,26,0),'market':(46,31,1),'summer':(45,43,1),'green':(37,46,0),'rain':(30,50,2),'field':(17,15,2),'winter':(57,63,2),'lawn':(7,19,1),'roofs':(42,48,1),'school':(34,67,3)}
+   spots={'terminus':(54,24,3),'wind':(44,8,1),'spring':(38,26,0),'market':(46,31,1),'summer':(45,43,1),'green':(37,46,0),'rain':(23,53,1),'field':(17,15,2),'winter':(57,63,2),'lawn':(7,19,1),'roofs':(42,48,1),'school':(34,67,3)}
    far.regions(page,spots)
    peaks=far.music(page,12)
 
@@ -64,9 +64,9 @@ with FarIsland('green',signs) as far:
    flick(0,-70);settled(page,'nagi.grid.steps===1');assert page.evaluate('[nagi.grid.i,nagi.grid.j]')==[54,15]
    flick(70,0);settled(page,'nagi.grid.turns===1');flick(-70,0);settled(page,'nagi.grid.turns===2');assert page.evaluate('nagi.grid.heading')==3
    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight")
-   page.evaluate('_farQA.go(26,51,1)');page.wait_for_function("nagi.region==='rain'",timeout=15000);steps=page.evaluate('nagi.grid.steps')
+   page.evaluate('_farQA.go(24,51,1)');page.wait_for_function("nagi.region==='rain'",timeout=15000);steps=page.evaluate('nagi.grid.steps')
    for n in range(1,4):flick(0,-70);settled(page,f'nagi.grid.steps==={steps+n}')
-   assert page.evaluate('[nagi.grid.i,nagi.grid.j]')==[29,51];painted(page)
+   assert page.evaluate('[nagi.grid.i,nagi.grid.j]')==[27,51];painted(page)
    # The walker stands on a leaf, not in the water: what lies under the feet is leaf green, wherever the tiles meet.
    under=page.evaluate('_farQA.pixel(.12,.10)');assert under[1]>under[0]*1.1 and under[1]>under[2]*1.3,under
    assert not page._errors,page._errors;page.context.close()

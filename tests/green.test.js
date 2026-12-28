@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {GREEN_CELL,GREEN_SIZE,GREEN_ARRIVAL,GREEN_ROOF,STREAM,greenReach,greenWorld,greenOpen,greenStep,greenHeight,greenRegions,greenRegionAt,greenResidents,greenProps,greenScenes,greenPlaces,greenParks,greenSlabs,greenHalls,greenWays,greenPads,greenSurface,hallAt,isRoof,isWater,isBuilt,planAt,rimDistance,wayAt} from '../dist/green-map.js';
+import {GREEN_CELL,GREEN_SIZE,GREEN_ARRIVAL,GREEN_ROOF,STREAM,greenReach,greenWorld,greenOpen,greenStep,greenHeight,greenRegions,greenRegionAt,greenResidents,greenProps,greenScenes,greenPlaces,greenParks,greenSlabs,greenHalls,greenWays,greenPads,greenSurface,greenCorners,greenThickets,GREEN_PLAN,STEEP,POOL_LEVEL,pondDepth,hallAt,isRoof,isWater,isBuilt,planAt,rimDistance,wayAt} from '../dist/green-map.js';
+import {levelAt,landHeight,LAND_STEP} from '../dist/green-land.js';
 import {GREEN_TRACKS,readBars,chordLine} from '../dist/green-music.js';
 import {TRACKS,RegionMusic} from '../dist/music.js';
 import {BAY_TRACKS} from '../dist/bay-music.js';
@@ -40,6 +41,41 @@ test('every step works both ways, never jumps, and nobody walks through a wall o
   for(const [a,b] of [[1,0],[0,1]]){assert.equal(greenStep(i,j,i+a,j+b),greenStep(i+a,j+b,i,j));if(!greenStep(i,j,i+a,j+b))continue;let last=null;for(let t=0;t<=20;t++){const h=greenHeight((i+a*t/20)*GREEN_CELL,(j+b*t/20)*GREEN_CELL);if(last!==null)assert.ok(Math.abs(h-last)<=.35,`${i},${j}`);last=h;}}
   assert.ok(SIDES.some(([a,b])=>greenStep(i,j,i+a,j+b)),`${i},${j} is no trap`);
  }
+});
+
+test('the ground is the real one: a level table of streets, a hollow far below them and a school one step down',()=>{
+ const at=(i,j)=>greenHeight(i*GREEN_CELL,j*GREEN_CELL),mean=list=>list.reduce((s,v)=>s+v,0)/list.length,row=(i0,i1,j)=>Array.from({length:i1-i0+1},(_,k)=>levelAt(i0+k,j));
+ // Eye level never leaves the table: an open cell with nothing built on it lies exactly where the elevation tiles put it.
+ // Only the bank of the footprint is scooped out below it, down to the water at the lowest.
+ let plain=0,shore=0;for(const [i,j] of cells){if(wayAt(i,j)||isRoof(i,j)||hallAt(i,j)||isWater(i,j)||greenPads.has(i+','+j))continue;if(pondDepth(i,j)>-1){shore++;assert.ok(at(i,j)>=.2-1e-9&&at(i,j)<=levelAt(i,j)+.01,`shore ${i},${j}`);continue;}assert.ok(Math.abs(at(i,j)-levelAt(i,j))<.35,`${i},${j} ${at(i,j)} ${levelAt(i,j)}`);plain++;}
+ assert.ok(plain>2300,String(plain));assert.ok(shore>4&&shore<60,String(shore));
+ // The hollow: four metres under the car park beside it and five under the avenue, with one flight of steps and one ramp down.
+ assert.ok(levelAt(24,45)-levelAt(24,50)>4);assert.ok(levelAt(38,51)-levelAt(28,51)>5);for(const [i,j] of [[24,46],[24,47],[35,51],[32,51]])assert.ok(has(i,j),`${i},${j}`);
+ // The rows of flats step down gently from the north-east to the west, and the school lies below them all.
+ assert.ok(mean(row(48,58,18))>mean(row(24,36,42)));assert.ok(levelAt(26,64)<levelAt(38,64)-1.5,'the school yard is two metres under the avenue');assert.ok(POOL_LEVEL<levelAt(33,60)+1);
+ for(const s of greenSlabs)assert.ok(Math.abs(s.y-levelAt(s.i0,s.j0))<1e-9,s.name+' stands on its own ground');assert.ok(new Set(greenSlabs.map(s=>s.y)).size>=10,'not all on one level');
+ // Middles are flat and the land between two cells never overshoots them.
+ for(const [i,j] of cells)for(const [a,b] of [[1,0],[0,1]]){const lo=Math.min(levelAt(i,j),levelAt(i+a,j+b))-1e-6,hi=Math.max(levelAt(i,j),levelAt(i+a,j+b))+1e-6;for(let t=0;t<=10;t++){const h=landHeight(i+a*t/10,j+b*t/10);assert.ok(h>=lo&&h<=hi,`${i},${j}`);}}
+ assert.equal(levelAt(24,50),Math.round(levelAt(24,50)/LAND_STEP)*LAND_STEP);
+});
+
+test('a bank too steep to climb is one from both sides, and none of them shuts anything in',()=>{
+ let banks=0;for(const [i,j] of cells)for(const [a,b] of SIDES){const u=i+a,v=j+b;if(!has(u,v)||wayAt(i,j)||wayAt(u,v)||isRoof(i,j)||isRoof(u,v))continue;const drop=Math.abs(levelAt(i,j)-levelAt(u,v));if(drop>STEEP){assert.ok(!greenStep(i,j,u,v)&&!greenStep(u,v,i,j),`${i},${j} > ${u},${v}`);banks++;}}
+ assert.ok(banks>=0);assert.equal(greenThickets.length,0,'no open cell is cut off: '+JSON.stringify(greenThickets));
+});
+
+test('trees and cars stand where the photograph of 2008 shows them, and take no way from anybody',()=>{
+ const wild=greenProps.filter(p=>p.wild),trees=wild.filter(p=>p.grown);assert.ok(trees.length>=230,String(trees.length));for(const p of wild){assert.ok('fs'.includes(planAt(p.i,p.j)),p.kind+' '+p.i+','+p.j);assert.ok(!has(p.i,p.j));}
+ // Corner trees: never on the line between two cell centres, never in a wall, a road, a bay or the water.
+ assert.ok(greenCorners.length>=90);assert.equal(new Set(greenCorners.map(t=>t.i+','+t.j)).size,greenCorners.length);
+ for(const t of greenCorners){assert.ok(Number.isInteger(t.i)&&Number.isInteger(t.j));const four=[[0,0],[1,0],[0,1],[1,1]].map(([a,b])=>[t.i+a,t.j+b]);for(const [i,j] of four){assert.ok(!isBuilt(i,j)&&!isWater(i,j)&&!hallAt(i,j)&&!wayAt(i,j),`${t.kind} ${t.i},${t.j}`);assert.ok(rimDistance(i,j)>0);}assert.ok(!four.every(([i,j])=>planAt(i,j)==='='),'not in the middle of a road');}
+ // The greenway is an avenue: from the plaza of the flowers to the glasshouse nobody walks three cells without a crown overhead or beside.
+ for(let j=16;j<29;j++)assert.ok([...trees,...greenCorners.map(t=>({i:t.i+.5,j:t.j+.5}))].some(t=>Math.hypot(t.i-38,t.j-j)<2.3),'an avenue at '+j);
+ // The school yard and the north field lie in a ring of trees: along each side that has one, most of the way.
+ const wooded=(i,j)=>trees.some(t=>Math.hypot(t.i-i,t.j-j)<1.6),share=list=>list.filter(([i,j])=>wooded(i,j)).length/list.length,line=(n,f)=>Array.from({length:n},(_,k)=>f(k));
+ assert.ok(share(line(14,k=>[22+k,73]))>=.85,'south of the school yard');assert.ok(share(line(6,k=>[22,68+k]))>=.85,'west of it');assert.ok(share(line(13,k=>[39,1+k]))>=.85,'west of the north field');
+ // Bays are never walked through, and every row of them can be driven into.
+ let bays=0;GREEN_PLAN.forEach((r,j)=>[...r].forEach((c,i)=>{if(c!=='P')return;bays++;assert.ok(!greenOpen(i,j)||wayAt(i,j),`${i},${j}`);assert.ok(SIDES.some(([a,b])=>'=.'.includes(planAt(i+a,j+b))&&planAt(i+a,j+b)!==' ')||SIDES.some(([a,b])=>planAt(i+a,j+b)==='P'),`${i},${j}`);}));assert.ok(bays>=140,String(bays));
 });
 
 test('the flats stand as numbered; three roofs are a road in the sky and are reached by walking',()=>{
@@ -94,6 +130,6 @@ test('the terrace is only fetched by the bus, says where its map comes from, and
  const source=name=>readFile(new URL('../dist/'+name,import.meta.url),'utf8'),[island,single]=await Promise.all(['island.js','nagi-standalone.html'].map(source)),shown=ISLANDS.find(i=>i.id==='green').book.credit[1];
  assert.ok(island.split('\n').filter(l=>/^const \{.*\}=await import\(/.test(l)).every(l=>!/green|stage/.test(l)));
  assert.equal(island.match(/import\('\.\/'\+id\+'\.js'/g).length,1);assert.ok(!single.includes("import('./green"));assert.ok(!single.includes("import('./stage"));
- for(const name of ['stage.js','green-map.js','green-parks.js','green-scenery.js','green-look.js','green-music.js','green.js'])assert.equal(single.split(' bay['+JSON.stringify(name)+']=').length,2,name+' once');
+ for(const name of ['stage.js','green-land.js','green-map.js','green-parks.js','green-scenery.js','green-look.js','green-music.js','green.js'])assert.equal(single.split(' bay['+JSON.stringify(name)+']=').length,2,name+' once');
  for(const credit of ['© OpenStreetMap contributors','ODbL','Overture Maps','標高データ'])assert.ok(shown.includes(credit),credit);assert.ok(single.includes(shown));
 });
