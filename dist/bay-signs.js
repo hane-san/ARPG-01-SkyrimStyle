@@ -61,7 +61,7 @@ function paint(c,s,x,y,w,h,r){
 }
 export function paintBaySigns(signs,light,floor,both=false){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=SHEET;const c=canvas.getContext('2d'),places=new Map(),data=[];
- const sized=signs.map((s,k)=>{const density=s.style==='mural'?26:s.style==='test'?38:s.style==='number'?26:s.style==='tall'?46:s.style==='road'?34:s.style==='plate'?92:s.style==='chalk'?88:s.style==='tale'?112:s.style==='raised'?72:s.style==='gable'?36:58,w=Math.min(620,Math.round(s.w*density)),h=Math.min(660,Math.round(s.h*density));return {s,w,h,id:s.style+'|'+s.text+'|'+w+'x'+h,k};}).sort((a,b)=>b.h-a.h);
+ const sized=signs.map((s,k)=>{const density=s.style==='mural'?26:s.style==='test'?38:s.style==='number'?26:s.style==='tall'?46:s.style==='road'?34:s.style==='plate'?92:s.style==='chalk'?88:s.style==='tale'?112:s.style==='raised'?72:s.style==='gable'?36:58,fine=s.fine||1/* read from close by */,w=Math.min(620,Math.round(s.w*density*fine)),h=Math.min(660,Math.round(s.h*density*fine));return {s,w,h,id:s.style+'|'+s.text+'|'+w+'x'+h,k};}).sort((a,b)=>b.h-a.h);
  let x=2,y=2,row=0,dropped=0;
  for(const q of sized){let p=places.get(q.id);if(!p){if(x+q.w+2>SHEET){x=2;y+=row+3;row=0;}if(y+q.h+2>SHEET){dropped++;continue;}p={x,y,w:q.w,h:q.h};places.set(q.id,p);paint(c,q.s,x,y,q.w,q.h,rand(q.k*91+7));x+=q.w+3;row=Math.max(row,q.h);}q.p=p;}
  for(const {s,p} of sized){if(!p)continue;

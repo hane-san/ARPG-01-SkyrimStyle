@@ -130,13 +130,14 @@ export function rimDistance(i,j){
 }
 
 // ---- Playgrounds: every one of the nineteen, by the number on the key plan ----
-// `name` is what the children call it. Only `sure` names are the real ones; the others are stand-ins until somebody who
-// played there says better: change the name here and the sign, the chart and the words on the screen follow.
+// `name` is what the children call it. The `sure` names stand in records (D045: the ledger says which; two places are both
+// called トリム広場, so each says its block); the others are stand-ins until somebody who played there says better: change the
+// name here and the sign, the chart and the words on the screen follow.
 export const greenParks=Object.freeze([
- {n:1,name:'どかん山',en:'PIPE HILL',i:19,j:4},{n:2,name:'ぶらんこ公園',en:'SWING PARK',i:31,j:8},{n:3,name:'パンダ公園',en:'PANDA PARK',i:34,j:14},
+ {n:1,name:'新磯野西公園',en:'SHIN-ISONO WEST PARK',i:19,j:5,sure:true},{n:2,name:'ぶらんこ公園',en:'SWING PARK',i:31,j:8},{n:3,name:'二街区のトリム広場',en:'TRIM COURSE, BLOCK TWO',i:34,j:14,sure:true},
  {n:4,name:'さくら公園',en:'BLOSSOM PARK',i:33,j:20},{n:5,name:'たこ公園',en:'OCTOPUS PARK',i:28,j:25},{n:6,name:'ばねの広場',en:'SPRING RIDERS',i:39,j:24},
- {n:7,name:'でんしゃ公園',en:'TRAIN PARK',i:48,j:23.5},{n:8,name:'どうぶつ公園',en:'STONE ANIMALS',i:21,j:32},{n:9,name:'緑道公園',en:'THE GREENWAY',i:38,j:40,sure:true},
- {n:10,name:'とけい広場',en:'CLOCK SQUARE',i:45,j:33},{n:11,name:'あじさい公園',en:'HYDRANGEA PARK',i:28.5,j:39},{n:12,name:'ちきゅう公園',en:'GLOBE PARK',i:48.5,j:40},
+ {n:7,name:'四街区のトリム広場',en:'TRIM COURSE, BLOCK FOUR',i:48,j:23.5,sure:true},{n:8,name:'どうぶつ公園',en:'STONE ANIMALS',i:21,j:32},{n:9,name:'緑道公園',en:'THE GREENWAY',i:38,j:40,sure:true},
+ {n:10,name:'多目的広場',en:'THE COMMON GROUND',i:43,j:33,sure:true},{n:11,name:'林間広場',en:'THE WOODLAND CLEARING',i:28.5,j:39,sure:true},{n:12,name:'ちきゅう公園',en:'GLOBE PARK',i:48.5,j:40},
  {n:13,name:'すなば',en:'SANDPIT',i:39,j:46},{n:14,name:'かたつむり公園',en:'SNAIL PARK',i:39,j:49,sure:true},{n:15,name:'にじ公園',en:'RAINBOW PARK',i:46,j:45},
  {n:16,name:'ながすべり公園',en:'LONG SLIDE PARK',i:47,j:52},{n:17,name:'ぎっこん公園',en:'SEESAW PARK',i:49.5,j:57.5},{n:18,name:'かまくら公園',en:'SNOW HUT PARK',i:49.5,j:63},{n:19,name:'新磯野公園',en:'SHIN-ISONO PARK',i:55,j:71,sure:true}
 ].map(Object.freeze));
@@ -210,7 +211,7 @@ prop('ladder',46,45,{w:2});prop('globe',49,40);prop('yagura',47,47);prop('paddli
 // winter
 prop('seesaw',49,57);prop('snowHut',49,63);prop('snowman',52,63);prop('arbour',55,71);prop('fountain',53,69);prop('watchtower',46,73);prop('snowLantern',45,73);prop('snowLantern',47,73);prop('snowLantern',58,70);prop('bench',57,72);prop('camellia',53,73);prop('camellia',57,68);prop('piano',51,62);
 // spring
-prop('mound',18,4,{w:3});prop('sidepipes',18,6);prop('swings',30,8,{w:2});prop('panda',34,14);prop('koala',35,15);prop('cherryBig',33,19);prop('octopus',27,24,{w:2,d:2});prop('streamers',36,21,{open:true});prop('riders',39,24);prop('bench',34,8);prop('rakugaki',24,8,{open:true});prop('stroller',36,14);
+prop('mound',18,4,{w:3});prop('sidepipes',18,6);prop('swings',30,8,{w:2});prop('panda',34,14);prop('koala',35,15);prop('cherryBig',33,19);prop('octopus',27,24,{w:2,d:2});prop('streamers',36,21,{open:true});prop('orangeShell',39,24);prop('riders',37,24);prop('bench',34,8);prop('rakugaki',24,8,{open:true});prop('stroller',36,14);
 // the wind field
 prop('kiteAnchor',43,10);prop('goal',39,6);prop('goal',47,6);prop('bleachers',44,1,{w:2});prop('windsock',46,12);prop('weathercocks',56,7);prop('dish',51,6);prop('smallKites',41,3,{open:true});prop('bench',52,13);prop('susuki',56,3);prop('susuki',56,11);prop('susuki',52,12);
 // the glasshouse in the middle of the greenway
@@ -226,6 +227,11 @@ prop('mailbox',6,10);prop('mailbox',6,17);prop('mailbox',6,24);prop('mailbox',6,
 for(const [i,j] of [[16,11],[17,13],[16,17],[17,19],[16,21],[17,24],[16,26],[17,28],[14,33],[16,33],[14,41],[16,43],[14,46],[17,46],[12,46]])prop('mulberry',i,j);prop('cocoonShed',16,14);prop('pot',14,36);prop('pot',13,43);prop('standingStone',15,40);prop('fireCircle',14,39);prop('column',17,33);
 // the ordinary things of an estate: its plan on a board, a loudspeaker on a pole, notices, a cage for the rubbish, a post box
 prop('estateMap',58,15);prop('estateMap',37,31);prop('speaker',43,29);prop('speaker',19,55);prop('noticeBoard',32,15);prop('noticeBoard',43,38);prop('noticeBoard',45,58);prop('rubbishCage',23,12);prop('rubbishCage',23,41);prop('rubbishCage',59,54);prop('postBox',47,31);
+// what the records show in the playgrounds (D045): slabs laid in a ring under the big trees, rough stones round their feet, a tent
+// of steel pipe and a bench that is a hearth, the logs and bars of the two trim courses, and the big playground by the last blocks
+prop('slabRing',19,8);prop('fernPhone',20,5);prop('rockRing',19,7,{open:true});prop('rockRing',42,32,{open:true});prop('rockRing',42,34,{open:true});
+prop('tentFrame',43,33,{open:true});prop('lanternRing',43,33,{open:true});prop('kamado',44,34);prop('trim',34,15);prop('trim',48,24);
+prop('winterKeyaki',54,70);prop('swings',56,70,{w:2});prop('tallSlide',53,72);prop('drums',56,72);prop('nameStone',58,73);prop('sunkenStairs',33,53,{open:true});
 // up on the roofs
 prop('tank',42,51);prop('roofHouse',41,46);prop('telescope',47,49);prop('laundry',51,50);prop('antennaFarm',53,49);prop('roofGarden',56,50);prop('tank',57,50);prop('windmillToy',42,46);
 
@@ -326,6 +332,30 @@ reach=greenReach();
 export const greenCorners=Object.freeze('0:17,20,22,46 1:14 3:21 6:19,58 7:14,17,37 8:19,58 9:14,37 10:21,54 12:14 13:32,38,55,57 15:38,44 16:37,39 17:38,55 18:37 19:31,38 20:37 21:38 22:14,37,51 23:29 25:37 26:38 27:37 28:38 29:25 30:15,55 31:40,42 32:19 34:41,44,46 39:25,32,47 41:58 42:37,39 43:19,38 44:36,44,58 45:37,48 46:34 47:26 50:33,35 52:46 54:37 55:35 56:22,25,29,37,51,58 58:42 59:26 61:19 62:58 63:24,50 65:19 67:19,22 68:48,51,55,58 70:52 71:58 73:23,27,42,51,54,56 74:25'.split(' ').flatMap(s=>{const [j,v]=s.split(':');return v.split(',').map(i=>{const list=TREES[seasonAt(+i,+j)];return Object.freeze({i:+i,j:+j,kind:list[(i*7+j*3)%list.length],street:[[0,0],[1,0],[0,1],[1,1]].some(([a,b])=>planAt(+i+a,+j+b)==='=')});});}));
 export const greenThickets=[];
 for(let j=0;j<76;j++)for(let i=0;i<62;i++)if(clear(i,j)&&!reach.has(key(i,j)))greenThickets.push([i,j]);
+// ---- What waits at the ends of the ways (D045): twelve of the ways that lead nowhere lead to something. `heading` is the way one
+// faces on arriving; the thing stands in the far half of the cell, so that nobody ever walks through it ----
+const HEADS=[[0,-1],[1,0],[0,1],[-1,0]];
+export const greenSecrets=Object.freeze([
+ ['door',12,47,3,'どこにもない扉','かぎは、かかっていない。\nむこうも、いま、夕方らしい。'],
+ ['sets',40,46,2,'ついたままのテレビ','どの番組も、\nまだ、おわっていない。'],
+ ['umbrellas',30,39,0,'さかさの傘','雨を、ためている。\n魚が、もう住んでいる。'],
+ ['estate',37,42,3,'硝子の中の団地','よく見ると、\n棟のかげに、だれかいる。'],
+ ['bed',39,19,1,'花のベッド','だれかが、春じゅう\nねぼうした、あと。'],
+ ['planes',19,56,0,'紙ひこうき','せーの、で投げて、\nまだ一つも、おちてこない。'],
+ ['boat',49,41,3,'のこった海','夏やすみの海を、\nすこしだけ、持って帰った。'],
+ ['carousel',40,65,1,'雪のオルゴール','だれかが、ねじを巻いた。\n雪がやむまで、まわるつもり。'],
+ ['chair',16,0,0,'雲を見るいす','階段は、七つでおしまい。\nあとは、雲のしごと。'],
+ ['stops',46,23,0,'どこへでも停留所','時刻表は、まっしろ。\n来たときが、発車のとき。'],
+ ['jars',56,33,2,'色の棚','いちばん上の色は、\n名前を、まだもらっていない。'],
+ ['moon',57,49,1,'三日月のぶらんこ','こぐと、\n夜が、すこしゆれる。']
+].map(([id,i,j,heading,name,words])=>Object.freeze({id,i,j,heading,name,words})));
+// Marks on the ground where the way to one of them turns off: a small drawing of what is there and an arrow. `seen` is the way one
+// is walking when one comes to the mark, `heading` the way to go on.
+export const greenTrails=Object.freeze(greenSecrets.flatMap(s=>{
+ const line=[[s.i,s.j]],marks=[];while(line.length<14){const next=reach.get(key(...line[line.length-1]));if(!next)break;line.push(next);}
+ for(let n=1,last=-9;n<line.length&&marks.length<2;n++){const [i,j]=line[n],[a,b]=line[n-1],[c,d]=line[n+1]||[2*i-a,2*j-b],ways=HEADS.filter(([x,y])=>mayStep(i,j,i+x,j+y)).length;if(ways<3||n-last<4||wayAt(i,j)||hallAt(i,j)||greenPads.has(key(i,j)))continue;last=n;marks.push(Object.freeze({id:s.id,i,j,heading:HEADS.findIndex(([x,y])=>i+x===a&&j+y===b),seen:HEADS.findIndex(([x,y])=>c+x===i&&d+y===j)}));}
+ return marks;
+}));
 export const greenOpen=(i,j)=>reach.has(key(i,j));
 export const greenStep=(i,j,ni,nj)=>greenOpen(i,j)&&greenOpen(ni,nj)&&mayStep(i,j,ni,nj);
 export const greenWorld=Object.freeze({
@@ -363,7 +393,8 @@ export const greenPlaces=Object.freeze([
  ['終点　相模の台','THE LAST STOP',55,15,6],['五時の時計','THE FIVE O’CLOCK CLOCK',45,33,9],['まぼろしの大凧','THE GREAT KITE',44,7,10],['足あとの池','THE FOOTPRINT POND',26,50,7],['ジャブ池','THE SPLASHING POND',38,34,7],
  ['かたつむり公園','SNAIL PARK',39,51,6],['七の五　屋上','ROOF OF 7-5',41,48,6],['空の渡り廊下','THE GLASS PASSAGE',44,48,6],['長い長いすべり台','THE LONG, LONG SLIDE',54,51,6],['一階のろうか','THE GROUND-FLOOR CORRIDOR',24,65,6],['体育館の星空','STARS IN THE GYMNASIUM',32,58,7],['八月のプール','THE POOL THAT STAYED IN AUGUST',32,64,7],
  ['ひらいた門','THE OPEN GATE',13,14,7],['市松の給水塔','THE CHEQUERED WATER TOWER',8,40,8],['土の家','THE HOUSE OF EARTH',15,37,6],['雪の図書館','THE SNOW LIBRARY',49,70,6],['やぐら','THE FESTIVAL TOWER',47,48,6],
- ...greenParks.filter(p=>![9,10,14].includes(p.n)).map(p=>[p.name,p.en,p.i,p.j,9])
+ ['水へおりる階段','STEPS INTO THE WATER',33,51,6],
+ ...greenParks.filter(p=>![9,14].includes(p.n)).map(p=>[p.name,p.en,p.i,p.j,p.n===10?6:9])
 ].map(([name,en,i,j,r])=>Object.freeze([name,en,i*GREEN_CELL,j*GREEN_CELL,r])));
 
 const scene=(id,i,j,radius,name,words)=>Object.freeze({id,i,j,radius,name,words});
@@ -382,5 +413,10 @@ export const greenScenes=Object.freeze([
  scene('green:pot',14,36,12,'うずまきの器','指のあとが、残っている。\nあなたのより、すこし小さい。'),
  scene('green:bungalow',5,16,24,'おなじ形の家','郵便受けだけが、\nそれぞれの名前をおぼえている。'),
  scene('green:clock',45,33,20,'五時の時計','「また、あした。」\nそう言えば、あしたは来た。'),
- scene('green:hut',49,63,16,'かまくら','みかんが、ひとつ。\nだれの番か、まだ決めていない。')
+ scene('green:hut',49,63,16,'かまくら','みかんが、ひとつ。\nだれの番か、まだ決めていない。'),
+ scene('green:slabs',19,8,14,'うずまきの飛び石','はじめは、地面の上。\nひとまわりすると、\n足もとを、わすれている。'),
+ scene('green:orange',39,24,14,'オレンジの球','中に、もうひとつ団地がある。\nどの窓も、ついている。'),
+ scene('green:stairs',33,53,24,'水へおりる階段','いちばん下の灯りは、\nだれが、つけに行くのだろう。'),
+ scene('green:keyaki',54,70,20,'けやきの星','葉がおちたら、\n星が、よくとまる。'),
+ ...greenSecrets.map(s=>scene('secret:'+s.id,s.i+HEADS[s.heading][0]*.33,s.j+HEADS[s.heading][1]*.33,5,s.name,s.words))
 ]);

@@ -19,7 +19,7 @@ export const ISLANDS=Object.freeze([
   book:{out:'渡し舟で\n夕凪の湾へ',home:'渡し舟で、凪の島へ帰る',whole:'湾',
    note:'橋から団地まで、13の区域。歩くにつれて空と音楽が変わります。右上の矢印は北。',
    credit:['book-credit','湾の海岸線は「国土数値情報（行政区域）」（国土交通省）を加工してつくりました。街並みは想像上の未来です。']}},
- {id:'green',create:'createGreenStage',by:'bus',files:['green-land.js','green-map.js','green-murals.js','green-parks.js','green-rooms.js','green-scenery.js','green.js'],
+ {id:'green',create:'createGreenStage',by:'bus',files:['green-land.js','green-map.js','green-murals.js','green-secrets.js','green-parks.js','green-rooms.js','green-scenery.js','green.js'],
   crossing:{green:['緑雨の台へ','THE TERRACE OF GREEN RAIN']},
   board:{green:['古いボンネットバス','雲の上の、なつかしい団地まで。\nもう一歩、前へ。'],
    'green>island':['古いボンネットバス','凪の島へ帰るバスです。\nもう一歩、前へ。']},

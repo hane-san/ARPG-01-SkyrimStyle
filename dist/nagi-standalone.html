@@ -430,7 +430,7 @@ const ISLANDS=Object.freeze([
   book:{out:'渡し舟で\n夕凪の湾へ',home:'渡し舟で、凪の島へ帰る',whole:'湾',
    note:'橋から団地まで、13の区域。歩くにつれて空と音楽が変わります。右上の矢印は北。',
    credit:['book-credit','湾の海岸線は「国土数値情報（行政区域）」（国土交通省）を加工してつくりました。街並みは想像上の未来です。']}},
- {id:'green',create:'createGreenStage',by:'bus',files:['green-land.js','green-map.js','green-murals.js','green-parks.js','green-rooms.js','green-scenery.js','green.js'],
+ {id:'green',create:'createGreenStage',by:'bus',files:['green-land.js','green-map.js','green-murals.js','green-secrets.js','green-parks.js','green-rooms.js','green-scenery.js','green.js'],
   crossing:{green:['緑雨の台へ','THE TERRACE OF GREEN RAIN']},
   board:{green:['古いボンネットバス','雲の上の、なつかしい団地まで。\nもう一歩、前へ。'],
    'green>island':['古いボンネットバス','凪の島へ帰るバスです。\nもう一歩、前へ。']},
@@ -4486,7 +4486,7 @@ function paint(c,s,x,y,w,h,r){
 }
 function paintBaySigns(signs,light,floor,both=false){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=SHEET;const c=canvas.getContext('2d'),places=new Map(),data=[];
- const sized=signs.map((s,k)=>{const density=s.style==='mural'?26:s.style==='test'?38:s.style==='number'?26:s.style==='tall'?46:s.style==='road'?34:s.style==='plate'?92:s.style==='chalk'?88:s.style==='tale'?112:s.style==='raised'?72:s.style==='gable'?36:58,w=Math.min(620,Math.round(s.w*density)),h=Math.min(660,Math.round(s.h*density));return {s,w,h,id:s.style+'|'+s.text+'|'+w+'x'+h,k};}).sort((a,b)=>b.h-a.h);
+ const sized=signs.map((s,k)=>{const density=s.style==='mural'?26:s.style==='test'?38:s.style==='number'?26:s.style==='tall'?46:s.style==='road'?34:s.style==='plate'?92:s.style==='chalk'?88:s.style==='tale'?112:s.style==='raised'?72:s.style==='gable'?36:58,fine=s.fine||1/* read from close by */,w=Math.min(620,Math.round(s.w*density*fine)),h=Math.min(660,Math.round(s.h*density*fine));return {s,w,h,id:s.style+'|'+s.text+'|'+w+'x'+h,k};}).sort((a,b)=>b.h-a.h);
  let x=2,y=2,row=0,dropped=0;
  for(const q of sized){let p=places.get(q.id);if(!p){if(x+q.w+2>SHEET){x=2;y+=row+3;row=0;}if(y+q.h+2>SHEET){dropped++;continue;}p={x,y,w:q.w,h:q.h};places.set(q.id,p);paint(c,q.s,x,y,q.w,q.h,rand(q.k*91+7));x+=q.w+3;row=Math.max(row,q.h);}q.p=p;}
  for(const {s,p} of sized){if(!p)continue;
@@ -6347,13 +6347,14 @@ function rimDistance(i,j){
 }
 
 // ---- Playgrounds: every one of the nineteen, by the number on the key plan ----
-// `name` is what the children call it. Only `sure` names are the real ones; the others are stand-ins until somebody who
-// played there says better: change the name here and the sign, the chart and the words on the screen follow.
+// `name` is what the children call it. The `sure` names stand in records (D045: the ledger says which; two places are both
+// called トリム広場, so each says its block); the others are stand-ins until somebody who played there says better: change the
+// name here and the sign, the chart and the words on the screen follow.
 const greenParks=Object.freeze([
- {n:1,name:'どかん山',en:'PIPE HILL',i:19,j:4},{n:2,name:'ぶらんこ公園',en:'SWING PARK',i:31,j:8},{n:3,name:'パンダ公園',en:'PANDA PARK',i:34,j:14},
+ {n:1,name:'新磯野西公園',en:'SHIN-ISONO WEST PARK',i:19,j:5,sure:true},{n:2,name:'ぶらんこ公園',en:'SWING PARK',i:31,j:8},{n:3,name:'二街区のトリム広場',en:'TRIM COURSE, BLOCK TWO',i:34,j:14,sure:true},
  {n:4,name:'さくら公園',en:'BLOSSOM PARK',i:33,j:20},{n:5,name:'たこ公園',en:'OCTOPUS PARK',i:28,j:25},{n:6,name:'ばねの広場',en:'SPRING RIDERS',i:39,j:24},
- {n:7,name:'でんしゃ公園',en:'TRAIN PARK',i:48,j:23.5},{n:8,name:'どうぶつ公園',en:'STONE ANIMALS',i:21,j:32},{n:9,name:'緑道公園',en:'THE GREENWAY',i:38,j:40,sure:true},
- {n:10,name:'とけい広場',en:'CLOCK SQUARE',i:45,j:33},{n:11,name:'あじさい公園',en:'HYDRANGEA PARK',i:28.5,j:39},{n:12,name:'ちきゅう公園',en:'GLOBE PARK',i:48.5,j:40},
+ {n:7,name:'四街区のトリム広場',en:'TRIM COURSE, BLOCK FOUR',i:48,j:23.5,sure:true},{n:8,name:'どうぶつ公園',en:'STONE ANIMALS',i:21,j:32},{n:9,name:'緑道公園',en:'THE GREENWAY',i:38,j:40,sure:true},
+ {n:10,name:'多目的広場',en:'THE COMMON GROUND',i:43,j:33,sure:true},{n:11,name:'林間広場',en:'THE WOODLAND CLEARING',i:28.5,j:39,sure:true},{n:12,name:'ちきゅう公園',en:'GLOBE PARK',i:48.5,j:40},
  {n:13,name:'すなば',en:'SANDPIT',i:39,j:46},{n:14,name:'かたつむり公園',en:'SNAIL PARK',i:39,j:49,sure:true},{n:15,name:'にじ公園',en:'RAINBOW PARK',i:46,j:45},
  {n:16,name:'ながすべり公園',en:'LONG SLIDE PARK',i:47,j:52},{n:17,name:'ぎっこん公園',en:'SEESAW PARK',i:49.5,j:57.5},{n:18,name:'かまくら公園',en:'SNOW HUT PARK',i:49.5,j:63},{n:19,name:'新磯野公園',en:'SHIN-ISONO PARK',i:55,j:71,sure:true}
 ].map(Object.freeze));
@@ -6427,7 +6428,7 @@ prop('ladder',46,45,{w:2});prop('globe',49,40);prop('yagura',47,47);prop('paddli
 // winter
 prop('seesaw',49,57);prop('snowHut',49,63);prop('snowman',52,63);prop('arbour',55,71);prop('fountain',53,69);prop('watchtower',46,73);prop('snowLantern',45,73);prop('snowLantern',47,73);prop('snowLantern',58,70);prop('bench',57,72);prop('camellia',53,73);prop('camellia',57,68);prop('piano',51,62);
 // spring
-prop('mound',18,4,{w:3});prop('sidepipes',18,6);prop('swings',30,8,{w:2});prop('panda',34,14);prop('koala',35,15);prop('cherryBig',33,19);prop('octopus',27,24,{w:2,d:2});prop('streamers',36,21,{open:true});prop('riders',39,24);prop('bench',34,8);prop('rakugaki',24,8,{open:true});prop('stroller',36,14);
+prop('mound',18,4,{w:3});prop('sidepipes',18,6);prop('swings',30,8,{w:2});prop('panda',34,14);prop('koala',35,15);prop('cherryBig',33,19);prop('octopus',27,24,{w:2,d:2});prop('streamers',36,21,{open:true});prop('orangeShell',39,24);prop('riders',37,24);prop('bench',34,8);prop('rakugaki',24,8,{open:true});prop('stroller',36,14);
 // the wind field
 prop('kiteAnchor',43,10);prop('goal',39,6);prop('goal',47,6);prop('bleachers',44,1,{w:2});prop('windsock',46,12);prop('weathercocks',56,7);prop('dish',51,6);prop('smallKites',41,3,{open:true});prop('bench',52,13);prop('susuki',56,3);prop('susuki',56,11);prop('susuki',52,12);
 // the glasshouse in the middle of the greenway
@@ -6443,6 +6444,11 @@ prop('mailbox',6,10);prop('mailbox',6,17);prop('mailbox',6,24);prop('mailbox',6,
 for(const [i,j] of [[16,11],[17,13],[16,17],[17,19],[16,21],[17,24],[16,26],[17,28],[14,33],[16,33],[14,41],[16,43],[14,46],[17,46],[12,46]])prop('mulberry',i,j);prop('cocoonShed',16,14);prop('pot',14,36);prop('pot',13,43);prop('standingStone',15,40);prop('fireCircle',14,39);prop('column',17,33);
 // the ordinary things of an estate: its plan on a board, a loudspeaker on a pole, notices, a cage for the rubbish, a post box
 prop('estateMap',58,15);prop('estateMap',37,31);prop('speaker',43,29);prop('speaker',19,55);prop('noticeBoard',32,15);prop('noticeBoard',43,38);prop('noticeBoard',45,58);prop('rubbishCage',23,12);prop('rubbishCage',23,41);prop('rubbishCage',59,54);prop('postBox',47,31);
+// what the records show in the playgrounds (D045): slabs laid in a ring under the big trees, rough stones round their feet, a tent
+// of steel pipe and a bench that is a hearth, the logs and bars of the two trim courses, and the big playground by the last blocks
+prop('slabRing',19,8);prop('fernPhone',20,5);prop('rockRing',19,7,{open:true});prop('rockRing',42,32,{open:true});prop('rockRing',42,34,{open:true});
+prop('tentFrame',43,33,{open:true});prop('lanternRing',43,33,{open:true});prop('kamado',44,34);prop('trim',34,15);prop('trim',48,24);
+prop('winterKeyaki',54,70);prop('swings',56,70,{w:2});prop('tallSlide',53,72);prop('drums',56,72);prop('nameStone',58,73);prop('sunkenStairs',33,53,{open:true});
 // up on the roofs
 prop('tank',42,51);prop('roofHouse',41,46);prop('telescope',47,49);prop('laundry',51,50);prop('antennaFarm',53,49);prop('roofGarden',56,50);prop('tank',57,50);prop('windmillToy',42,46);
 
@@ -6543,6 +6549,30 @@ reach=greenReach();
 const greenCorners=Object.freeze('0:17,20,22,46 1:14 3:21 6:19,58 7:14,17,37 8:19,58 9:14,37 10:21,54 12:14 13:32,38,55,57 15:38,44 16:37,39 17:38,55 18:37 19:31,38 20:37 21:38 22:14,37,51 23:29 25:37 26:38 27:37 28:38 29:25 30:15,55 31:40,42 32:19 34:41,44,46 39:25,32,47 41:58 42:37,39 43:19,38 44:36,44,58 45:37,48 46:34 47:26 50:33,35 52:46 54:37 55:35 56:22,25,29,37,51,58 58:42 59:26 61:19 62:58 63:24,50 65:19 67:19,22 68:48,51,55,58 70:52 71:58 73:23,27,42,51,54,56 74:25'.split(' ').flatMap(s=>{const [j,v]=s.split(':');return v.split(',').map(i=>{const list=TREES[seasonAt(+i,+j)];return Object.freeze({i:+i,j:+j,kind:list[(i*7+j*3)%list.length],street:[[0,0],[1,0],[0,1],[1,1]].some(([a,b])=>planAt(+i+a,+j+b)==='=')});});}));
 const greenThickets=[];
 for(let j=0;j<76;j++)for(let i=0;i<62;i++)if(clear(i,j)&&!reach.has(key(i,j)))greenThickets.push([i,j]);
+// ---- What waits at the ends of the ways (D045): twelve of the ways that lead nowhere lead to something. `heading` is the way one
+// faces on arriving; the thing stands in the far half of the cell, so that nobody ever walks through it ----
+const HEADS=[[0,-1],[1,0],[0,1],[-1,0]];
+const greenSecrets=Object.freeze([
+ ['door',12,47,3,'どこにもない扉','かぎは、かかっていない。\nむこうも、いま、夕方らしい。'],
+ ['sets',40,46,2,'ついたままのテレビ','どの番組も、\nまだ、おわっていない。'],
+ ['umbrellas',30,39,0,'さかさの傘','雨を、ためている。\n魚が、もう住んでいる。'],
+ ['estate',37,42,3,'硝子の中の団地','よく見ると、\n棟のかげに、だれかいる。'],
+ ['bed',39,19,1,'花のベッド','だれかが、春じゅう\nねぼうした、あと。'],
+ ['planes',19,56,0,'紙ひこうき','せーの、で投げて、\nまだ一つも、おちてこない。'],
+ ['boat',49,41,3,'のこった海','夏やすみの海を、\nすこしだけ、持って帰った。'],
+ ['carousel',40,65,1,'雪のオルゴール','だれかが、ねじを巻いた。\n雪がやむまで、まわるつもり。'],
+ ['chair',16,0,0,'雲を見るいす','階段は、七つでおしまい。\nあとは、雲のしごと。'],
+ ['stops',46,23,0,'どこへでも停留所','時刻表は、まっしろ。\n来たときが、発車のとき。'],
+ ['jars',56,33,2,'色の棚','いちばん上の色は、\n名前を、まだもらっていない。'],
+ ['moon',57,49,1,'三日月のぶらんこ','こぐと、\n夜が、すこしゆれる。']
+].map(([id,i,j,heading,name,words])=>Object.freeze({id,i,j,heading,name,words})));
+// Marks on the ground where the way to one of them turns off: a small drawing of what is there and an arrow. `seen` is the way one
+// is walking when one comes to the mark, `heading` the way to go on.
+const greenTrails=Object.freeze(greenSecrets.flatMap(s=>{
+ const line=[[s.i,s.j]],marks=[];while(line.length<14){const next=reach.get(key(...line[line.length-1]));if(!next)break;line.push(next);}
+ for(let n=1,last=-9;n<line.length&&marks.length<2;n++){const [i,j]=line[n],[a,b]=line[n-1],[c,d]=line[n+1]||[2*i-a,2*j-b],ways=HEADS.filter(([x,y])=>mayStep(i,j,i+x,j+y)).length;if(ways<3||n-last<4||wayAt(i,j)||hallAt(i,j)||greenPads.has(key(i,j)))continue;last=n;marks.push(Object.freeze({id:s.id,i,j,heading:HEADS.findIndex(([x,y])=>i+x===a&&j+y===b),seen:HEADS.findIndex(([x,y])=>c+x===i&&d+y===j)}));}
+ return marks;
+}));
 const greenOpen=(i,j)=>reach.has(key(i,j));
 const greenStep=(i,j,ni,nj)=>greenOpen(i,j)&&greenOpen(ni,nj)&&mayStep(i,j,ni,nj);
 const greenWorld=Object.freeze({
@@ -6580,7 +6610,8 @@ const greenPlaces=Object.freeze([
  ['終点　相模の台','THE LAST STOP',55,15,6],['五時の時計','THE FIVE O’CLOCK CLOCK',45,33,9],['まぼろしの大凧','THE GREAT KITE',44,7,10],['足あとの池','THE FOOTPRINT POND',26,50,7],['ジャブ池','THE SPLASHING POND',38,34,7],
  ['かたつむり公園','SNAIL PARK',39,51,6],['七の五　屋上','ROOF OF 7-5',41,48,6],['空の渡り廊下','THE GLASS PASSAGE',44,48,6],['長い長いすべり台','THE LONG, LONG SLIDE',54,51,6],['一階のろうか','THE GROUND-FLOOR CORRIDOR',24,65,6],['体育館の星空','STARS IN THE GYMNASIUM',32,58,7],['八月のプール','THE POOL THAT STAYED IN AUGUST',32,64,7],
  ['ひらいた門','THE OPEN GATE',13,14,7],['市松の給水塔','THE CHEQUERED WATER TOWER',8,40,8],['土の家','THE HOUSE OF EARTH',15,37,6],['雪の図書館','THE SNOW LIBRARY',49,70,6],['やぐら','THE FESTIVAL TOWER',47,48,6],
- ...greenParks.filter(p=>![9,10,14].includes(p.n)).map(p=>[p.name,p.en,p.i,p.j,9])
+ ['水へおりる階段','STEPS INTO THE WATER',33,51,6],
+ ...greenParks.filter(p=>![9,14].includes(p.n)).map(p=>[p.name,p.en,p.i,p.j,p.n===10?6:9])
 ].map(([name,en,i,j,r])=>Object.freeze([name,en,i*GREEN_CELL,j*GREEN_CELL,r])));
 
 const scene=(id,i,j,radius,name,words)=>Object.freeze({id,i,j,radius,name,words});
@@ -6599,10 +6630,15 @@ const greenScenes=Object.freeze([
  scene('green:pot',14,36,12,'うずまきの器','指のあとが、残っている。\nあなたのより、すこし小さい。'),
  scene('green:bungalow',5,16,24,'おなじ形の家','郵便受けだけが、\nそれぞれの名前をおぼえている。'),
  scene('green:clock',45,33,20,'五時の時計','「また、あした。」\nそう言えば、あしたは来た。'),
- scene('green:hut',49,63,16,'かまくら','みかんが、ひとつ。\nだれの番か、まだ決めていない。')
+ scene('green:hut',49,63,16,'かまくら','みかんが、ひとつ。\nだれの番か、まだ決めていない。'),
+ scene('green:slabs',19,8,14,'うずまきの飛び石','はじめは、地面の上。\nひとまわりすると、\n足もとを、わすれている。'),
+ scene('green:orange',39,24,14,'オレンジの球','中に、もうひとつ団地がある。\nどの窓も、ついている。'),
+ scene('green:stairs',33,53,24,'水へおりる階段','いちばん下の灯りは、\nだれが、つけに行くのだろう。'),
+ scene('green:keyaki',54,70,20,'けやきの星','葉がおちたら、\n星が、よくとまる。'),
+ ...greenSecrets.map(s=>scene('secret:'+s.id,s.i+HEADS[s.heading][0]*.33,s.j+HEADS[s.heading][1]*.33,5,s.name,s.words))
 ]);
 
-return {GREEN_CELL,GREEN_GROUND,GREEN_ROOF,GREEN_SIZE,greenRandom,GREEN_PLAN,planAt,FLAT_DEPTH,greenSlabs,GREEN_RIM,rimDistance,greenParks,pondDepth,STREAM,POOL_LEVEL,inStream,isWater,greenPads,greenWays,wayAt,isRoof,greenHalls,hallAt,GREEN_GATES,seasonAt,greenProps,greenResidents,isBuilt,greenSolid,STEEP,groundHeight,greenHeight,GREEN_ARRIVAL,greenReach,greenCorners,greenThickets,greenOpen,greenStep,greenWorld,greenRoad,greenSurface,greenRegions,greenRegionAt,greenPlaces,greenScenes};
+return {GREEN_CELL,GREEN_GROUND,GREEN_ROOF,GREEN_SIZE,greenRandom,GREEN_PLAN,planAt,FLAT_DEPTH,greenSlabs,GREEN_RIM,rimDistance,greenParks,pondDepth,STREAM,POOL_LEVEL,inStream,isWater,greenPads,greenWays,wayAt,isRoof,greenHalls,hallAt,GREEN_GATES,seasonAt,greenProps,greenResidents,isBuilt,greenSolid,STEEP,groundHeight,greenHeight,GREEN_ARRIVAL,greenReach,greenCorners,greenThickets,greenSecrets,greenTrails,greenOpen,greenStep,greenWorld,greenRoad,greenSurface,greenRegions,greenRegionAt,greenPlaces,greenScenes};
  })();
  bay["green-murals.js"]=(()=>{
 // The paintings on the gables of the terrace of green rain (D044): somebody's summer work, faded by many more summers.
@@ -6661,11 +6697,174 @@ function muralOf(name){return (sheet,W,H)=>{const canvas=document.createElement(
 
 return {MURALS,muralOf};
  })();
+ bay["green-secrets.js"]=(()=>{
+// The playgrounds as the records have them, and the small wonders at the ends of the ways (D045). Geometry only.
+const {GREEN_CELL:C,greenRandom,greenSlabs,greenSecrets,greenTrails,greenHeight,greenSurface,seasonAt}=bay["green-map.js"];
+const {Mesh,hex,blend,tone,PAINT,LEAF,SHINE,PANEL}=bay["bay-mesh.js"];
+const {sin,cos,abs,min,max,hypot,round,floor,PI,atan2}=Math,TERRAZZO=6;
+const arc=(n,f)=>Array.from({length:n+1},(_,k)=>f(k/n)),fence=(m,pts,r=.04)=>m.path(pts,r);
+// A place in the world and a turn about it, for things that move: the turn `yaw`, then a lean `g` about their own long axis.
+const lean=(yaw,g=0)=>{const c=cos(yaw),s=sin(yaw),a=cos(g),b=sin(g);return [c,0,-s,s*b,a,c*b,s*a,-b,c*a];};
+
+// ---- What stands in the playgrounds: every function is one kind of `greenProps`, drawn round its own middle ----
+function recordedThings({mesh,glow,sign,movers,P,ground,WARM,COOL,ROSE,LEAVES,tree,outside}){
+ const r=greenRandom(1979),STEEL=()=>P.steel,snow=p=>seasonAt(p.i,p.j)==='winter';
+ return {
+  // The wood of the first park: single slabs of concrete laid in a ring. After one round they forget the ground.
+  slabRing(m,t,p,x,y,z){
+   for(let k=0;k<34;k++){const a=k*.42+.4,q=k/33,R=k<15?3.25-.05*k:2.5-.45*(k-15)/18,h=k<15?.015:.12+(k-15)**1.28*.155,tilt=k<15?0:.10*sin(k*1.7);m.at(cos(a)*R,h,sin(a)*R,-a+PI/2,1,tilt,tilt*.6);m.mat(PAINT,10,120,k).col(tone(P.concrete,.86+.16*r())).box(0,-.05,0,.74,.09,.50,.8);if(k>=15){m.mat(LEAF,0,0,k).leaves(r,0,-.12,0,.34,.14,.24,4,.17,LEAVES.ivy);}m.end();if(k>16&&k%4===0){const X=cos(a)*R,Z=sin(a)*R;t.mat(SHINE,30,0,k*7).col(blend(WARM,ROSE,q),1).ball(X,h+.16,Z,.07,.07,.07,7,5);glow(x+X,y+h+.2,z+Z,6,WARM,1);}}
+   for(let k=0;k<6;k++){const a=k*1.05+.2;m.at(cos(a)*1.55,0,sin(a)*1.55,a*1.3).mat(PAINT,10,130,k).col(hex('b9ab93')).box(0,-.05,0,.55,.50,.52,.8).end();}
+   outside(m,t,()=>tree(x,z,'cherry',1.45,y,undefined));},
+  // A telephone box the wood has kept: the receiver is off, and somebody has left the light on.
+  fernPhone(m,t,p,x,y,z){m.mat(PAINT,40,90,1).col(hex('7fae9c'));for(const [a,b] of [[-.45,-.45],[.45,-.45],[-.45,.45],[.45,.45]])m.box(a,0,b,.07,2.2,.07,1);m.box(0,2.2,0,1.08,.2,1.08,1);m.box(0,0,0,1.05,.08,1.05,1);m.mat(PAINT).col(hex('8fbf6a')).box(0,1.05,-.25,.42,.55,.3,1);m.mat(SHINE,20,0,1).col(COOL,1).box(0,2.1,0,.7,.06,.7,1);
+   t.mat(PAINT).col(P.ink).path(arc(8,q=>[.2+.25*q,1.3-sin(q*PI)*.55-.15*q,-.05+.1*q]),.014);t.box(.45,1.02,.05,.07,.24,.07,1);t.mat(LEAF,0,0,1);for(const [a,h,b,q,n] of [[0,2.55,0,.85,26],[-.6,1.2,.1,.35,16],[.5,.5,-.4,.4,14],[0,.35,.1,.42,16]])t.leaves(r,a,h,b,q,q*.75,q,n,.24,h>2?LEAVES.ivy:LEAVES.jungle);glow(x,y+1.8,z,20,COOL,1);},
+  // Rough stones round the foot of a big tree, to sit on.
+  rockRing(m){for(let k=0;k<18;k++){const a=k/18*PI*2;if(k%9===4)continue;const R=2.45;m.at(cos(a)*R,0,sin(a)*R,-a+PI/2+(r()-.5)*.25).mat(PAINT,10,120,k).col(tone(hex('b5a88f'),.86+.24*r())).box(0,-.1,0,.80,.46+.12*r(),.48+.1*r(),.78).end();}},
+  // The steel frame that is a tent on the day of the fair. A piece of its cloth has stayed, and three lamps.
+  tentFrame(m,t,p,x,y,z){const X=3.15,Z=2.15,H=2.35,T=3.35;m.mat(PAINT,70,30,1).col(P.steel);for(const a of [-X,X]){for(const b of [-Z,Z])m.strut([a,0,b],[a,H,b],.035);m.path([[a,H,-Z],[a,T,0],[a,H,Z]],.032);}for(const b of [-Z,Z])m.strut([-X,H,b],[X,H,b],.032);m.strut([-X,T,0],[X,T,0],.032);
+   const cloth=(u,v)=>[-X+2*X*u,T-(T-H)*v-.16*sin(u*PI)*sin(v*PI),-Z*v];for(let a=0;a<7;a++)for(let b=0;b<3;b++){if(a>3+b%2||a===2&&b===2)continue;m.mat(PAINT,20,90,a).col(tone(a%2?hex('e9e2cf'):hex('8fb6c4'),.9+.1*r()));const q=[[a/7,b/3],[(a+1)/7,b/3],[(a+1)/7,(b+1)/3],[a/7,(b+1)/3]].map(v=>cloth(...v));m.quad(...q);}
+   for(const [a,b,c] of [[-2.2,-1.9,WARM],[2.4,-1.9,ROSE],[1.2,1.9,WARM]]){t.mat(PAINT).col(P.ink).strut([a,H,b],[a,2.12,b],.01);t.mat(SHINE,20,0,a*9).col(c,1).ball(a,1.98,b,.13,.16,.13,8,6);glow(x+a,y+1.98,z+b,10,c,1);}},
+  // A bench whose seat lifts off a hearth, for the day it is needed. Tonight it keeps a kettle warm.
+  kamado(m,t,p,x,y,z){m.mat(PAINT,10,90,1).col(hex('b7795f'));for(const e of [-.85,0,.85])m.box(e,0,0,.22,.40,.62,.8);m.box(0,0,-.27,1.9,.40,.1,.8);m.mat(PAINT,20,60,1).col(P.wood2);m.box(-.42,.40,0,.78,.07,.62,1);m.at(.9,.40,-.36,0,1,-1.15).box(-.42,0,.3,.78,.06,.6,1).end();
+   t.mat(SHINE,90,0,3).col(hex('ff9a55'),1);for(let k=0;k<7;k++)t.ball(.20+k*.075,.07,(k%3-1)*.09,.05,.04,.05,6,4);glow(x+.43,y+.35,z+.2,11,hex('ff9a55'),2);t.mat(PANEL,80,0,1).col(P.iron).lathe(.43,.41,0,[[.15,0],[.19,.09],[.13,.2],[0,.22]],10);t.path(arc(6,q=>[.43+cos(q*PI)*.15,.58+sin(q*PI)*.16,0]),.012);},
+  // Paper lanterns that were let go one summer and have been going round the square ever since.
+  lanternRing(m,t,p,x,y,z){void m;void t;const b=new Mesh(6144),n=11,R=6.2;for(let k=0;k<n;k++){const a=k/n*PI*2,X=cos(a)*R,Z=sin(a)*R,h=.55*sin(k*2.4),c=[WARM,hex('ff9f86'),WARM,hex('f6e6a8')][k%4];b.mat(SHINE,24,0,k*20).col(c,.92).lathe(X,h-.36,Z,[[.14,0],[.31,.14],[.34,.36],[.31,.58],[.14,.72]],9);b.mat(PAINT).col(P.ink);b.lathe(X,h-.41,Z,[[.15,0],[.15,.06]],8);b.lathe(X,h+.34,Z,[[.15,0],[.15,.06]],8);b.col(P.red).strut([X,h-.41,Z],[X,h-.75,Z],.018);}
+   const d=b.done();movers.push({...d,x,y:y+7.2,z,r:7.4,range:300,mirror:true,place(s,dr){const a=s*.055;dr([x,y+7.2+.35*sin(s*.4),z],lean(a));}});for(let k=0;k<4;k++)glow(x+cos(k*1.57+.5)*R,y+7.2,z+sin(k*1.57+.5)*R,17,WARM,1);},
+  // The trim course: logs to step along. At the end of the row the logs simply go on.
+  trim(m,t,p,x,y,z){const wood=hex('9a7554');if(p.i<40){for(let k=0;k<12;k++){const a=-2.9+k*.55,b=.9*sin(k*.75),h=.3+.13*k,up=k>6?(k-6)**1.5*.36:0;m.mat(PAINT,0,90,k).col(tone(wood,.9+.2*r())).lathe(a,up?up:-.1,b,[[up?0:.2,0],[.21,up?.12:0],[.21,h],[.17,h+.04],[0,h+.04]],10);if(up){m.mat(LEAF,0,0,k).leaves(r,a,up-.02,b,.24,.2,.24,7,.17,LEAVES.ivy);if(k%2)glow(x+a,y+up+h+.2,z+b,6,WARM,1);}}
+     m.mat(PAINT,0,90,2).col(wood).strut([-2.6,.42,2.4],[1.9,.42,2.5],.12);for(const e of [-2.1,1.4])m.strut([e,0,2.44],[e,.40,2.44],.1);}
+   else{m.mat(PAINT,30,70,1).col(hex('5f9c8c'));for(const e of [-2.8,2.8])m.path([[e,0,-1.0],[e,2.75,0],[e,0,1.0]],.06);m.strut([-2.95,2.75,0],[2.95,2.75,0],.055);for(let k=0;k<6;k++){const X=-2.1+k*.84;t.mat(PAINT,60,20,k).col(P.steel).strut([X,2.72,0],[X,2.0-.05*(k%2),0],.012);t.mat(k===3?SHINE:PAINT,k===3?20:50,k===3?0:30,k*9).col(k===3?WARM:[P.coral,P.mustard,P.aqua][k%3],k===3?1:0).torus(X,1.84-.05*(k%2),0,.15,.025,14,5,'z');}glow(x+.42,y+1.8,z,11,WARM,1);
+     t.mat(LEAF,0,0,2);for(let k=0;k<5;k++)t.leaves(r,-2.6+k*1.3,2.85,0,.75,.22,.42,11,.26,LEAVES.ivy);t.col(P.lilac);for(let k=0;k<9;k++){const X=-2.6+k*.62;for(let q=0;q<8;q++)t.col(tone(blend(hex('8f78c8'),P.pink,q*.07),.95+.1*(q%2)),.10).ball(X+.05*sin(q*3+k),2.66-q*.085,.18*(k%2?1:-1)+.04*cos(q*2.4),.085-.008*q,.05,.085-.008*q,5,3);}}},
+  // Behind the blocks of number three: two hollow orange globes with round doors, run together with the shell of a slide.
+  orangeShell(m,t,p,x,y,z){const orange=hex('ee8642'),amber=hex('f3ad3f');m.mat(PAINT,5,30,1).col(hex('a8503f'));{const l=[];for(let k=0;k<22;k++){const a=-k/22*PI*2;l.push([cos(a)*3.35,.035,sin(a)*3.1]);}m.fan(l);}
+   const globe=(cx,cy,cz,R,doors,c)=>{for(let j=0;j<14;j++)for(let i=0;i<24;i++){const at=(i,j)=>{const a=i/24*PI*2,b=(j/14-.5)*PI;let n=[cos(a)*cos(b),sin(b),sin(a)*cos(b)];for(const [f,g,q] of doors){const d=[cos(f)*cos(g),sin(g),sin(f)*cos(g)],k=n[0]*d[0]+n[1]*d[1]+n[2]*d[2];if(abs(Math.acos(min(1,k))-Math.acos(q))>.15)continue;const u=n.map((v,e)=>v-d[e]*k),l=hypot(...u)||1;n=d.map((v,e)=>v*q+u[e]/l*Math.sqrt(1-q*q));}return n;},n=((a,b)=>[cos(a)*cos(b),sin(b),sin(a)*cos(b)])((i+.5)/24*PI*2,((j+.5)/14-.5)*PI);if(doors.some(([a,b,q])=>{const d=[cos(a)*cos(b),sin(b),sin(a)*cos(b)];return n[0]*d[0]+n[1]*d[1]+n[2]*d[2]>q;}))continue;const v=(i,j,k=1)=>{const n=at(i,j);return [cx+n[0]*R*k,max(.02,cy+n[1]*R*k),cz+n[2]*R*k];};m.mat(PAINT,30,14,i).col(tone(c,.98+.06*((i*7+j*3)%5)/5),.05).quad(v(i,j+1),v(i+1,j+1),v(i+1,j),v(i,j));m.col(tone(c,1.02),.34).quad(v(i,j,.94),v(i+1,j,.94),v(i+1,j+1,.94),v(i,j+1,.94));}
+    for(const [a,b,q] of doors){const d=[cos(a)*cos(b),sin(b),sin(a)*cos(b)],u=[-sin(a),0,cos(a)],w=[-cos(a)*sin(b),cos(b),-sin(a)*sin(b)],o=Math.sqrt(1-q*q);m.mat(PAINT,40,8,2).col(tone(c,.92),.04).path(arc(18,t=>[0,1,2].map(n=>[cx,cy,cz][n]+R*(d[n]*q+(u[n]*cos(t*PI*2)+w[n]*sin(t*PI*2))*o)*1.0).map((v,n)=>n===1?max(.05,v):v)),.085);}};
+   globe(-1.0,1.2,1.15,1.36,[[PI,-.12,.80],[0,.5,.90],[PI/2,.35,.92],[-PI/2,.1,.84]],orange);globe(.55,1.45,-.95,1.42,[[PI,.1,.86],[PI/2,-.05,.84],[0,.9,.93],[-PI/2,-.1,.80]],amber);
+   for(let k=0;k<11;k++)for(let e=0;e<6;e++){const at=(k,e)=>{const q=k/11,a=(e/6-.5)*2.3,w=.62;return [.9+q*2.0+sin(a)*w*.35,max(.06,1.35*(1-q)**1.35+(1-cos(a))*.58),-1.7-q*.9+sin(a)*w];};m.mat(PAINT,30,12,k).col(tone(amber,e===0||e===5?.88:1.03)).quad(at(k,e),at(k+1,e),at(k+1,e+1),at(k,e+1));}
+   t.mat(SHINE,20,0,4).col(WARM,1).ball(-.95,1.95,1.1,.12);t.mat(SHINE,20,0,9).col(hex('ffe2a8'),1).ball(.5,2.3,-.95,.12);glow(x-1.5,y+1.5,z+1.1,14,WARM,1);glow(x+.2,y+1.7,z-.6,14,WARM,1);t.mat(PAINT,0,0,2);[[P.aqua,-.9,1.5],[P.rose,-.75,.85],[P.butter,.7,-1.2]].forEach(([c,a,b])=>t.col(c,.1).ball(a,.14,b,.3,.1,.26,8,5));
+   // Inside, the whole estate once more, no longer than an arm, with its evening lights on.
+   for(let k=0;k<9;k++){const a=-1.55+(k%3)*.26,b=.72+floor(k/3)*.34;t.mat(PAINT,0,20,k).col(hex('efe9d8')).box(a,.05,b,.20,.17,.08,.9);t.mat(SHINE,14,0,k).col(WARM,1).box(a-.02,.10,b,.17,.035,.09,1);}},
+  // The big playground: what the photographs show, asleep under snow.
+  tallSlide(m,t,p,x,y,z){m.mat(PAINT,50,40,1).col(hex('4f8d62'));for(const [a,b] of [[1.2,-.55],[1.2,.55],[2.3,-.55],[2.3,.55]])m.strut([a,0,b],[a,3.2,b],.05);m.mat(PAINT,30,40,2).col(P.red);m.box(1.75,2.05,0,1.2,.08,1.2,1);for(const b of [-.6,.6]){for(const h of [2.45,2.85,3.2])m.strut([1.2,h,b],[2.3,h,b],.025);for(const a of [1.45,1.75,2.05])m.strut([a,2.1,b],[a,3.2,b],.02);}m.path([[1.2,3.2,-.6],[1.75,3.75,-.6],[2.3,3.2,-.6]],.03);m.path([[1.2,3.2,.6],[1.75,3.75,.6],[2.3,3.2,.6]],.03);
+   for(let k=0;k<7;k++)m.box(2.45+k*.17,1.8-k*.28,0,.24,.05,.9,1);for(const b of [-.48,.48])m.strut([2.3,2.05,b],[3.55,.0,b],.03);
+   const at=(q,e)=>[1.2-q*4.1,max(.22,2.08-2.0*q+.10*sin(q*PI*2)),e*.42];for(let k=0;k<14;k++){const a=k/14,b=(k+1)/14;m.mat(PAINT,50,20,k).col(hex('f1c843'),.10).quad(at(a,1),at(b,1),at(b,-1),at(a,-1));for(const e of [-1,1]){const u=v=>[v[0],v[1]+.24,v[2]*1.08];const l=[at(a,e),at(b,e),u(at(b,e)),u(at(a,e))];m.col(hex('e3b436'),.08).quad(...(e>0?l:[l[1],l[0],l[3],l[2]]));}}
+   for(let k=0;k<15;k++){const v=at(.04+k*.064,sin(k*2.6)*.7);t.mat(SHINE,60,0,k*16).col(k%3?hex('fff0c2'):COOL,1).ball(v[0],v[1]+.06,v[2],.035+.02*(k%2),.03,.035,5,3);}glow(x-.7,y+1.4,z,17,hex('fff0c2'),1);m.mat(PAINT,0,0,5).col(P.snow).ball(1.75,3.78,0,.5,.14,.62,9,5);m.ball(-3.0,.12,0,.9,.2,1.0,10,5);},
+  // Painted drums inside a low wall of concrete. Children lit them from within; they never burned down.
+  drums(m,t,p,x,y,z){m.mat(PAINT,10,80,1).col(tone(P.concrete,.92));m.box(0,-.05,2.0,5.2,.80,.24,.8,P.snow);for(const e of [-2.5,2.5])m.box(e,-.05,.4,.24,.62,3.4,.8,P.snow);[[-1.55,.5,P.sky],[-.50,1.05,P.coral],[.70,.55,P.butter],[1.65,1.1,P.mint],[-.75,-.35,P.lilac]].forEach(([a,b,c],k)=>{m.mat(PAINT,60,60,k).col(c).lathe(a,0,b,[[.36,0],[.36,.3],[.385,.32],[.36,.34],[.36,.62],[.385,.64],[.36,.66],[.36,.94],[.33,.96],[.33,.8]],14);t.mat(SHINE,22,0,k*30).col([WARM,ROSE,WARM,COOL,WARM][k],1);for(let q=0;q<9;q++){const g=q*.7+k,h=.18+.30*(q%3);t.ball(a+cos(g)*.37,h,b+sin(g)*.37,.045,.045,.045,5,3);}t.lathe(a,.80,b,[[.33,0],[0,.02]],12);glow(x+a,y+.9,z+b,12,[WARM,ROSE,WARM,COOL,WARM][k],1);});},
+  // The great zelkova in the middle of the playground, bare, with the stars it has caught.
+  winterKeyaki(m,t,p,x,y,z){const tips=[],go=(q,a,b,l,w,n)=>{const e=[q[0]+cos(a)*sin(b)*l,q[1]+cos(b)*l,q[2]+sin(a)*sin(b)*l];m.strut(q,e,w,w*.70);if(n)for(let k=0;k<(n>4?5:n>1?3:2);k++)go(e,a*(n>4?0:1)+k*(n>4?1.257:2.1)+r()*.7,n>4?.46+.16*r():min(1.25,b*.86+(k?.22:-.10)+r()*.20),l*(n>4?.88:.80),w*(n>4?.52:.56),n-1);else tips.push(e);};m.mat(PAINT,0,40,1).col(hex('6f625e'));go([0,-.2,0],.6,.02,3.5,.50,5);for(let k=0;k<6;k++){const a=k*1.05;m.strut([cos(a)*.28,.5,sin(a)*.28],[cos(a)*.95,-.1,sin(a)*.95],.17,.07);}m.mat(PAINT,0,0,3).col(P.snow).ball(0,.0,0,1.7,.16,1.7,14,5);
+   for(let k=0;k<72;k++){const e=tips[floor(r()*tips.length)],h=.1+.7*r(),c=k%5===0?COOL:k%7===0?ROSE:hex('fff0c2');t.mat(SHINE,46,0,k*11).col(c,1).ball(e[0],e[1]-h,e[2],.045+.03*r(),.055,.045,6,4);if(k%5===0)glow(x+e[0],y+e[1]-h,z+e[2],6,c,1);}},
+  nameStone(m,t,p,x,y,z){m.mat(PAINT,10,90,1).col(hex('a89a86'));for(let k=0;k<14;k++){const a=k/14*PI*2;m.at(cos(a)*1.9,0,sin(a)*1.0,-a).box(0,-.1,0,.4,.36,.46,.8).end();}m.mat(PAINT,20,40,1).col(hex('8d8a86')).box(0,0,0,2.3,1.05,.34,.85,P.snow);t.mat(LEAF,0,0,1);for(let k=0;k<16;k++){const a=k*2.4;t.col([P.rose,P.white,P.butter][k%3]).ball(cos(a)*1.45,.34+.06*sin(k),sin(a)*.72,.11,.09,.11,6,3);t.leaves(r,cos(a)*1.45,.22,sin(a)*.72,.2,.12,.2,2,.13,[P.leaf3,P.pine]);}sign('新磯野公園',x,y+.6,z+.2,1.9,.5,0,'plate');},
+  // The rain basin: a long flight of steps goes down into the water, and at its foot a lamp is still lit.
+  sunkenStairs(m,t,p,x,y,z){const top=ground(33*C,51*C)-y,cx=33*C-x,z0=51.49*C-z,n=29,step=.5,drop=.146,L=-y;m.mat(PAINT,10,90,3).col(tone(P.concrete,.96)).box(cx,-.1,z0-1.2,2.5,top+.13,2.4,.7);for(let k=0;k<n;k++){const h=top-k*drop;m.mat(PAINT,10,k<20?90:150,k).col(tone(P.concrete,.92+.08*(k%2))).box(cx,-.1,z0+k*step+step/2,2.3,h+.1,step,.7);}
+   m.mat(PAINT,50,30,1).col(P.white);for(const e of [-1.12,1.12]){const at=(q,h)=>[cx+e,top-drop*q/step+h,z0+q];m.strut(at(0,.95),at(12.6,.95),.035);m.strut(at(0,.52),at(12.6,.52),.022);for(let k=0;k<8;k++)m.strut(at(k*1.8,-.05),at(k*1.8,.95),.028);}
+   const lz=z0+n*step+.4;m.mat(PAINT,30,60,1).col(P.copper).lathe(cx+.95,0,lz,[[.16,0],[.06,.3],[.05,L+1.9]],8);t.mat(SHINE,20,0,3).col(WARM,1).lathe(cx+.95,L+1.85,lz,[[.13,0],[.2,.12],[.2,.34],[.07,.5]],10);t.mat(PAINT,30,20,1).col(P.copper).lathe(cx+.95,L+2.33,lz,[[.27,0],[.05,.2],[0,.22]],10);
+   for(let k=0;k<5;k++)t.mat(SHINE,40,0,k*9).col(blend(WARM,COOL,k*.18),.95-.14*k).ball(cx+.1*sin(k*2),L-.18-.30*k,lz+.6+k*.75,.17,.13,.17,8,5);glow(x+cx+.95,y+L+2.1,z+lz,25,WARM,1);glow(x+cx,y+L+.05,z+lz+1.8,26,blend(WARM,COOL,.5),3);},
+ };
+}
+
+// ---- The wonders: each in the far half of a cell that ends a way, seen from its middle. Its own +z looks back at the walker ----
+const WONDERS={
+ door({m,n,P,r,LEAVES,COOL,WARM,shine}){ // a door that belongs to no wall, a hand's breadth open on another evening
+  m.mat(PAINT,20,60,1).col(hex('8fa79b'));for(const e of [-.68,.68])m.box(e,0,-2.5,.16,2.42,.24,.85);m.box(0,2.36,-2.5,1.56,.18,.28,1);m.mat(PAINT,10,100,2).col(P.concrete).box(0,-.04,-2.2,1.7,.14,.8,.8);
+  const night=['ffc79a','f58f86','a8689a','5a5499','2f3a78','1d2550'].map(hex);m.mat(PAINT,0,0,1).col(night[0],.62);for(let k=0;k<5;k++){const h=2.28/5,q=[[-.6,k],[.6,k],[.6,k+1],[-.6,k],[.6,k+1],[-.6,k+1]],f=m.turn([0,0,1]);for(const [a,b] of q)m.put(m.go([a,.1+b*h,-2.52]),f,1,night[b]);}
+  for(let k=0;k<26;k++)n.mat(SHINE,70,0,k*9).col(hex('fff3cf'),1).ball(-.55+1.1*r(),1.15+1.18*r(),-2.5,.008+.009*r(),.013,.006,5,3);n.mat(SHINE,14,0,3).col(hex('fff0c0'),1).ball(.25,1.86,-2.49,.12,.12,.02,14,8);for(let k=0;k<5;k++){const h=.20+.10*((k*3)%4),a=-.48+k*.24;n.mat(PAINT,0,0,1).col(hex('35345a'),.12).box(a,.1,-2.50,.2,h,.01,1);n.mat(SHINE,16,0,k).col(WARM,1);for(let q=0;q<4;q++)if((k*5+q*3)%4)n.box(a-.05+.1*(q%2),.16+.10*floor(q/2),-2.49,.035,.035,.01,1);}
+  m.at(-.6,.1,-2.40,-1.62);m.mat(PAINT,30,70,3).col(hex('4f8a86')).box(.6,0,0,1.16,2.2,.06,.9);m.col(hex('427572'));for(const [b,h] of [[.25,.7],[1.15,.8]])m.box(.6,b,.02,.78,h,.05,1);n.at(-.6,.1,-2.40,-1.62).mat(PANEL,120,0,1).col(P.gold2).ball(1.05,1.02,.08,.055).end();m.end();
+  n.mat(PAINT,0,20,1).col(P.mustard).box(0,.10,-1.95,.9,.03,.44,1);for(const e of [-.12,.1])n.col(P.red).box(e,.13,-1.9,.1,.09,.24,1);m.mat(LEAF,0,0,1).leaves(r,.1,2.62,-2.5,.95,.28,.24,26,.27,LEAVES.ivy);m.leaves(r,.85,1.5,-2.5,.2,1.0,.2,14,.24,LEAVES.ivy);},
+ sets({m,n,P,r,LEAVES,COOL,shine}){ // old televisions, each still on, each showing somewhere else
+  const set=(x,y,z,w,h,a,kind,wood)=>{for(const q of [m,n])q.at(x,y,z,a);m.mat(PANEL,10,30,kind).col(wood).box(0,0,0,w,h,.52,.85);m.mat(PAINT,10,20,1).col(hex('3a3a3c')).box(-w*.08,.07,.27,w*.78,h-.14,.02,1);const X=-w*.08,W=w*.70,H=h-.22,q=(a0,b0,a1,b1,c,g=.9,z0=.285)=>n.col(c,g).quad([X-W/2+a0*W,.11+b0*H,z0],[X-W/2+a1*W,.11+b0*H,z0],[X-W/2+a1*W,.11+b1*H,z0],[X-W/2+a0*W,.11+b1*H,z0]);n.mat(PAINT);
+   if(kind===0){q(0,0,1,.28,hex('2f7f9c'));q(0,.28,1,.5,hex('58b2be'));q(0,.5,1,.56,hex('fdf3cf'));q(0,.56,1,1,hex('ffbfa0'));q(.42,.52,.58,.70,hex('fff4c8'),1,.29);}
+   else if(kind===1){q(0,0,1,.22,hex('31405f'));q(0,.22,1,1,hex('26346a'));for(let k=0;k<9;k++){const u=r()*.94,v=.35+.6*r();q(u,v,u+.03,v+.04,hex('fff3cf'),1,.29);}n.mat(SHINE,14,0,2).col(hex('fff0c0'),1).ball(X+W*.18,.11+H*.66,.29,H*.15,H*.15,.012,10,6);}
+   else if(kind===2){q(0,0,1,.35,hex('8fbf62'));q(0,.35,1,1,hex('a9dde4'));q(.30,.2,.33,.9,P.red,.8,.29);q(.67,.2,.70,.9,P.red,.8,.29);q(.28,.86,.72,.91,P.red,.8,.29);q(.42,.30,.43,.88,P.white,.8,.29);q(.55,.30,.56,.88,P.white,.8,.29);q(.40,.27,.58,.31,P.butter,1,.291);}
+   else for(let k=0;k<8;k++)q(0,k/8,1,(k+1)/8,[hex('eef1ee'),hex('c9d3d6'),hex('dfe6e6')][k%3],.75);
+   n.mat(PAINT,40,0,1).col(P.cream);for(const e of [.72,.5])n.ball(w*.42,h*e,.27,.035,.035,.02,7,4);n.col(P.steel);for(const e of [-1,1])n.strut([0,h,-.05],[e*.28,h+.42,-.1],.008);for(const v of [m,n])v.end();};
+  set(-.72,.0,-2.6,1.35,1.05,.16,0,hex('8d6a4a'));set(.78,0,-2.5,1.1,.86,-.22,2,hex('d9c9a8'));set(-.52,1.05,-2.62,.98,.78,-.08,1,hex('c36a4d'));set(.72,.86,-2.55,.78,.62,.12,3,hex('7f9a90'));
+  n.mat(PAINT,0,10,1).col(P.rose).ball(.1,.08,-1.35,.42,.1,.38,10,5);m.mat(LEAF,0,0,1);for(const [a,h,b,q,k] of [[-1.6,.35,-2.5,.5,14],[1.6,.3,-2.4,.45,12],[-.1,1.95,-2.7,.6,10],[1.0,1.55,-2.65,.4,8]])m.leaves(r,a,h,b,q,q*.6,q*.7,k,.25,LEAVES.jungle);},
+ umbrellas({m,n,P,r,COOL,WARM,shine,move}){ // umbrellas hung the wrong way up, each with its own small pond
+  [[-.72,.50,-2.55,.62,P.coral],[.68,.32,-2.15,.56,P.mint],[.16,.98,-3.1,.60,P.sky],[-1.05,2.30,-3.0,.60,P.butter],[.32,2.72,-3.2,.62,P.rose],[1.22,2.12,-3.1,.55,P.lilac]].forEach(([x,y,z,R,c],k)=>{const low=k<3;for(let q=0;q<8;q++){const p=(a,v)=>[x+cos(a)*R*sin(v),y+R*.62*(1-cos(v)),z+sin(a)*R*sin(v)],a=q/8*PI*2,b=(q+1)/8*PI*2;m.mat(PAINT,30,10,q).col(tone(c,q%2?.9:1.04),low?.22:.50);for(let v=0;v<4;v++){const e=v/4*1.5,f=(v+1)/4*1.5,l=[p(a,e),p(a,f),p(b,f),p(b,e)];if(v){m.quad(...l);m.quad(l[3],l[2],l[1],l[0],.92);}else{m.tri(l[0],l[1],l[2]);m.tri(l[0],l[2],l[1],.9);}}}
+   const w=[];for(let q=0;q<18;q++){const a=-q/18*PI*2;w.push([x+cos(a)*R*.86,y+R*.36,z+sin(a)*R*.86]);}m.mat(PANEL,40,0,1).col(hex('9fe6e0'),.62).fan(w);n.mat(PAINT).col(P.wood).strut([x,y-.12,z],[x,y+.95,z],.014);n.path(arc(5,q=>[x+.07-.07*cos(q*PI),y+.95+.07*sin(q*PI),z]),.014);n.col(P.straw).strut([x,y+.95,z],[x,y+4.6-(low?0:1.6),z],.005);
+   if(low)for(let q=0;q<3;q++){const a=q*2.3+k,e=R*.58,l=[];for(let v=0;v<8;v++){const g=a+.35+v/7*PI*1.75;l.push([x+cos(a)*e+cos(g)*.10,y+R*.36+.012,z+sin(a)*e+sin(g)*.10]);}n.mat(LEAF,0,0,q).col(P.leaf2,.15).fan(l.reverse());if(q===k)n.col(P.pink,.3).ball(x+cos(a)*e,y+R*.36+.05,z+sin(a)*e,.05,.05,.05,7,4);}});
+  const b=new Mesh(2048);for(let k=0;k<4;k++){const a=k*1.57,R=.22+.10*(k%2);b.at(cos(a)*R,.012,sin(a)*R,-a,.62);b.mat(PAINT,30,0,k).col(k%2?hex('f0673c'):hex('ff9a3c'),.45).ball(0,0,0,.055,.05,.15,8,5);b.mat(LEAF,0,0,k).col(hex('ffc08a'),.4);for(const e of [-1,1])b.quad([0,.01,-.13],[e*.02,.02,-.13],[e*.09,.03,-.30],[e*.03,.0,-.27]);b.end();}move(b,[-.72,.74,-2.55],.6,90,s=>({at:[-.72,.735,-2.55],turn:-s*.35}));},
+ estate({m,n,P,r,glass,at,WARM,COOL,shine,move}){ // the whole estate under a glass bell, with its lamps lit, and always the last snow of the year
+  m.mat(PAINT,10,130,1).col(P.concrete).lathe(0,-.05,-2.5,[[.95,0],[.8,.2],[.74,.62],[1.12,.74],[1.12,.84],[0,.85]],16);m.mat(PANEL,80,40,1).col(P.copper).torus(0,.86,-2.5,1.1,.05,24,6);m.mat(LEAF,0,0,1);{const l=[];for(let k=0;k<20;k++){const a=-k/20*PI*2;l.push([cos(a)*1.04,.86,-2.5+sin(a)*1.04]);}m.mat(PAINT,0,40,1).col(hex('86ad62')).fan(l);}
+  const q=.0262,X=i=>(i-31)*q,Z=j=>-2.5+(j-38)*q*1.02;for(const s of greenSlabs){const w=(s.i1-s.i0+.7)*q,d=(s.j1-s.j0+.7)*q,x=X((s.i0+s.i1)/2),z=Z((s.j0+s.j1)/2);m.mat(PAINT,0,20,1).col(hex('f1eadb'),.10).box(x,.86,z,w,.085,d,.85);n.mat(SHINE,16,0,s.i0*3).col(WARM,1).box(x,.885+.026*(s.j0%2),z,w*(s.along?.8:1.06),.014,d*(s.along?1.06:.8),1);}
+  for(let k=0;k<26;k++){const a=k*2.4,R=.12+.85*((k*7)%26)/26;n.mat(PAINT,0,0,1).col([P.leaf,P.leaf3,P.blossom,P.gold][k%4]).ball(cos(a)*R,.90,-2.5+sin(a)*R,.036,.04,.036,5,3);}
+  const g=(i,j)=>{const a=i/16*PI*2,b=j/6*PI/2;return at([cos(a)*cos(b)*1.1,.87+sin(b)*1.2,-2.5+sin(a)*cos(b)*1.1]);};for(let j=0;j<6;j++)for(let i=0;i<16;i++)glass.mat(0,0,16,i+j).col(P.white).quad(g(i,j+1),g(i+1,j+1),g(i+1,j),g(i,j));n.mat(PANEL,90,0,1).col(P.gold2).ball(0,2.12,-2.5,.07);
+  const b=new Mesh(2048);for(let k=0;k<34;k++){const a=k*2.4,R=.9*Math.sqrt((k*11%34)/34),h=.95*((k*5%34)/34)*(1-R*.5);b.mat(PAINT).col(P.white,.55).ball(cos(a)*R,h,sin(a)*R,.012,.012,.012,4,3);}move(b,[0,1.4,-2.5],1.3,60,s=>({at:[0,.95+.05*sin(s*.6),-2.5],turn:s*.22}));shine(0,1.0,-2.5,11,WARM);},
+ bed({m,n,P,r,WARM,shine}){ // somebody's bed, made up with a spring's worth of petals
+  const x0=-1.05,x1=1.05,z=-2.4;m.mat(PAINT,60,50,1).col(P.white);for(const [x,h] of [[x0,1.15],[x1,.78]]){for(const e of [-.48,.48])m.strut([x,0,z+e],[x,h,z+e],.03);m.path(arc(8,q=>[x,h+.16*sin(q*PI),z-.48+.96*q]),.026);for(let k=1;k<5;k++)m.strut([x,.4,z-.48+k*.192],[x,h+.1,z-.48+k*.192],.014);}m.mat(PAINT,0,10,1).col(hex('f4ece2'),.16).box(0,.32,z,2.0,.2,.94,.8);n.mat(PAINT).col(P.white).ball(-.72,.60,z,.24,.1,.36,10,5);
+  m.mat(LEAF,0,0,5).col(P.white,.42);for(const [a,h,q,k] of [[.25,.56,.85,64],[.7,.36,.6,22]])m.leaves(r,a,h,z+(q<.7?.45:0),q,.12,.5,k,.13,[P.white,P.blossom,P.pink,P.blossom2,P.white]);m.glow=0;n.mat(LEAF,0,0,2);for(let k=0;k<46;k++){const a=r()*PI*2,R=.7+1.4*r(),X=cos(a)*R,Z=z+.5+sin(a)*R*.6;n.col([P.blossom,P.blossom2,P.pink][k%3]).tri([X,.03,Z],[X+.09,.035,Z+.03],[X+.03,.04,Z-.07]);}
+  m.mat(PAINT,0,50,1).col(P.wood2).lathe(-1.65,0,z-.1,[[.2,0],[.05,.06],[.05,.52],[.26,.56],[.26,.6],[0,.6]],10);n.mat(PAINT).col(P.copper).strut([-1.65,.6,z-.1],[-1.65,.84,z-.1],.02);n.mat(SHINE,20,0,3).col(WARM,1).lathe(-1.65,.80,z-.1,[[.2,0],[.09,.24],[0,.25]],10);n.mat(PAINT).col(P.coral).box(-1.5,.6,z+.06,.2,.035,.14,1);n.mat(PAINT,0,60,1).col(hex('b98a5e'));n.ball(-.45,.66,z+.16,.09,.11,.08,7,5);n.ball(-.45,.80,z+.17,.075,.07,.07,7,5);for(const e of [-1,1])n.ball(-.45+e*.06,.86,z+.17,.028);shine(-1.65,.93,z-.1,14,WARM);},
+ planes({m,n,P,r,COOL,shine,move}){ // a whole class's paper aeroplanes, thrown at one moment and not come down yet
+  const b=new Mesh(4096),fly=(q,X,Y,Z,a,g,s,c,o=0)=>{q.at(X,Y,Z,a,s,g,o);q.mat(PAINT,10,0,1).col(c,.28);for(const e of [-1,1]){const l=[[0,0,.42],[e*.26,.035,-.30],[e*.035,0,-.30]];e>0?q.tri(...l):q.tri(l[0],l[2],l[1]);q.col(tone(c,.86),.2).tri([0,0,.42],[e*.03,0,-.30],[0,-.13,-.30]);q.col(c,.28);}q.end();},hues=[P.white,P.cream,hex('dfeaf2'),hex('f7e2dc')];
+  for(let k=0;k<21;k++){const q=k/20,X=-2.9+5.6*q+.35*sin(k*2.3),Y=.75+3.0*q*q+.55*sin(k*1.9)*(.4+q)+.5,Z=-2.2-.9*sin(q*PI)-.5*(k%3);fly(b,X,Y,Z,PI/2-.25+.35*sin(k*1.7),-.18-.30*q,1.0+.3*(k%2),hues[k%4],.55*sin(k*2.1)+.25);}
+  move(b,[0,2.4,-2.6],4.6,140,s=>({at:[.10*sin(s*.31),.10*sin(s*.47),0],turn:0}));for(const [a,c,g] of [[-1.7,-1.6,.6],[-.6,-2.1,2.2],[1.3,-1.7,-.8]])fly(n,a,.14,c,g,.05,.8,P.white);
+  m.mat(PAINT,20,60,1).col(P.steel);for(const [a,c] of [[-2.55,-2.8],[-1.75,-2.8],[-2.55,-2.3],[-1.75,-2.3]])m.strut([a,0,c],[a,.62,c],.022);m.mat(PAINT,0,40,1).col(hex('c99a63')).box(-2.15,.62,-2.55,.95,.05,.65,1);n.mat(PAINT).col(P.white,.2).box(-2.2,.67,-2.55,.36,.012,.26,1);n.col(P.red).box(-1.9,.68,-2.45,.18,.012,.02,1);},
+ boat({m,n,P,WARM,shine}){ // a boat on what is left of the sea, and its lighthouse
+  const pool=(R,S,y,c,g)=>{const l=[];for(let k=0;k<24;k++){const a=-k/24*PI*2,q=1+.07*sin(k*1.7);l.push([cos(a)*R*q,y,-2.35+sin(a)*S*q]);}m.mat(PANEL,30,0,1).col(c,g).fan(l);};m.mat(PAINT,0,20,1).col(hex('ecdcb4'));{const l=[];for(let k=0;k<24;k++){const a=-k/24*PI*2;l.push([cos(a)*3.1,.02,-2.35+sin(a)*1.28]);}m.fan(l);}pool(2.7,1.05,.045,hex('6fc6d4'),.30);pool(2.0,.72,.06,hex('4aa6c4'),.30);
+  for(let k=0;k<16;k++){const a=k*.393;n.mat(PAINT).col(P.white,.4).ball(cos(a)*2.62,.06,-2.35+sin(a)*1.02,.20,.015,.05,6,3);}
+  const ring=u=>{const w=.58*Math.sqrt(max(0,1-abs(u)**2.6))+.015,h=.55+.22*u*u;return [[-w,h],[-w*.92,.30],[-w*.5,.10],[0,.05],[w*.5,.10],[w*.92,.30],[w,h]].map(([a,b])=>[u*1.6,b,a]);};m.at(-.35,.04,-2.35,.22,1,0,.07);for(let k=0;k<10;k++){const a=ring(-1+k/5),b=ring(-1+(k+1)/5);for(let q=0;q<6;q++){m.mat(PAINT,20,60,k).col(q===0||q===5?P.white:hex('4d86ae')).quad(a[q],a[q+1],b[q+1],b[q]);m.col(hex('c79a68')).quad(...[a[q+1],a[q],b[q],b[q+1]].map(v=>[v[0],v[1]+.02,v[2]*.95]));}}m.mat(PAINT,0,40,2).col(P.wood2);for(const e of [-.7,.35])m.box(e,.38,0,.24,.05,.98,1);m.strut([-1.0,.52,.35],[1.5,.72,.95],.025);m.end();
+  m.mat(PAINT,20,40,1);for(let k=0;k<5;k++)m.col(k%2?P.red:P.white).lathe(1.95,.05+k*.36,-2.75,[[.36-.035*k,0],[.36-.035*(k+1),.36]],14);m.col(P.red).lathe(1.95,2.15,-2.75,[[.27,0],[.2,.08],[0,.3]],12);n.mat(SHINE,30,0,1).col(hex('fff2c0'),1).lathe(1.95,1.86,-2.75,[[.15,0],[.15,.28]],10);shine(1.95,2.0,-2.75,22,WARM);
+  [[-2.4,-1.45,P.pink],[2.7,-1.75,P.butter],[.7,-1.30,P.white]].forEach(([a,c,h],k)=>{n.mat(TERRAZZO,0,0,k).col(h);for(let q=0;q<5;q++){const g=(q-2)*.42;n.tri([a,.05,c],[a+sin(g-.2)*.2,.09,c+cos(g-.2)*.2],[a+sin(g+.2)*.2,.09,c+cos(g+.2)*.2]);}});},
+ carousel({m,n,P,r,WARM,ROSE,COOL,shine,move}){ // the music box somebody wound up, and forgot in the snow
+  const Z=-2.35;m.mat(PANEL,30,30,1).col(hex('a5524c')).lathe(0,-.05,Z,[[1.62,0],[1.62,.34],[1.52,.40],[0,.40]],24);m.mat(PANEL,90,20,2).col(P.gold2).torus(0,.36,Z,1.6,.035,28,5);m.torus(0,.06,Z,1.63,.035,28,5);m.lathe(0,.4,Z,[[.16,0],[.10,.2],[.10,1.9],[.2,2.1]],12);
+  for(let k=0;k<16;k++){const a=k/16*PI*2,b=(k+1)/16*PI*2,p=(g,R,y)=>[cos(g)*R,y,Z+sin(g)*R];m.mat(PAINT,10,10,k).col(k%2?P.cream:hex('c65f5a'),.12).tri(p(a,1.72,2.35),[0,3.15,Z],p(b,1.72,2.35));m.quad(p(a,1.72,2.12),p(a,1.72,2.35),p(b,1.72,2.35),p(b,1.72,2.12));m.mat(PAINT,0,0,1).col(P.snow).tri(p(a,.95,2.75),[0,3.2,Z],p(b,.95,2.75));if(k%2===0)n.mat(SHINE,60,0,k*15).col(k%4?WARM:ROSE,1).ball(...p(a,1.74,2.10),.05,.05,.05,6,4);}
+  n.mat(PANEL,120,0,1).col(P.gold2);n.ball(0,3.26,Z,.09);n.strut([1.6,.18,Z+.35],[1.95,.18,Z+.55],.03);n.torus(2.02,.18,Z+.6,.12,.025,12,5,'x');
+  const b=new Mesh(6144),hues=[P.white,P.sky,P.butter,P.pink,P.mint,P.white];for(let k=0;k<6;k++){const a=k/6*PI*2,h=.55+.18*sin(k*2.1);b.mat(PANEL,120,0,1).col(P.gold2).strut([cos(a)*1.12,.38,sin(a)*1.12],[cos(a)*1.12,2.15,sin(a)*1.12],.018);b.at(cos(a)*1.12,h,sin(a)*1.12,-a,.62);b.mat(PANEL,10,10,k).col(hues[k]).ball(0,.42,0,.20,.22,.42,10,6);b.strut([0,.52,.30],[0,.92,.50],.12,.08);b.ball(0,.96,.60,.09,.10,.19,8,5);for(const [e,f,g] of [[-.1,.28,.22],[.1,.28,-.10],[-.1,-.28,-.2],[.1,-.28,.12]])b.strut([e,.34,f],[e,-.02,f+g],.05,.035);b.mat(PAINT).col([P.coral,P.gold,P.leaf3,P.iron,P.coral,P.lilac][k]);b.box(0,.58,-.02,.26,.08,.3,1);b.strut([0,1.02,.42],[0,.66,.18],.035);b.strut([0,.5,-.40],[0,.12,-.58],.045);b.end();}
+  move(b,[0,1.3,Z],1.9,110,s=>({at:[0,.02,Z],turn:-s*.34}));shine(0,2.0,Z,20,WARM);},
+ chair({m,n,P,r,LEAVES,WARM,shine}){ // seven steps with nothing under them, and a chair for looking at the clouds
+  for(let k=0;k<7;k++){const a=2.5-k*.58,R=1.55-.05*k,x=cos(a)*R+.2,z=-2.45-sin(a)*R*.62,y=.10+k*.31;m.at(x,y,z,-a+.3).mat(PAINT,10,120,k).col(tone(hex('cfc3ad'),.92+.1*r())).box(0,0,0,.92,.15,.62,.8);m.mat(LEAF,0,0,k).leaves(r,0,-.06,0,.4,.2,.26,6,.17,LEAVES.ivy);m.end();}
+  const X=.30,Y=2.32,Z=-3.0;m.mat(PAINT,10,110,3).col(hex('cfc3ad')).lathe(X,Y-.35,Z,[[.12,0],[.7,.12],[.95,.24],[.95,.36],[0,.36]],12);m.mat(LEAF,0,0,1).leaves(r,X,Y-.30,Z,.95,.32,.95,30,.22,LEAVES.ivy);m.mat(PAINT,20,50,1).col(hex('c8574d'));m.box(X,Y+.42,Z,.56,.07,.5,1);m.box(X,Y+.49,Z+.24,.56,.62,.06,1);for(const [a,b] of [[-.24,-.2],[.24,-.2],[-.24,.2],[.24,.2]])m.strut([X+a,Y,Z+b],[X+a,Y+.42,Z+b],.025);
+  m.mat(PAINT,60,40,1).col(P.copper).path([[X+.75,Y,Z+.1],[X+.75,Y+1.75,Z+.1],[X+.6,Y+2.0,Z+.05],[X+.3,Y+2.0,Z]],.03);n.mat(SHINE,20,0,3).col(WARM,1).lathe(X+.3,Y+1.66,Z,[[.17,0],[.10,.24],[0,.30]],10);shine(X+.3,Y+1.7,Z,21,WARM);n.mat(PAINT).col(P.sky).box(X-.05,Y+.49,Z-.05,.2,.03,.28,1);},
+ stops({m,n,P,r,WARM,COOL,shine,sign}){ // bus stops for everywhere one could still go
+  [['あした',-1.9,-2.0,2.2,P.coral],['夏やすみ',-.75,-2.75,2.55,P.leaf3],['夜の海',.5,-2.1,2.05,hex('4d78b4')],['もとの家',1.55,-2.85,2.7,P.mustard],['ひみつ',2.35,-1.9,1.75,P.lilac],['はじめ',-2.8,-2.9,1.9,P.aqua]].forEach(([name,x,z,h,c],k)=>{const tilt=.07*sin(k*2.3);m.at(x,0,z,.12*sin(k*1.7),1,0,tilt);m.mat(PAINT,10,120,k).col(P.concrete).lathe(0,-.05,0,[[.34,0],[.3,.16],[0,.18]],12);m.mat(PAINT,40,90,k).col(P.steel).strut([0,.1,0],[0,h,0],.032);const d=[];for(let q=0;q<20;q++){const a=q/20*PI*2;d.push([cos(a)*.36,h+.16+sin(a)*.36,.05]);}m.mat(PAINT,40,60,k+3).col(c,.10).fan(d);m.col(tone(c,.7)).fan([...d].reverse().map(v=>[v[0],v[1],.0]));m.mat(PAINT,20,50,1).col(P.cream).box(0,h*.42,.05,.36,.52,.03,1);n.at(x,0,z,.12*sin(k*1.7),1,0,tilt).mat(PAINT).col(P.ink);for(let q=0;q<6;q++)n.box(-.03,h*.42+.08+q*.07,.07,.24-.05*(q%3),.012,.004,1);n.end();m.end();sign(name,x-tilt*(h+.16),h+.16,z+.08,.66,.20,'plate');});
+  m.mat(PAINT,60,40,1).col(P.copper).path([[.95,0,-3.2],[.95,3.3,-3.2],[.75,3.55,-3.1],[.4,3.5,-2.9]],.035);n.mat(SHINE,20,0,3).col(WARM,1).ball(.4,3.36,-2.9,.17,.2,.17,9,6);shine(.4,3.3,-2.8,24,WARM);},
+ jars({m,n,P,r,WARM,ROSE,COOL,shine,sign}){ // the sweet shop's shelf, moved out into the lane, with every colour still in its jar
+  for(let f=0;f<4;f++){const z=-2.2-f*.36,y=.34+f*.38;m.mat(PAINT,0,60,f).col(P.wood2).box(0,y,z,3.0,.06,.38,1);m.mat(PAINT,0,60,f+2).col(tone(P.wood2,.72)).box(0,y-.34,z-.1,2.9,.34,.05,.9);for(let k=0;k<8-f%2;k++){const x=-1.25+k*.36+(f%2)*.18,c=[P.coral,P.butter,P.mint,P.sky,P.rose,P.lilac,P.gold2,P.leaf2][(k*3+f*2)%8],lit=(k+f)%3===0;if((k*5+f)%9===7)continue;n.mat(lit?SHINE:PANEL,lit?20:50,0,k*7+f).col(c,lit?.95:.30).lathe(x,y+.06,z,[[.11,0],[.13,.04],[.13,.2],[.09,.26]],9);n.mat(PAINT,40,20,1).col([P.red,P.steel,P.wood][(k+f)%3]).lathe(x,y+.32,z,[[.1,0],[.1,.045],[0,.05]],9);}}
+  m.mat(PAINT,0,60,1).col(P.wood);for(const e of [-1.55,1.55])m.box(e,0,-2.75,.09,2.5,1.4,.9);for(let k=0;k<8;k++){m.mat(PAINT,10,60,k).col(k%2?P.cream:hex('c9594e'),.06).quad([-1.65+k*.41,2.38,-1.75],[-1.65+(k+1)*.41,2.38,-1.75],[-1.65+(k+1)*.41,2.75,-3.3],[-1.65+k*.41,2.75,-3.3]);}
+  n.mat(SHINE,20,0,2).col(WARM,1).ball(-.7,2.18,-2.3,.09);n.ball(.8,2.18,-2.3,.09);shine(-.7,2.18,-2.3,12,WARM);shine(.8,2.18,-2.3,12,WARM);sign('おひとつ　どうぞ',0,2.18,-1.74,1.1,.22,'plate');},
+ moon({m,n,P,r,WARM,shine,move}){ // a swing hung from the new moon
+  const b=new Mesh(4096),N=22,top=2.62,R=.62,a0=-PI*1.12,a1=PI*.30,D=.30,pt=(k,e)=>{const a=a0+k/N*(a1-a0),x=cos(a)*R,y=sin(a)*R;if(e)return [x,top+y];const w=sin(k/N*PI)*D*1.25,mid=(a0+a1)/2;return [x-cos(mid)*w,top+y-sin(mid)*w];};for(let k=0;k<N;k++){const a=pt(k,1),c=pt(k+1,1),d=pt(k+1,0),e=pt(k,0);b.mat(SHINE,10,0,1).col(hex('fff0bd'),1).quad([a[0],a[1],.09],[c[0],c[1],.09],[d[0],d[1],.09],[e[0],e[1],.09]);b.quad([c[0],c[1],-.09],[a[0],a[1],-.09],[e[0],e[1],-.09],[d[0],d[1],-.09]);b.col(hex('ffdf98'),1).quad([a[0],a[1],-.09],[c[0],c[1],-.09],[c[0],c[1],.09],[a[0],a[1],.09]);}
+  b.mat(PAINT).col(hex('f3e6c4'));for(const e of [-.32,.32])b.strut([e,top-.53,0],[e,.62,0],.010);b.mat(PAINT,0,40,1).col(P.wood2).box(0,.56,0,.86,.055,.32,1);b.mat(PAINT).col(P.rose).ball(-.05,.65,0,.26,.05,.15,9,5);move(b,[0,2.0,-2.8],2.4,260,s=>({at:[0,.05*sin(s*.7),-2.8],turn:.12*sin(s*.23),lean:.10*sin(s*.9)}));
+  for(let k=0;k<22;k++){const a=k*2.4,R=1.3+.09*k;n.mat(SHINE,70,0,k*11).col(k%3?hex('fff3cf'):P.white,1).ball(cos(a)*R*.95,2.9+1.5*sin(k*1.9),-3.3+sin(a)*.3,.016+.010*(k%2),.02,.016,7,5);}m.mat(PAINT).col(P.white);}
+};
+// Small drawings in chalk, one for every wonder: lines between points, in a square from -1 to 1.
+const ring=(x,y,R,n=10,a0=0,a1=PI*2)=>arc(n,q=>[x+cos(a0+(a1-a0)*q)*R,y+sin(a0+(a1-a0)*q)*R]),CHALK={
+ door:[[[-.5,-.9],[-.5,.9],[.5,.9],[.5,-.9],[-.5,-.9]],ring(.25,0,.08,6)],sets:[[[-.8,-.6],[-.8,.5],[.8,.5],[.8,-.6],[-.8,-.6]],[[-.4,1],[0,.5],[.4,1]]],umbrellas:[ring(0,0,.85,10,PI,0),[[-.85,0],[.85,0]],[[0,0],[0,-.8],[.25,-.9]]],
+ estate:[ring(0,-.2,.85,12,0,PI),[[-.95,-.2],[.95,-.2]],[[-.3,-.2],[-.3,.2],[0,.45],[.3,.2],[.3,-.2]]],bed:[[[-.9,.5],[-.9,-.6]],[[-.9,-.2],[.9,-.2],[.9,-.6]],ring(-.55,.05,.2,8)],planes:[[[.9,.1],[-.9,.7],[-.4,.05],[-.7,-.7],[.9,.1]],[[-.4,.05],[.9,.1]]],
+ boat:[[[-.9,-.1],[-.5,-.6],[.5,-.6],[.9,-.1],[-.9,-.1]],[[0,-.1],[0,.9],[.55,.2],[0,.2]]],carousel:[ring(0,.05,.75,10),[[-.75,.05],[.75,.05]],[[0,.8],[0,-.9]]],chair:[[[-.4,.9],[-.4,-.8]],[[-.4,-.1],[.5,-.1],[.5,-.8]]],stops:[ring(0,.45,.42,10),[[0,.03],[0,-.9]],[[-.35,-.9],[.35,-.9]]],
+ jars:[[[-.5,-.8],[-.5,.4],[-.25,.6],[.25,.6],[.5,.4],[.5,-.8],[-.5,-.8]],[[-.3,.8],[.3,.8]]],moon:[ring(0,0,.8,10,.9,5.4),ring(.32,0,.62,8,1.2,5.1)]
+};
+// A telephone held upright sees two metres to either side at the far end of a cell: [scale, metres pushed back] for the wide ones.
+const FIT={boat:[.70,-.75],carousel:[.66,-.95],stops:[.72,-.80],bed:[.86,-.45],planes:[.95,-.30],jars:[.90,-.30],sets:[.84,-.45]};
+function buildGreenSecrets({mesh,glow,sign,movers,glass,P,WARM,COOL,ROSE,LEAVES}){
+ for(const s of greenSecrets){
+  const x=s.i*C,z=s.j*C,y=greenHeight(x,z),yaw=[0,-PI/2,PI,PI/2][s.heading],[fit,back]=FIT[s.id]||[1,0],c=cos(yaw),q=sin(yaw),at=([a,b,d])=>{a*=fit;b*=fit;d=d*fit+back;return [x+a*c+d*q,y+b,z-a*q+d*c];},m=mesh(x,z,'detail'),n=mesh(x,z,'near');
+  const kit={m,n,P,LEAVES,WARM,COOL,ROSE,glass,at,r:greenRandom(s.i*61+s.j),shine:(a,b,d,size,colour)=>glow(...at([a,b,d]),size,colour,1),sign:(text,a,b,d,w,h,style)=>sign(text,...at([a,b,d]),w*fit,h*fit,yaw,style,2.2),
+   move(b,mid,r,range,f){const d=b.done(),o=at(mid);movers.push({...d,x:o[0],y:o[1],z:o[2],r:r*fit,range,mirror:false,place(t,dr){const k=f(t);dr(at(k.at),lean(yaw+(k.turn||0),k.lean||0).map(v=>v*fit));}});}};
+  for(const v of [m,n])v.at(x,y,z,yaw).at(0,0,back,0,fit);WONDERS[s.id](kit);for(const v of [m,n])v.end().end();
+ }
+ // Marks on the way: chalk where the ground is hard, lines scratched with a stick where it is sand, white pebbles in the grass.
+ // Drawn half as long again in the way one walks, as letters on a road are, so that they stand up for whoever comes along.
+ const r=greenRandom(88),HUES=[P.white,hex('f8c9d4'),hex('f9e79f'),hex('bfe3ee')];
+ greenTrails.forEach((t,k)=>{
+  const yaw=[0,-PI/2,PI,PI/2][t.seen],c=cos(yaw),q=sin(yaw),kind=greenSurface(t.i*C,t.j*C),hue=kind==='sand'?hex('80644c'):HUES[k%4],M=mesh(t.i*C,t.j*C,'near');
+  const put=(a,b)=>{const x=t.i*C+a*c-b*q,z=t.j*C-a*q-b*c;return [x,greenHeight(x,z)+.03,z];};
+  const line=(pts,cx)=>{for(let e=1;e<pts.length;e++){const A=[cx+pts[e-1][0],pts[e-1][1]*1.5],B=[cx+pts[e][0],pts[e][1]*1.5],l=hypot(B[0]-A[0],B[1]-A[1]);if(l<1e-4)continue;const n=max(1,round(l/(kind==='grass'?.15:.20))),ux=(B[0]-A[0])/l,uy=(B[1]-A[1])/l;
+   for(let v=0;v<n;v++){const f=v/n,g=(v+1)/n,p=(w,o)=>put(A[0]+(B[0]-A[0])*w-uy*o,A[1]+(B[1]-A[1])*w+ux*o);if(kind==='grass'){const o=p(f,.02*(r()-.5)),s=.05+.022*r();M.mat(PAINT,20,0,v).col(tone(hex('fbf6ea'),.9+.12*r()),.16).ball(o[0],o[1]+s*.4,o[2],s,s*.75,s,6,4);}else{if(r()<.07)continue;const w=(kind==='sand'?.034:.036)+.014*r();M.mat(PAINT,0,0,1).col(tone(hue,.88+.14*r()),kind==='sand'?0:.16).quad(p(f,-w),p(g+.02,-w),p(g+.02,w),p(f,w));}}}};
+  for(const p of CHALK[t.id])line(p.map(([a,b])=>[a*.78,b*.78]),-.95);
+  const turn=(t.heading-t.seen+4)%4,[tc,ts]=[[1,0],[0,1],[-1,0],[0,-1]][turn];for(const p of [[[0,-.8],[0,.8]],[[-.42,.32],[0,.8],[.42,.32]]])line(p.map(([a,b])=>[(a*tc+b*ts)*.95,(-a*ts+b*tc)*.95]),1.05);
+ });
+}
+
+return {recordedThings,buildGreenSecrets};
+ })();
  bay["green-parks.js"]=(()=>{
 // Playgrounds, plants, people and passing things of the terrace of green rain (D030). Geometry only.
 // The equipment is the kind that stood in housing-estate parks around the turn of the century: poured stone, painted pipe.
 const {GREEN_CELL:C,GREEN_SIZE,GREEN_ROOF:R,greenRandom,planAt,greenSlabs,greenCorners,greenParks,greenProps,greenPads,greenResidents,greenWays,seasonAt,greenHeight,greenOpen,STREAM}=bay["green-map.js"];
 const {levelAt}=bay["green-land.js"];
+const {recordedThings,buildGreenSecrets}=bay["green-secrets.js"];
 const {Mesh,hex,blend,tone,PAINT,GROUND,LEAF,SHINE,PANEL}=bay["bay-mesh.js"];
 const {sin,cos,abs,min,max,hypot,round,floor,PI,sqrt,atan2}=Math;
 function buildGreenParks({rnd,mesh,single,glow,sign,movers,people,sheer,glass,P,ground,WARM,COOL,ROSE,TERRAZZO,LEAVES,tree,ivy,tuft,bush,bicycle,lanes:{off}}){
@@ -6698,7 +6897,7 @@ function buildGreenParks({rnd,mesh,single,glow,sign,movers,people,sheer,glass,P,
   cosmos(x,z,y=ground(x,z)){const m=mesh(x,z,'trim').mat(LEAF,0,0,1);for(let k=0;k<34;k++){const X=x+(rnd()-.5)*6,Z=z+(rnd()-.5)*6,h=.7+rnd()*.6;m.col(P.leaf).tri([X-.03,y,Z],[X+.03,y,Z],[X,y+h,Z],1,[0,0,1]);m.col([P.pink,P.rose,P.white,hex('c96a90')][k%4]);const a=rnd()*3;for(let q=0;q<4;q++){const g=a+q*PI/2;m.tri([X,y+h,Z],[X+cos(g-.45)*.2,y+h+.07,Z+sin(g-.45)*.2],[X+cos(g+.45)*.2,y+h+.07,Z+sin(g+.45)*.2],1,[1,1,1]);}m.mat(LEAF,0,0,1);}},
   susuki(x,z,y=ground(x,z)){for(let n=0;n<5;n++){const X=x+(rnd()-.5)*5,Z=z+(rnd()-.5)*5;tuft(X,Z,13,[P.straw,P.leaf2,P.moss],1.7,.4,'trim',y);const m=mesh(X,Z,'trim').mat(LEAF,0,0,n);for(let k=0;k<5;k++){const a=rnd()*6,l=.5+rnd()*.3,H=y+1.7+rnd()*.5;m.col(P.plume).tri([X+cos(a)*.3,H-.4,Z+sin(a)*.3],[X+cos(a)*l+.05,H+.1,Z+sin(a)*l],[X+cos(a)*(l+.45),H-.12,Z+sin(a)*(l+.45)],1,[.6,1,1]);m.tri([X+cos(a)*.3,H-.4,Z+sin(a)*.3],[X+cos(a)*(l+.45),H-.12,Z+sin(a)*(l+.45)],[X+cos(a)*l,H-.22,Z+sin(a)*l+.06],.92,[.6,1,1]);}}}
  };
- const TALL=new Set('driveIn yagura octopus lanterns clock circle watchtower column dish speaker flagpole courtTree backstop pole guardhouse busWaiting streamers windsock bus cocoonShed tank'.split(' '));
+ const TALL=new Set('driveIn yagura octopus lanterns clock circle watchtower column dish speaker flagpole courtTree backstop pole guardhouse busWaiting streamers windsock bus cocoonShed tank winterKeyaki tallSlide'.split(' '));
  const TREE=new Set(['cherry','cherryBig','keyaki','keyakiGreen','ginkgo','momiji','oak','mulberry','willow']);
  // Grass and flowers in the open cells, each season its own.
  const MEADOW={spring:[[P.leaf2,P.leaf,hex('b9d47c')],[P.pink,hex('f4d94e'),P.white]],terminus:[[P.straw,P.moss,P.gold],[P.crimson,P.amber]],market:[[P.moss,P.leaf2],[P.amber]],summer:[[P.leaf,P.leaf2,P.leaf3],[P.white,P.gold2]],winter:[[P.straw,P.plume],[]],green:[LEAVES.jungle,[P.pink,P.lilac]],rain:[[P.leaf3,P.fern,P.leaf],[P.sky,P.white]],school:[[P.moss,P.leaf2,P.straw],[P.gold2]],field:[[P.straw,P.moss,P.leaf2],[P.crimson,P.white]],wind:[[P.leaf2,P.straw,P.leaf],[P.white,P.lilac]]};
@@ -6726,7 +6925,7 @@ function buildGreenParks({rnd,mesh,single,glow,sign,movers,people,sheer,glass,P,
   else if(kind===4){m.ball(0,.62,0,.5,.58,.44,12,8);m.ball(0,1.32,.06,.42,.36,.36,12,8);m.col(tone(c,.75));for(const e of [-1,1])m.ball(e*.42,1.55,.02,.2,.2,.1,9,6);m.col(P.ink).ball(0,1.3,.42,.1,.15,.08,8,5);eye(.18,1.42,.37,.04);} // koala
   else{m.ball(0,.5,0,.72,.5,.66,14,8);m.ball(0,.95,.28,.52,.36,.44,12,7);for(const e of [-1,1]){m.ball(e*.3,1.28,.36,.18,.18,.18,9,6);m.mat(PAINT).col(P.ink).ball(e*.3,1.3,.51,.07);m.mat(TERRAZZO,0,0,3).col(c);}m.mat(PAINT).col(tone(c,.6));m.path(arc(8,t=>[cos(PI*(1.15+.7*t))*.42,1.0+sin(PI*(1.15+.7*t))*.16,.28+.46]),.025);} // frog
   m.end();};
- const draw={
+ const draw={...recordedThings({mesh,glow,sign,movers,P,ground,WARM,COOL,ROSE,LEAVES,tree,outside}),
   bus(m,t,p,x,y,z){m.mat(PANEL,0,0,2).col(P.cream).box(0,1.25,0,8.4,1.55,2.4,.95);m.col(hex('6fb3a4')).box(0,.42,0,8.5,.86,2.44,.8);m.col(P.cream).box(0,2.8,0,8.0,.22,2.2,1);m.col(hex('6fb3a4')).box(-4.75,.42,0,1.3,1.15,1.9,.8);m.mat(PANEL,40,0,1).col(hex('4d6a74'));for(const s of [-1,1])for(let k=0;k<6;k++){m.mat(k===2||k===4?SHINE:PANEL,40,0,k).col(k===2||k===4?tone(WARM,.9):hex('4d6a74'),k===2||k===4?.7:0);const a=-3.2+k*1.25;m.quad([a-.5,1.62,s*1.215],[a+.5,1.62,s*1.215],[a+.5,2.5,s*1.215],[a-.5,2.5,s*1.215]);}m.mat(PANEL,40,0,1).col(hex('4d6a74')).quad([-4.21,1.6,-1],[-4.21,1.6,1],[-4.21,2.55,1],[-4.21,2.55,-1]);m.mat(PAINT,30,0,1).col(P.ink);for(const a of [-3.9,2.7])for(const s of [-1,1])m.at(a,.46,s*1.12,0,1,PI/2).lathe(0,-.15,0,[[0,0],[.46,0],[.46,.3],[0,.3]],14).end();m.mat(SHINE).col(WARM,1);for(const s of [-1,1])m.ball(-5.42,1.12,s*.62,.07,.17,.17,8,6);m.mat(PAINT,40,0,1).col(P.steel).box(-5.45,.46,0,.12,.16,2.1,1);t.mat(PAINT).col(P.wood).box(1.9,.42,1.23,.95,2.2,.03,1);sign('終点',x-4.24,y+2.86,z,1.3,.42,-PI/2,'plate');sign('島 ↔ 緑雨の台',x-.8,y+2.98,z+1.13,3.4,.42,0,'plate');glow(x-5.6,y+1.12,z,18,WARM,1);glow(x,y+2.1,z+1.7,22,WARM,1);},
   shelter(m,t,p,x,y,z){m.mat(PAINT,30,80,1).col(P.copper);for(const [a,b] of [[-2.6,-1.2],[2.6,-1.2],[-2.6,1],[2.6,1]])m.strut([a,0,b],[a,2.6,b],.07);m.quad([-3,2.5,1.5],[3,2.5,1.5],[3,2.95,-1.6],[-3,2.95,-1.6]);m.quad([-3,2.46,-1.6],[3,2.46,-1.6],[3,2.44,1.5],[-3,2.44,1.5],.6);m.mat(PAINT,40,30,1).col(P.cream).box(0,.2,-1.25,5.2,2.1,.06,.9);m.at(-.9,0,-.55);bench(m,P.salmon);m.end();m.at(1.4,0,-.55);bench(m,P.salmon);m.end();m.mat(PAINT,40,0,2).col(P.steel).strut([3.3,0,1.4],[3.3,2.9,1.4],.05);m.at(3.3,2.8,1.4);m.mat(PAINT).col(hex('6fb3a4'));disc(m,0,0,.05,.5,18);disc(m,0,0,-.05,.5,18,-1);m.end();sign('相模の台',x+3.3,y+2.8,z+1.46,.86,.3,0,'plate');sign('次の発車　五時',x,y+1.55,z-1.2,2.6,.42,0,'chalk');m.mat(SHINE,40,0,3).col(WARM,1).box(0,2.4,-.2,1.2,.06,.14,1);glow(x,y+2.3,z,24,WARM,1);},
   ticket(m,t,p,x,y,z){m.mat(PAINT,20,40,1).col(P.salmon).box(0,0,0,2.2,2.4,2,.85,P.copper);m.mat(SHINE,30,0,1).col(tone(WARM,.9),.7).quad([-.7,1.05,1.01],[.7,1.05,1.01],[.7,1.85,1.01],[-.7,1.85,1.01]);m.mat(PAINT).col(P.wood).box(0,.95,1.1,1.7,.07,.3,1);m.mat(PAINT,20,40,1).col(P.copper).lathe(0,2.4,0,[[1.7,0],[1.1,.5],[.2,.8],[0,.85]],4,PI/4,PI*2.25);sign('きっぷ',x,y+2.13,z+1.03,1.2,.36,0,'plate');glow(x,y+1.5,z+1.5,12,WARM,1);},
@@ -6785,7 +6984,7 @@ function buildGreenParks({rnd,mesh,single,glow,sign,movers,people,sheer,glass,P,
   snowLantern(m,t,p,x,y,z){m.mat(PAINT).col(hex('e6ecf6')).lathe(0,0,0,[[.55,0],[.48,.6],[.3,.95],[.25,.9]],12);m.mat(SHINE,60,0,p.i).col(hex('ffc06e'),1).ball(0,.9,0,.17,.22,.17,8,6);glow(x,y+1.05,z,18,hex('ffbf74'),1);},
   piano(m,t,p,x,y,z){m.mat(PANEL,0,0,1).col(hex('4a3f45')).box(0,.45,0,1.7,.55,1.1,.9);for(const [a,b] of [[-.7,.4],[.7,.4],[0,-.45]])m.strut([a,0,b],[a,.5,b],.06);m.mat(PAINT).col(P.white).box(0,.82,.62,1.5,.05,.22,1);m.mat(PANEL,0,0,1).col(hex('4a3f45')).quad([-.85,1.0,-.5],[.85,1.0,-.5],[.85,1.75,-.1],[-.85,1.75,-.1]);t.mat(PAINT).col(hex('e9eef8')).leaves(rnd,0,1.1,-.1,.8,.1,.4,30,.13,[P.snow,P.white]);},
   // ---- spring ----
-  mound(m,t,p,x,y,z){ // どかん山: a hill with three concrete pipes and a sheet of polished stone to slide down
+  mound(m,t,p,x,y,z){ // a hill with three concrete pipes and a sheet of polished stone to slide down
    const top=ground(19*C,4*C)-y;for(const [a,c] of [[-6,P.coral],[0,P.mint],[6,P.butter]]){m.at(a,.95,0);m.mat(TERRAZZO,0,0,3).col(blend(P.concrete,c,.35));for(const r of [1.05,.86])for(let k=0;k<18;k++){const g0=k/18*PI*2,g1=(k+1)/18*PI*2,p0=[cos(g0)*r,sin(g0)*r],p1=[cos(g1)*r,sin(g1)*r];if(r>1)m.quad([p0[0],p0[1],3.5],[p1[0],p1[1],3.5],[p1[0],p1[1],-3.5],[p0[0],p0[1],-3.5]);else m.col(tone(P.dark,.7)).quad([p1[0],p1[1],3.5],[p0[0],p0[1],3.5],[p0[0],p0[1],-3.5],[p1[0],p1[1],-3.5],.6);}m.mat(PAINT,10,60,1).col(blend(P.concrete,c,.5));for(const s of [-1,1])m.torus(0,0,s*3.5,.95,.13,18,5,'z');m.end();}for(const e of [-3,3]){m.mat(TERRAZZO,0,0,2).col(P.cream);for(let k=0;k<6;k++){const h=v=>.12+(ground(x+e,z+v)-y),v0=.4+k*.55,v1=v0+.55;m.quad([e-.6,h(v1),v1],[e+.6,h(v1),v1],[e+.6,h(v0),v0],[e-.6,h(v0),v0]);}}outside(m,t,()=>bush(x+9,z-2,1,.9,[P.rose,P.leaf],14));void top;},
   sidepipes(m){for(let k=0;k<3;k++){m.at(-2.2+k*2.2,.72+(0),(k%2)*.4,PI/2,1,PI/2);m.mat(PAINT,10,70,k).col([P.sky,P.salmon,P.butter][k]).lathe(0,-.9,0,[[.62,0],[.72,0],[.72,1.8],[.62,1.8],[.60,0]],16);m.end();}m.at(0,1.95,.2,PI/2,1,PI/2).mat(PAINT,10,70,4).col(P.mint).lathe(0,-.9,0,[[.62,0],[.72,0],[.72,1.8],[.62,1.8],[.60,0]],16).end();},
   swings(m,t,p,x,y,z){ // four swings; one of them has not stopped yet
@@ -6897,7 +7096,12 @@ function buildGreenParks({rnd,mesh,single,glow,sign,movers,people,sheer,glass,P,
    m.mat(PAINT,0,60,1).col(P.wood).lathe(0,-.2,0,[[.55,0],[.5,6],[.48,6.1],[0,6.1]],12);m.col(hex('c05b3f'));for(const h of [2,3.6,5.2])m.torus(0,h,0,.54,.09,16,5);glow(x,y+6.4,z,10,P.straw,3);},
   // ---- what every estate has ----
   estateMap(m,t,p,x,y,z){ // the plan of the whole estate on a roofed board, with a red dot for whoever is reading it
-   m.mat(PAINT,20,30,1).col(P.white);for(const e of [-1.75,1.75])m.box(e,-.4,0,.12,3.2,.12,1);m.col(hex('6f8f86')).box(0,2.7,.05,4,.12,.7,.9);m.mat(PAINT,5,10,2).col(hex('f3f0e4')).box(0,.7,0,3.4,1.95,.07,1);
+   if(p.i===37){ // by the way into the greenway, as the photographs have it: black iron with an arch over it, and a low bowed wall of split stone
+    const iron=hex('34363a'),bow=q=>[-3.3+6.6*q,-.9-1.5*sin(q*PI)];m.mat(PAINT,30,30,1).col(iron);for(const e of [-1.8,1.8])m.box(e,-.3,0,.1,2.95,.1,1);m.path(arc(12,q=>[-1.8+3.6*q,2.62+.62*sin(q*PI),0]),.045);m.path(arc(12,q=>[-1.8+3.6*q,2.62+.34*sin(q*PI),0]),.022);for(let q=1;q<8;q++)m.strut([-1.8+q*.45,2.62+.34*sin(q/8*PI),0],[-1.8+q*.45,2.62+.62*sin(q/8*PI),0],.016);for(const h of [.62,2.62])m.strut([-1.8,h,0],[1.8,h,0],.04);
+    for(let k=0;k<17;k++)for(let h=0;h<4;h++){const q=(k+(h%2)*.5)/17;if(q>1)continue;const [X,Z]=bow(q),[X1,Z1]=bow(q+.01),v=((k*7+h*5)%9)/9;m.at(X,-.12+h*.19,Z,-atan2(Z1-Z,X1-X)).mat(PAINT,10,90,k+h).col(tone(hex('9a968d'),.80+.36*v)).box(0,0,0,.42,.18,.36+.12*v,.8).end();}
+    outside(m,t,()=>{for(const [a,b] of [[-2.2,-2.9],[0,-3.2],[2.1,-2.9]])bush(x+a,z+b,.75,.8,Object.assign([P.leaf3,P.leaf,P.rose],{leaf:6}),12,.3);});
+   }else{m.mat(PAINT,20,30,1).col(P.white);for(const e of [-1.75,1.75])m.box(e,-.4,0,.12,3.2,.12,1);m.col(hex('6f8f86')).box(0,2.7,.05,4,.12,.7,.9);}
+   m.mat(PAINT,5,10,2).col(hex('f3f0e4')).box(0,.7,0,3.4,1.95,.07,1);
    const at=(i,j,h=.045)=>[-1.45+i/GREEN_SIZE.i1*2.0,2.52-j/GREEN_SIZE.j1*1.72,h],tints=[P.pink,P.salmon,P.mustard,P.copper,P.sky,P.butter,P.lilac];t.mat(PAINT);for(const s of greenSlabs){const a=at(s.i0-.4,s.j1+.4),b=at(s.i1+.4,s.j0-.4);t.col(tone(tints[s.block-2]||P.steel,.92)).quad(a,[b[0],a[1],a[2]],b,[a[0],b[1],a[2]]);}
    t.col(hex('9ec48e'));for(let j=14;j<58;j+=4){const a=at(37,j+3.6,.04),b=at(40,j,.04);t.quad(a,[b[0],a[1],a[2]],b,[a[0],b[1],a[2]]);}t.col(P.red);const [u,v]=at(p.i,p.j,.055);disc(t,u,v,.055,.05,10);sign('住棟案内図',x+1.12,y+2.38,z+.05,.95,.2,0,'plate');sign('いま　ここ',x+1.12,y+1.0,z+.05,.8,.17,0,'plate');},
   speaker(m,t){m.mat(PAINT,40,30,1).col(P.steel).lathe(0,-.3,0,[[.16,0],[.12,9.6]],8);m.box(0,2,.2,.4,.7,.25,1);for(let k=0;k<4;k++)m.at(cos(k*PI/2)*.25,8.7+(k%2)*.35,sin(k*PI/2)*.25,-k*PI/2+PI/2,1,PI/2).mat(PAINT,20,0,1).col(hex('e8e6dc')).lathe(0,0,0,[[.07,0],[.1,.3],[.34,.72]],12).end();t.mat(PAINT,40,0,2).col(P.steel);for(let k=0;k<14;k++)t.strut([-.24,2.9+k*.38,0],[.24,2.9+k*.38,0],.018);},
@@ -6924,7 +7128,7 @@ function buildGreenParks({rnd,mesh,single,glow,sign,movers,people,sheer,glass,P,
  // The avenue and the street trees, on the corners between the cells. Beside a road they are young and clipped.
  {const r=greenRandom(77);for(const {i,j,kind,street} of greenCorners){const x=(i+.5)*C,z=(j+.5)*C,size=(street?.62:.95)+.2*r();if(TREE.has(kind))tree(x,z,kind,size);else plant[kind](x,z,ground(x,z));}}
  // Name plates of the playgrounds: a low board by the way in.
- for(const p of greenParks){if([9,10,14,19,13].includes(p.n))continue;let best=null;for(let b=-2;b<=2;b++)for(let a=-2;a<=2;a++){const i=round(p.i)+a,j=round(p.j)+b;if(greenOpen(i,j)&&!greenOpen(i,j-1)&&(!best||hypot(a,b)<best[2]))best=[i,j,hypot(a,b)];}if(!best)continue;const x=best[0]*C-2.4,z=best[1]*C-3.1,y=ground(x,z),m=mesh(x,z);m.mat(PAINT,10,50,1).col(P.wood);for(const e of [-1,1])m.strut([x+e,y,z-.05],[x+e,y+1.35,z-.05],.06);sign(p.name,x,y+1.1,z,2.3,.56,0,'plate');}
+ for(const p of greenParks){if([9,14,19,13].includes(p.n))continue;let best=null;for(let b=-2;b<=2;b++)for(let a=-2;a<=2;a++){const i=round(p.i)+a,j=round(p.j)+b;if(greenOpen(i,j)&&!greenOpen(i,j-1)&&(!best||hypot(a,b)<best[2]))best=[i,j,hypot(a,b)];}if(!best)continue;const x=best[0]*C-2.4,z=best[1]*C-3.1,y=ground(x,z),m=mesh(x,z);m.mat(PAINT,10,50,1).col(P.wood);for(const e of [-1,1])m.strut([x+e,y,z-.05],[x+e,y+1.35,z-.05],.06);sign(p.name,x,y+1.1,z,2.3,.56,0,'plate');}
  // Street lamps and posts of the ring road, and thin wires between.
  {let last=null;for(let k=0;k<64;k++){const q=1+k*1.2,j=abs(q-round(q))<.12?q+.3:q,i=60.45,x=i*C,z=j*C;if(j>74||planAt(60,round(j))===' ')continue;if(k%3===0)lamppost(x,z);if(k%4===1){const m=mesh(x,z),y=ground(x,z);m.mat(PAINT,20,50,1).col(P.concrete).lathe(x,y,z,[[.2,0],[.13,9]],8);m.mat(PAINT,60,0,1).col(P.steel).strut([x-.9,y+8.4,z],[x+.9,y+8.4,z],.05);m.mat(PAINT,30,0,1).col(P.iron).lathe(x+.4,y+6.4,z,[[.28,0],[.3,.9],[0,1]],10);if(last)for(const e of [-.8,.8])m.mat(PAINT).col(P.ink).path(arc(7,q=>[last[0]+e,y+8.45-sin(q*PI)*.9,last[1]+(z-last[1])*q]),.015);last=[x,z];}}}
  for(const [i,j,c] of [[43.4,20,WARM],[43.4,26,WARM],[50.5,46.4,WARM],[58.4,47,WARM],[44.4,53.4,WARM],[52.5,62.4,WARM],[58.4,63,WARM],[46.4,68.5,WARM],[55,68.4,WARM],[22.6,8.4,ROSE],[30.4,14.4,ROSE],[23.4,19.4,ROSE],[37.6,18.4,ROSE],[23.4,30.4,COOL],[30.4,33.5,COOL],[23.4,40.6,COOL],[33.4,45.5,COOL],[22.4,56.4,COOL],[34.4,56.4,COOL],[20.4,64,WARM],[33.4,67.4,WARM],[21.6,74.4,WARM],[36.4,69,WARM],[40.4,9.4,WARM],[52.4,8.4,WARM]])if(planAt(round(i),round(j))!==' ')lamppost(i*C,j*C,c);
@@ -6934,6 +7138,7 @@ function buildGreenParks({rnd,mesh,single,glow,sign,movers,people,sheer,glass,P,
  for(const k of greenPads){const [i,j]=k.split(',').map(Number),x=i*C,z=j*C,m=mesh(x,z),r0=3.95,cut=rnd()*PI*2,n=26,rim=(g,r,h)=>[x+cos(g)*r,h,z+sin(g)*r],c=[P.leaf,P.fern,P.leaf2][(i+j*2)%3];for(let q=0;q<n;q++){const a=cut+.14+q/n*(PI*2-.28),b=cut+.14+(q+1)/n*(PI*2-.28);m.mat(LEAF,0,0,1);for(const [u,v,s] of [[0,.45,.94],[.45,.8,1],[.8,1,1.06]]){m.col(tone(c,(q%2?.95:1.04)*s));if(u)m.quad(rim(b,r0*u,.17),rim(a,r0*u,.17),rim(a,r0*v,.17),rim(b,r0*v,.17));else m.tri(rim(a,0,.17),rim(b,r0*v,.17),rim(a,r0*v,.17));}m.col(tone(P.rose,.85)).quad(rim(b,r0,.17),rim(a,r0,.17),rim(a,r0+.14,.5),rim(b,r0+.14,.5));m.col(tone(c,.8)).quad(rim(a,r0+.02,-.02),rim(b,r0+.02,-.02),rim(b,r0+.16,.5),rim(a,r0+.16,.5));}
   for(let q=0;q<9;q++){const g=cut+.14+q/9*(PI*2-.28);m.mat(PAINT).col(tone(P.leaf2,1.1)).strut(rim(g,.2,.19),rim(g,r0*.96,.19),.025);}if(rnd()<.42){const a=rnd()*6,X=x+cos(a)*4.9,Z=z+sin(a)*4.9;for(let q=0;q<14;q++){const g=q*2.4,s=q<7?.95:.6,l=q<7?.35:.62;m.mat(LEAF,0,0,1).col(blend(P.white,P.rose,q<7?.55:.15)).tri([X+cos(g-.4)*.18,.1,Z+sin(g-.4)*.18],[X+cos(g+.4)*.18,.1,Z+sin(g+.4)*.18],[X+cos(g)*s,.1+l,Z+sin(g)*s]);m.tri([X+cos(g+.4)*.18,.1,Z+sin(g+.4)*.18],[X+cos(g-.4)*.18,.1,Z+sin(g-.4)*.18],[X+cos(g)*s,.1+l,Z+sin(g)*s]);}m.mat(SHINE,20,0,i).col(P.butter,.9).ball(X,.42,Z,.17);glow(X,.55,Z,9,ROSE,1);}}
 
+ buildGreenSecrets({mesh,glow,sign,movers,glass,P,WARM,COOL,ROSE,LEAVES});
  // ---- In the air ----
  {
   // The great kite over the field: a frame of bamboo, paper, and two painted characters.
@@ -7093,7 +7298,7 @@ function buildGreenScenery(){
  const mesh=(x,z,layer='solid')=>{const k=layer+':'+floor(x/SPAN)+','+floor(z/SPAN);let m=buckets.get(k);if(!m){m=new Mesh();m.sprays=true;m.layer=layer;buckets.set(k,m);}return m;};
  const single=(layer='solid')=>{const m=new Mesh();m.sprays=true;m.layer=layer;buckets.set(layer+':own'+buckets.size,m);return m;};
  const glow=(x,y,z,size,colour,kind=0)=>glows.push(x,y,z,size,colour[0],colour[1],colour[2],kind/4);
- const sign=(text,x,y,z,w,h,yaw=0,style='paint')=>signs.push({text,x,y,z,w,h,yaw,style});
+ const sign=(text,x,y,z,w,h,yaw=0,style='paint',fine=1)=>signs.push({text,x,y,z,w,h,yaw,style,fine});
  const WARM=hex('ffc982'),COOL=hex('a9ead2'),ROSE=hex('ffa6ae');
  const ground=(x,z)=>groundHeight(x/C,z/C);
  const kit={rnd,mesh,single,glow,sign,movers,people,sheer,glass,P,C,ground,WARM,COOL,ROSE,TERRAZZO,lanes:createLanes({cell:C,open:greenOpen,step:greenStep})};
@@ -7155,7 +7360,7 @@ function buildGreenScenery(){
    // The heart of the crown is one solid shape: it hides the leaves behind it, which then cost nothing (D043).
    m.mat(LEAF,0,0,250).col(tone(leaves[n%3],.98)).ball(px,py,pz,r*size*.78,r*size*flat*.78,r*size*.78,6,3);
    mesh(x,z,'trim').mat(LEAF,0,0,rnd()*240).leaves(rnd,px,py,pz,r*size,r*size*flat,r*size,round(r*r*size*1.35+7),T.size*1.25*size**.4,leaves);mesh(x,z,'detail').mat(LEAF,0,0,rnd()*255).leaves(rnd,px,py,pz,r*size*1.05,r*size*flat*1.06,r*size*1.05,round(r*r*size*2.7+9),T.size*.82*size**.4,leaves);});
-  if(kind==='willow'){const t=mesh(x,z,'trim').mat(LEAF,0,0,3);for(let k=0;k<44;k++){const a=rnd()*PI*2,q=1.2+rnd()*2.4,X=x+cos(a)*q,Z=z+sin(a)*q,Y=y+h*(1.05-.1*rnd()),l=2.4+rnd()*2;t.col(leaves[k%3]);t.tri([X-.07,Y,Z],[X+.07,Y,Z],[X+(rnd()-.5)*.6,Y-l,Z+(rnd()-.5)*.6],[1,1,.8],[.1,.1,1]);}}
+  if(kind==='willow'){const t=mesh(x,z,'trim').mat(LEAF,0,0,3);for(let k=0;k<44;k++){const a=rnd()*PI*2,q=1.2+rnd()*2.4,X=x+cos(a)*q,Z=z+sin(a)*q,Y=y+h*(1.05-.1*rnd()),L=2.4+rnd()*2,l=q>2.5?min(L,max(.6,Y-ground(X,Z)-2.4)):L;/* over a way it ends above the head */t.col(leaves[k%3]);t.tri([X-.07,Y,Z],[X+.07,Y,Z],[X+(rnd()-.5)*.6,Y-l,Z+(rnd()-.5)*.6],[1,1,.8],[.1,.1,1]);}}
  }
  // Ivy over a wall patch: a sheet of leaves on the plane through (x,z) facing `yaw`.
  function ivy(x,y,z,yaw,w,h,count,leaves=LEAVES.ivy,layer='trim',size=.34){const m=mesh(x,z,layer).mat(LEAF,0,0,rnd()*255),nx=sin(yaw),nz=cos(yaw);for(let k=0;k<count;k++){const u=(rnd()-.5)*w*(1-.35*rnd()),v=rnd()*rnd()*h,s=size*(.6+.8*rnd()),X=x+nz*u+nx*.1,Z=z-nx*u+nz*.1,Y=y+v,a=rnd()*PI,c=cos(a)*s,d=sin(a)*s,o=.08+.18*rnd();m.col(tone(leaves[floor(rnd()*leaves.length)],.85+.3*rnd()));const at=(g,h)=>{const e=(g*c-h*d)*1.05,f=(g*d+h*c)*1.05;return [X+nz*e+nx*o*(h+1),Y+f,Z-nx*e+nz*o*(h+1)];};m.spray([at(-1,-1),at(1,-1),at(1,1),at(-1,1)],[nx,.3,nz],leaves.leaf??4);}}
@@ -7477,7 +7682,7 @@ function buildGreenScenery(){
    for(const s of [-1,1]){const line=[];for(let k=0;k<=8;k++){const t=k/8,X=(i+a*t)*C+b*s*(W+.15),Z=(j+b*t)*C+a*s*(W+.15);line.push([X,ground(X,Z),Z]);}rail(mesh(i*C,j*C,'trim'),line,P.white,.95);}};
   for(let j=0;j<76;j++)for(let i=0;i<62;i++)for(const [a,b] of [[1,0],[0,1]]){if(!greenOpen(i,j)||!greenOpen(i+a,j+b)||planAt(i,j)!=='.'&&planAt(i,j)!=='='||planAt(i+a,j+b)!=='.')continue;if(abs(levelAt(i,j)-levelAt(i+a,j+b))>1.6)flight(i,j,a,b);}}
  // A low white fence along the top of every bank too steep to climb.
- for(let j=0;j<76;j++)for(let i=0;i<62;i++)for(const [a,b] of [[1,0],[0,1]]){const drop=levelAt(i,j)-levelAt(i+a,j+b);if(abs(drop)<=STEEP)continue;const up=drop>0?[i,j]:[i+a,j+b];if(!greenOpen(...up))continue;const e=drop>0?.40:.60,line=[];for(let k=0;k<=4;k++){const X=(i+a*e+b*(k/4-.5))*C,Z=(j+b*e+a*(k/4-.5))*C;line.push([X,ground(X,Z),Z]);}rail(mesh(i*C,j*C,'trim'),line,P.white,1.0);}
+ for(let j=0;j<76;j++)for(let i=0;i<62;i++)for(const [a,b] of [[1,0],[0,1]]){const drop=levelAt(i,j)-levelAt(i+a,j+b);if(abs(drop)<=STEEP)continue;const up=drop>0?[i,j]:[i+a,j+b];if(!greenOpen(...up))continue;const e=drop>0?.40:.60,stairs=b&&greenProps.some(p=>p.kind==='sunkenStairs'&&p.i===i&&p.j===j+2);for(const [q0,q1] of stairs?[[-.5,-.155],[.155,.5]]:[[-.5,.5]]){const line=[];for(let k=0;k<=4;k++){const q=q0+(q1-q0)*k/4,X=(i+a*e+b*q)*C,Z=(j+b*e+a*q)*C;line.push([X,ground(X,Z),Z]);}rail(mesh(i*C,j*C,'trim'),line,P.white,1.0);}}
 
  // ---- Beyond the fence ----
  {
