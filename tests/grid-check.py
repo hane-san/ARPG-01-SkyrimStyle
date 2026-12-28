@@ -53,6 +53,18 @@ window._gridQA={
  // How much of a picture changes between two eyes, and between two moments.
  picture(at,then=0){const p=new Uint8Array(canvas.width*canvas.height*4);time+=then;Object.assign(camera,at);paintNow(0);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,p);time-=then;return p;},
  differs(a,b,far){let n=0,all=0;for(let k=0;k<a.length;k+=4,all++)if(Math.abs(a[k]-b[k])+Math.abs(a[k+1]-b[k+1])+Math.abs(a[k+2]-b[k+2])>far)n++;return n/all;},
+ // The evening at the edge of the bay (D040): the mood of the sky after one has stood somewhere for a while, and the picture
+ // then. `sun` is the brightest spot of it, as red, green, blue and its place from the left, 0 to 1.
+ stand(i,j,h){
+  [player.x,player.z]=cellCentre(i,j);for(let k=0;k<1200;k++)updateRegion(1/60);const e=this.eye(i,j,h),p=this.picture(e),w=canvas.width,H=canvas.height;let best=0,at=0,warm=0;
+  for(let k=0;k<p.length;k+=4){const l=p[k]+p[k+1]+p[k+2];if(l>best){best=l;at=k;}warm+=p[k]-p[k+2];}
+  return {dusk:+skyMood.dusk.toFixed(3),region:regionTracker.current.id,bright:best,left:at/4%w/w,high:(at/4/w|0)/H,warm:warm/(w*H)};
+ },
+ // The brightness of the ground at a place, seen from another cell.
+ ground(from,to){
+  const e=this.eye(...from),p=this.picture(e),m=gl.getUniform(prog,loc.uVP),v=[to[0],terrainHeight(...to),to[1],1],q=[0,1,2,3].map(r=>m[r]*v[0]+m[r+4]*v[1]+m[r+8]*v[2]+m[r+12]*v[3]);
+  const x=Math.round((q[0]/q[3]*.5+.5)*canvas.width),y=Math.round((q[1]/q[3]*.5+.5)*canvas.height),k=4*(y*canvas.width+x);return {inside:x>=0&&x<canvas.width&&y>=0&&y<canvas.height&&q[3]>0,light:p[k]+p[k+1]+p[k+2]};
+ },
  eye(i,j,h){const [x,z]=walker.center(i,j);return {x,y:walker.eyeHeight(x,z),z,yaw:-h*Math.PI/2};},
  smeared(i,j,h){const e=this.eye(i,j,h);return this.differs(this.picture(e),this.picture({...e,x:e.x+.06,z:e.z+.06}),40);},
  stirs(i,j,h){const e=this.eye(i,j,h);return this.differs(this.picture(e),this.picture(e,6),3);},
@@ -170,7 +182,7 @@ with sync_playwright() as pw:
   # No reachable cell off the roads stands with its nose against a rock or a wall (D018).
   assert reach['clearance']>=1.2,reach['clearance']
   # The byways (D036). The glass house can be entered from the road and left by its north door.
-  byways=page.evaluate('_gridQA.byways()');assert byways=={'way':True,'rock':[],'floors':['sand','stone','stone','grass'],'hangings':18,'outside':0},byways
+  byways=page.evaluate('_gridQA.byways()');assert byways=={'way':True,'rock':[],'floors':['sand','stone','stone','grass'],'hangings':23,'outside':0},byways
   north=page.evaluate('_gridQA.northways()');order=north.pop('order');assert north=={'clefts':True,'rock':False,'roots':True,'gate':True,'shores':True,'lookout':True,'rail':True,'hollow':True,'stones':True,'sky':True} and order[0]=='0,0',(north,order)
   # Where the eye stands exactly on an edge of the sea or the ground, half the picture used to be smeared with its colour.
   smeared=[page.evaluate('([i,j,h])=>_gridQA.smeared(i,j,h)',at) for at in ([-1,-4,2],[25,-28,2],[1,-52,0])];assert max(smeared)<.05,smeared
@@ -180,13 +192,23 @@ with sync_playwright() as pw:
   moving=[page.evaluate('([i,j,h])=>_gridQA.stirs(i,j,h)',at) for at in ([6,-14,2],[-1,-6,1])];assert min(moving)>.01,moving
   # And the light that falls through the leaves of the great tree (D038).
   assert page.evaluate('_gridQA.stirs(5,-36,1)')>.01
+  # And the reeds before the evening sun (D040).
+  assert page.evaluate('_gridQA.stirs(17,-23,3)')>.01
   # No post, blade or sheet that is only drawn stands on a way, where it would pass through the eye (#18).
   clear=page.evaluate('_gridQA.clear()');assert clear['cells']==reach['cells'] and clear['triangles']>300000 and clear['looks']>2000000,{**clear,'places':len(clear['places'])}
   assert clear['places']==[],clear['places'][:20]
   # Under reduced motion the same view stands still.
   still=browser.new_page(viewport={'width':330,'height':440},reduced_motion='reduce');still.on('pageerror',lambda e:errors.append(str(e)));install(still)
   still.goto(base,wait_until='networkidle');still.wait_for_function('!!window._gridQA',timeout=30000)
-  assert [still.evaluate('([i,j,h])=>_gridQA.stirs(i,j,h)',at) for at in ([2,-12,0],[6,-14,2],[-1,-6,1],[5,-36,1],[20,-23,1])]==[0,0,0,0,0];still.close()
+  assert [still.evaluate('([i,j,h])=>_gridQA.stirs(i,j,h)',at) for at in ([2,-12,0],[6,-14,2],[-1,-6,1],[5,-36,1],[20,-23,1])]==[0,0,0,0,0]
+  # The edge of the bay is always in evening light, with the low sun left of the cape; a few steps away the day is back (D040).
+  shore,stones,meadow,flowers,home=[still.evaluate('([i,j,h])=>_gridQA.stand(i,j,h)',at) for at in ([17,-23,3],[21,-23,3],[17,-34,3],[22,-29,3],[0,0,0])]
+  assert shore['dusk']==stones['dusk']==1 and meadow['dusk']==flowers['dusk']==home['dusk']==0,(shore,stones,meadow,flowers,home)
+  assert all(v['bright']>690 and .2<v['left']<.5 and .5<v['high']<.75 and v['warm']>meadow['warm']+25 for v in (shore,stones)),(shore,stones,meadow)
+  # Reeds and water rest too, and the shadow of the floating house lies on the grass, still.
+  assert [still.evaluate('([i,j,h])=>_gridQA.stirs(i,j,h)',at) for at in ([17,-23,3],[16,-29,0])]==[0,0]
+  shade,light=[still.evaluate('([a,b])=>_gridQA.ground(a,b)',[[17,-29,0],at]) for at in ([141.2,-210.6],[128.4,-210.6])];assert shade['inside'] and light['inside'] and .7<shade['light']/light['light']<.93,(shade,light)
+  still.close()
   print('layout:',reach['cells'],'reachable cells; all roads open; all places, islanders and scenes reachable',flush=True)
   assert 'マス目' in page.locator('.notes p').inner_text()
   page.bring_to_front()

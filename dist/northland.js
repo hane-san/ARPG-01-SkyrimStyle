@@ -15,7 +15,7 @@ export const NORTHLAND=Object.freeze({
  // The lookout: three cells of planks that start flush with the rim of the gorge and run out between two old rocks.
  deck:{row:-50,from:-6.56,to:-3.56,half:2.4}});
 const northEase=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
-const northLine=(x,z,line)=>{let best=Infinity;for(let k=1;k<line.length;k++){const [ax,az]=line[k-1],[bx,bz]=line[k],dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));best=Math.min(best,Math.hypot(x-ax-dx*t,z-az-dz*t));}return best;};
+export const northLine=(x,z,line)=>{let best=Infinity;for(let k=1;k<line.length;k++){const [ax,az]=line[k-1],[bx,bz]=line[k],dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));best=Math.min(best,Math.hypot(x-ax-dx*t,z-az-dz*t));}return best;};
 // `old` is the height of the land as it was.
 export function northland(origin,cell,old){
  const at=([i,j])=>[origin[0]+i*cell,origin[1]+j*cell],{hollow:H,spit:S,pool:P,stones,deck:D}=NORTHLAND;

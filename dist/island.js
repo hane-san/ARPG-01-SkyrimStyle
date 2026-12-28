@@ -9,6 +9,7 @@ const {WATARI_BRIDGE,WATARI_DECK_ROWS,watariRoutes,onWatariBridge,watariDeckHeig
 const {buildWatariScenery}=await import('./watari-scenery.js'+new URL(import.meta.url).search);
 const {BYWAYS,WHEEL_RATE,buildByways,cloudShade,bowlShade}=await import('./byways.js'+new URL(import.meta.url).search);
 const {NORTHWAYS,POOL_POSTS,leafShade,stillWater,buildNorthways}=await import('./northways.js'+new URL(import.meta.url).search);
+const {NORTHLIGHT,eveningAt,sunLight,eveningWater,houseAt,houseShade,buildNorthlight}=await import('./northlight.js'+new URL(import.meta.url).search);
 const {RegionMusic,TRACKS}=await import('./music.js'+new URL(import.meta.url).search);
 const {ONE_SHOT,TURN_COMMANDS,GRID_CLEARANCE,CELL,GRID_ORIGIN,HEADING_NAMES,HEADINGS,AREA_SIZE,areaOf,areaKey,areaStart,edgeKey,planGates,carveMaze,GridWalker,GridGesture,keyCommand,automapCells,gridRoute,gridCells,createLanes}=await import('./grid.js'+new URL(import.meta.url).search);
 // Dungeon-crawler travel is the default (producer decision 2026-11-04): the same island, one grid cell at a time.
@@ -29,7 +30,10 @@ uniform float uTime,uWater,uFogScale,uShade;uniform vec3 uFog,uEye,uMoon,uZenith
 ${cloudShade}
 ${bowlShade(...BYWAYS.bowl.map((n,k)=>GRID_ORIGIN[k]+n*CELL))}
 ${leafShade(...ROOTS,terrainHeight(...ROOTS)+5.2)}
+${houseShade(houseAt(GRID_ORIGIN,CELL,terrainHeight))}
+${sunLight}
 ${stillWater(northGround())}
+${eveningWater(GRID_ORIGIN)}
 void main(){
  float facing=abs(dot(normalize(vN),normalize(vec3(-.4,.85,.3))));
  vec3 col=vC*(.71+.29*facing);
@@ -47,10 +51,16 @@ void main(){
   float silver=path*(.035+.18*smoothstep(.36,.92,ripple+.42*wave));
   col+=vec3(1.,.98,.89)*silver*(1.-smoothstep(.28,.69,abs(ray.y)));
   col=stillWater(col,vP.xz,ray,uFog,uZenith,uTime);
+  if(uDusk>0.)col=eveningWater(col,vP,ray,wave,ripple);
+ }else if(vC.r>1.2){
+  // Somebody's window (D040): glass by day, lamplight in the evening.
+  col=mix(vec3(.62,.69,.70),vC-vec3(1.,0.,0.),uDusk);
  }else{
   col+=mix((uZenith-vec3(.42,.42,.36))*.078,vec3(.016,.012,.005),facing);
+  // Towards the low sun things show their dark side; what it shines upon turns warm.
+  if(uDusk>0.){float a=max(0.,dot(normalize(vP-uEye),SUNSET));a*=a*a;col*=mix(vec3(1.),mix(vec3(1.07,.95,.85),vec3(.55,.47,.51),a),uDusk);}
  }
- if(uShade>0.)col*=1.-uShade*max(cloudShade(vP.xz,uTime),max(1.5*bowlShade(vP),2.1*leafShade(vP,uTime)));
+ if(uShade>0.)col*=1.-uShade*max(max(cloudShade(vP.xz,uTime),1.3*houseShade(vP)),max(1.5*bowlShade(vP),2.1*leafShade(vP,uTime)));
  float d=vD*uFogScale;
  float fog=1.-exp(-d*.00135);
  fog+=.085*smoothstep(26.,205.,d)*(1.-fog);
@@ -58,10 +68,10 @@ void main(){
 }`;
 function shader(type,source){const sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh;}
 function program(v,f){const p=gl.createProgram();gl.attachShader(p,shader(gl.VERTEX_SHADER,v));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));return p;}
-const prog=program(vs,fs),loc={};for(const n of ['uVP','uOffset','uEye','uYaw','uRoll','uTime','uWater','uFog','uFogScale','uShade','uMoon','uZenith'])loc[n]=gl.getUniformLocation(prog,n);
+const prog=program(vs,fs),loc={};for(const n of ['uVP','uOffset','uEye','uYaw','uRoll','uTime','uWater','uFog','uFogScale','uShade','uMoon','uZenith','uDusk'])loc[n]=gl.getUniformLocation(prog,n);
 const attrs=['aP','aN','aC'].map(n=>gl.getAttribLocation(prog,n));
 const skyProg=program(`attribute vec2 a;varying vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,.9999,1.);}`,`precision highp float;varying vec2 v;uniform float yaw,aspect,tanHalfFov,skyStars,skyClouds,skyShift,skyZoom;uniform vec2 skyAnchor;uniform vec3 moonDirection,skyLow,skyHigh;
-void main(){
+${sunLight}void main(){
  vec2 q=((v*2.-1.)-skyAnchor*(1.-skyZoom))/skyZoom;vec3 cameraRay=normalize(vec3(q.x*aspect*tanHalfFov,(q.y-skyShift)*tanHalfFov,-1.));
  float c=cos(yaw),s=sin(yaw);vec3 ray=normalize(vec3(c*cameraRay.x+s*cameraRay.z,cameraRay.y,-s*cameraRay.x+c*cameraRay.z));
  vec3 col=mix(skyLow,skyHigh,smoothstep(0.,.8,ray.y));
@@ -88,9 +98,10 @@ void main(){
  float marks=.018*sin(dot(ray,vec3(160.,90.,40.)))*sin(dot(ray,vec3(30.,120.,170.)));
  col=mix(col,vec3(.93,.906,.815)-marks,disc);
  col+=vec3(.012,.01,.004)*exp(-max(0.,1.-alignment)*1800.)+vec3(.026,.022,.013)*exp(-max(0.,1.-alignment)*130.);
+ if(uDusk>0.){col+=uDusk*sunGlow(ray);col=mix(col,vec3(1.,.985,.90),uDusk*smoothstep(.99965,.99977,dot(ray,SUNSET)));}
  gl_FragColor=vec4(col,1.);
 }`);
-const skyLoc=Object.fromEntries(['yaw','aspect','tanHalfFov','skyShift','skyZoom','skyAnchor','moonDirection','skyLow','skyHigh','skyStars','skyClouds'].map(n=>[n,gl.getUniformLocation(skyProg,n)]));
+const skyLoc=Object.fromEntries(['yaw','aspect','tanHalfFov','skyShift','skyZoom','skyAnchor','moonDirection','skyLow','skyHigh','skyStars','skyClouds','uDusk'].map(n=>[n,gl.getUniformLocation(skyProg,n)]));
 const skyBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
 let seed=12815;function random(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;}const rnd=(a,b)=>a+(b-a)*random();
 const hex=s=>{const n=parseInt(s.replace('#',''),16);return[n>>16&255,n>>8&255,n&255].map(x=>x/255)};
@@ -816,6 +827,7 @@ if(GRID_MODE)buildByways({box,cone,sphere,branch,quad,tri,height:terrainHeight,h
  turn:(x,y,z,r,rate)=>movingSails.push({...batch(),x,z,r,offset:new Float32Array([x,y,z]),phase:0,rate}),
  fall:(x,y,z,period,speed,r)=>falls.push({...batch(),x,z,r,offset:new Float32Array([x,y,z]),top:y,period,speed})});
 if(GRID_MODE)buildNorthways({box,cone,sphere,branch,quad,tri,height:terrainHeight,hex,sceneryBatch,addBox,addCircle,cellCentre,CELL,north:northGround()});
+if(GRID_MODE)buildNorthlight({box,cone,sphere,branch,quad,tri,height:terrainHeight,hex,sceneryBatch,cellCentre,CELL,origin:GRID_ORIGIN,hang:(x,y,z,phase,yaw=0,swing=1,r=2)=>hangings.push({...batch(),x,z,r,offset:new Float32Array([x,y,z]),phase,yaw,swing})});
 buildWatariScenery({box,cone,sphere,branch,torus,quad,tri,height,hex,sceneryBatch,addBox,addCircle,WALL_MARGIN,claimCell:GRID_MODE?claimCell:null,routeDistance:watariRouteDistance});
 
 // Low wooden fences run along stretches of the grid roads, so a road reads as a path to follow. They stand on the cell
@@ -1104,8 +1116,8 @@ function render(dt=0){
   return;
  }
  drawnVertices=0;drawCalls=0;gl.disable(gl.DEPTH_TEST);gl.useProgram(skyProg);gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf);const a=gl.getAttribLocation(skyProg,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
- gl.uniform1f(skyLoc.yaw,camera.yaw);gl.uniform1f(skyLoc.aspect,canvas.width/canvas.height);gl.uniform1f(skyLoc.tanHalfFov,Math.tan(CAMERA_FOV*Math.PI/360));gl.uniform1f(skyLoc.skyShift,portraitShift());gl.uniform1f(skyLoc.skyZoom,zoomScale());gl.uniform2f(skyLoc.skyAnchor,viewAnchor[0],viewAnchor[1]);gl.uniform3fv(skyLoc.moonDirection,MOON_DIRECTION);gl.uniform3fv(skyLoc.skyLow,skyMood.low);gl.uniform3fv(skyLoc.skyHigh,skyMood.high);gl.uniform1f(skyLoc.skyStars,skyMood.stars);gl.uniform1f(skyLoc.skyClouds,skyMood.clouds);gl.drawArrays(gl.TRIANGLES,0,3);
- gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);gl.uniformMatrix4fv(loc.uVP,false,vp());gl.uniform3f(loc.uEye,camera.x,camera.y,camera.z);gl.uniform1f(loc.uTime,reduced?0:time);gl.uniform3fv(loc.uFog,skyMood.low);gl.uniform3fv(loc.uMoon,MOON_DIRECTION);gl.uniform3fv(loc.uZenith,skyMood.high);
+ gl.uniform1f(skyLoc.yaw,camera.yaw);gl.uniform1f(skyLoc.aspect,canvas.width/canvas.height);gl.uniform1f(skyLoc.tanHalfFov,Math.tan(CAMERA_FOV*Math.PI/360));gl.uniform1f(skyLoc.skyShift,portraitShift());gl.uniform1f(skyLoc.skyZoom,zoomScale());gl.uniform2f(skyLoc.skyAnchor,viewAnchor[0],viewAnchor[1]);gl.uniform3fv(skyLoc.moonDirection,MOON_DIRECTION);gl.uniform3fv(skyLoc.skyLow,skyMood.low);gl.uniform3fv(skyLoc.skyHigh,skyMood.high);gl.uniform1f(skyLoc.skyStars,skyMood.stars);gl.uniform1f(skyLoc.uDusk,skyMood.dusk);gl.uniform1f(skyLoc.skyClouds,skyMood.clouds);gl.drawArrays(gl.TRIANGLES,0,3);
+ gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);gl.uniformMatrix4fv(loc.uVP,false,vp());gl.uniform3f(loc.uEye,camera.x,camera.y,camera.z);gl.uniform1f(loc.uTime,reduced?0:time);gl.uniform3fv(loc.uFog,skyMood.low);gl.uniform3fv(loc.uMoon,MOON_DIRECTION);gl.uniform3fv(loc.uZenith,skyMood.high);gl.uniform1f(loc.uDusk,skyMood.dusk);
  // The far snow ridge keeps its shape through a thinner haze; everything else uses the ordinary fog.
  gl.uniform1f(loc.uShade,0);gl.uniform1f(loc.uFogScale,.32);draw(mountains);gl.uniform1f(loc.uFogScale,skyMood.fog);
  // The shadows of the clouds cross the land and the sea of grid travel (D036); the clouds themselves have none.
@@ -1174,7 +1186,8 @@ if(GRID_MODE){
  });
 }
 const areaRegionAt=(x,z)=>{const [i,j]=cellIndex(x,z);return areaRegions.get(areaKey(i,j))||SHORE_REGION;};
-const regionTracker=new RegionTracker(GRID_MODE?.45:.7,GRID_MODE?(x,z,current)=>watariHere(x,z,current)||areaRegionAt(x,z):undefined),skyMood={low:new Float32Array(SHORE_REGION.sky[0]),high:new Float32Array(SHORE_REGION.sky[1]),fog:1,stars:0,clouds:0},announcedRegions=new Set();
+const evening=eveningAt(GRID_ORIGIN,CELL);
+const regionTracker=new RegionTracker(GRID_MODE?.45:.7,GRID_MODE?(x,z,current)=>watariHere(x,z,current)||areaRegionAt(x,z):undefined),skyMood={low:new Float32Array(SHORE_REGION.sky[0]),high:new Float32Array(SHORE_REGION.sky[1]),fog:1,stars:0,clouds:0,dusk:0},announcedRegions=new Set();
 let music=null;
 function announceRegion(region){if(!announcedRegions.has(region.id)&&showNotice('place','region:'+region.id,region.name,region.en,FEEL.words.place))announcedRegions.add(region.id);}
 function updateRegion(dt){
@@ -1187,7 +1200,10 @@ function updateRegion(dt){
  const entered=regionTracker.update(player.x,player.z,dt),region=regionTracker.current;
  if(entered){music?.play(region.track);if(entered!==SHORE_REGION&&!entered.quiet&&!announcedRegions.has(entered.id)&&showNotice('place','region:'+entered.id,entered.name,entered.en,FEEL.words.place))announcedRegions.add(entered.id);}
  const k=1-Math.exp(-dt*FEEL.air.home);
- for(let i=0;i<3;i++){skyMood.low[i]+=(region.sky[0][i]-skyMood.low[i])*k;skyMood.high[i]+=(region.sky[1][i]-skyMood.high[i])*k;}
+ // At the water's edge of the northern bay it is always evening (D040), and nowhere else: it comes and goes with one's steps.
+ const dusk=GRID_MODE&&!region.id.startsWith('watari')?evening(player.x,player.z):0,sky=(n,i)=>region.sky[n][i]+(NORTHLIGHT.sky[n][i]-region.sky[n][i])*dusk;
+ for(let i=0;i<3;i++){skyMood.low[i]+=(sky(0,i)-skyMood.low[i])*k;skyMood.high[i]+=(sky(1,i)-skyMood.high[i])*k;}
+ skyMood.dusk+=(dusk-skyMood.dusk)*k;if(dusk===0&&skyMood.dusk<.002)skyMood.dusk=0;
  skyMood.fog+=((region.fogScale??1)-skyMood.fog)*k;skyMood.stars+=((region.stars??0)-skyMood.stars)*k;skyMood.clouds+=((region.id.startsWith('watari')?1:0)-skyMood.clouds)*k;
  music?.tick();
 }
@@ -1307,7 +1323,7 @@ function goAshore(next,to){
   // Off the ferry at the landing, off the bus on the grass beside its stop, or off the little sail on the shore by it.
   const [i,j]=RIDES[STAGES[from]?.by]?.back||[0,0];
   walker=homeWalker;Object.assign(walker,{i,j,heading:0,action:null,carry:null,cooldown:0,rest:0,speed:0,yaw:0});[walker.x,walker.z]=walker.center(i,j);walker.y=walker.eyeHeight(walker.x,walker.z);
-  regionTracker.current=SHORE_REGION;regionTracker.candidate=null;skyMood.low.set(SHORE_REGION.sky[0]);skyMood.high.set(SHORE_REGION.sky[1]);skyMood.fog=1;skyMood.stars=skyMood.clouds=0;
+  regionTracker.current=SHORE_REGION;regionTracker.candidate=null;skyMood.low.set(SHORE_REGION.sky[0]);skyMood.high.set(SHORE_REGION.sky[1]);skyMood.fog=1;skyMood.stars=skyMood.clouds=skyMood.dusk=0;
  }
  touched=walker.i+','+walker.j;activeCommand=bumpedCommand=bumpedAt=null;pendingCommands=[];lookYaw=0;zoomLevel=zoomSpeed=0;viewFov=CAMERA_FOV;berthReady=0;berthHinted=null;automapKey=null;
  Object.assign(player,{x:walker.x,y:walker.y,z:walker.z,yaw:walker.yaw});resetCameraHistory();
