@@ -60,6 +60,18 @@ window._gridQA={
   for(let k=0;k<p.length;k+=4){const l=p[k]+p[k+1]+p[k+2];if(l>best){best=l;at=k;}warm+=p[k]-p[k+2];}
   return {dusk:+skyMood.dusk.toFixed(3),region:regionTracker.current.id,bright:best,left:at/4%w/w,high:(at/4/w|0)/H,warm:warm/(w*H)};
  },
+ // The hour on the cliff before the snow (D041): stay there so many seconds, and see how far on it is, what the sky is like, how
+ // high the sun stands, and the colours of the snow: the tops of the far mountains one sees whole, their slopes to the west and east.
+ stay(i,j,seconds){
+  [player.x,player.z]=cellCentre(i,j);for(let k=0;k<seconds*60;k++)updateRegion(1/60);
+  const p=this.picture(this.eye(0,-17,0)),m=gl.getUniform(prog,loc.uVP),snow=[];
+  for(const [x,z,h,r] of [[-300,-2320,470,360],[-40,-2240,400,320]])for(const side of [-1,1]){
+   const y=h*.86-6,v=[x+side*r*.1,y,z+r*.08,1],q=[0,1,3].map(n=>m[n]*v[0]+m[n+4]*v[1]+m[n+8]*v[2]+m[n+12]*v[3]),X=Math.round((q[0]/q[2]*.5+.5)*canvas.width),Y=Math.round((q[1]/q[2]*.5+.5)*canvas.height),k=4*(Y*canvas.width+X);
+   snow.push([p[k],p[k+1],p[k+2]]);}
+  return {hour:+cliffHour.toFixed(3),dusk:+skyMood.dusk.toFixed(3),glow:+skyMood.glow.toFixed(3),low:[...skyMood.low],high:[...skyMood.high],sun:Math.asin(gl.getUniform(prog,loc.uSun)[1])*180/Math.PI,snow};
+ },
+ put(i,j,h){walker.action=null;walker.i=i;walker.j=j;[walker.x,walker.z]=walker.center(i,j);walker.y=walker.eyeHeight(walker.x,walker.z);walker.heading=h;walker.yaw=-h*Math.PI/2;[player.x,player.z]=[walker.x,walker.z];},
+ hour:()=>cliffHour,
  // The brightness of the ground at a place, seen from another cell.
  ground(from,to){
   const e=this.eye(...from),p=this.picture(e),m=gl.getUniform(prog,loc.uVP),v=[to[0],terrainHeight(...to),to[1],1],q=[0,1,2,3].map(r=>m[r]*v[0]+m[r+4]*v[1]+m[r+8]*v[2]+m[r+12]*v[3]);
@@ -208,7 +220,29 @@ with sync_playwright() as pw:
   # Reeds and water rest too, and the shadow of the floating house lies on the grass, still.
   assert [still.evaluate('([i,j,h])=>_gridQA.stirs(i,j,h)',at) for at in ([17,-23,3],[16,-29,0])]==[0,0]
   shade,light=[still.evaluate('([a,b])=>_gridQA.ground(a,b)',[[17,-29,0],at]) for at in ([141.2,-210.6],[128.4,-210.6])];assert shade['inside'] and light['inside'] and .7<shade['light']/light['light']<.93,(shade,light)
+  # Before the snow the sky rests in the gold, and nothing there moves by itself (D041).
+  rest=[still.evaluate('([i,j,s])=>_gridQA.stay(i,j,s)',at) for at in ([0,-17,20],[0,-17,60])];assert rest[0]==rest[1] and rest[0]['hour']==.5 and rest[0]['glow']==1,rest
+  assert [still.evaluate('([i,j,h])=>_gridQA.stirs(i,j,h)',at) for at in ([0,-17,0],[0,-18,3])]==[0,0]
   still.close()
+  # On the cliff before the snow the day turns to gold and then to dusk while one stays, the snow with it; walking away brings
+  # the day back, and coming again it begins anew (D041).
+  cliff=browser.new_page(viewport={'width':390,'height':620});cliff.on('pageerror',lambda e:errors.append(str(e)));install(cliff)
+  cliff.goto(base,wait_until='networkidle');cliff.wait_for_function('!!window._gridQA',timeout=30000)
+  day,noon,gold,dusk,late,back,again=[cliff.evaluate('([i,j,s])=>_gridQA.stay(i,j,s)',at) for at in ([0,-12,20],[0,-17,2],[0,-17,43],[0,-17,45],[0,-17,60],[0,-12,20],[0,-17,2])]
+  hours=dict(day=day,noon=noon,gold=gold,dusk=dusk,late=late,back=back,again=again)
+  assert [round(v['hour'],2) for v in hours.values()]==[0,.02,.5,1,1,0,.02],hours
+  assert day['dusk']==back['dusk']==back['glow']==0 and noon['dusk']<.05<.55<gold['dusk']<.7 and dusk['dusk']>.97 and 11<gold['sun']<14 and 3<dusk['sun']<4,hours
+  assert all(abs(a-b)<.004 for a,b in zip(day['low']+day['high'],back['low']+back['high'])),hours
+  warm=lambda c:c[0]-c[2]
+  for west,east in ((0,1),(2,3)):
+   lit=[v['snow'][west] for v in (day,gold,dusk)];shaded=[v['snow'][east] for v in (day,gold,dusk)]
+   # Pale by day; in the gold the west is far warmer than the east; at dusk it is rose, redder and with less green.
+   assert abs(warm(lit[0]))<35 and warm(lit[1])>60 and warm(lit[1])>warm(shaded[1])+40 and warm(lit[2])>60 and lit[2][1]<lit[1][1]-15,(west,lit,shaded)
+  # The hour goes on in the game itself, and rests with it behind the travel book.
+  cliff.locator('#begin').click();cliff.wait_for_function("getComputedStyle(document.querySelector('#arrival')).visibility === 'hidden'",timeout=15000)
+  cliff.evaluate('_gridQA.put(0,-17,0)');cliff.wait_for_function('_gridQA.hour()>.01',timeout=15000);cliff.locator('#open-book').click()
+  held=cliff.evaluate('_gridQA.hour()');cliff.wait_for_timeout(700);assert cliff.evaluate('_gridQA.hour()')==held
+  cliff.keyboard.press('Escape');cliff.wait_for_function(f'_gridQA.hour()>{held}',timeout=15000);cliff.close()
   print('layout:',reach['cells'],'reachable cells; all roads open; all places, islanders and scenes reachable',flush=True)
   assert 'マス目' in page.locator('.notes p').inner_text()
   page.bring_to_front()

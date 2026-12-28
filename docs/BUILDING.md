@@ -41,7 +41,7 @@ npm run check
 | 地形・道・歩ける所 | `dist/terrain.js`、`dist/grid.js`。北の窪地・砂の岬・池と、地面の上に渡した床（飛び石・見晴らし台）は `dist/northland.js` | `dist/<id>-map.js` |
 | 建物・草木・小物 | `dist/island.js`、寄り道は `dist/byways.js` と北の `dist/northways.js`・`dist/northlight.js`（揺れる物は `hang`、回る物は `turn`、落ちる水は `fall`） | `dist/<id>-scenery.js` ほか、同じ頭文字のファイル |
 | 住人と台詞、情景の言葉 | `dist/island.js`、`dist/journey.js` | `dist/<id>-map.js` |
-| 空・光・天気 | `dist/regions.js` | `dist/<id>-map.js` の区域、描き方は `<id>-look.js`（湾は `bay-render.js`） |
+| 空・光・天気 | `dist/regions.js`、入江の夕方と崖の空の時刻は `dist/northlight.js`（`NORTHLIGHT`・`CLIFF`） | `dist/<id>-map.js` の区域、描き方は `<id>-look.js`（湾は `bay-render.js`） |
 | 曲 | `dist/music.js` | `dist/<id>-music.js` |
 | 乗り物の言葉、しおりの文と出典 | `dist/islands.js` | 同じ |
 | 地図の絵 | `dist/island.js` の `drawDistrict` | `dist/<id>.js` の `paintChart` |
