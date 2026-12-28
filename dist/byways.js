@@ -27,15 +27,20 @@ export const cloudShade=`float cloudShade(vec2 at,float clock){
 export const bowlShade=(x,z)=>`float bowlShade(vec3 p){
  return p.y<3.4?1.-smoothstep(3.1,4.5,length(p.xz-vec2(${(x+SHADOW[0]*2.4).toFixed(2)},${(z+SHADOW[1]*2.4).toFixed(2)}))):0.;
 }`;
-export function buildByways({box,cone,sphere,branch,quad,tri,height,hex,sceneryBatch,addBox,addCircle,cellCentre,CELL:C,hang,turn,fall}){
- let seed=771203;const rnd=(a,b)=>{seed=(1664525*seed+1013904223)>>>0;return a+(b-a)*seed/4294967296;};
- const {sin,cos,PI,min,max,hypot,abs}=Math,blend=(a,b,t)=>a.map((v,k)=>v+(b[k]-v)*t),tone=(c,t)=>c.map(v=>min(1,v*t));
+// What every byway is made with, here and further north: colours, leaves, climbers, and a row of random numbers of its own.
+export function bywayKit({tri,branch,height,hex},seed){
+ const rnd=(a,b)=>{seed=(1664525*seed+1013904223)>>>0;return a+(b-a)*seed/4294967296;};
+ const {sin,cos,PI,min,hypot}=Math,blend=(a,b,t)=>a.map((v,k)=>v+(b[k]-v)*t),tone=(c,t)=>c.map(v=>min(1,v*t));
  const LIME=hex('d5d0bf'),OLD=hex('b3b2a4'),SHADE=hex('6d7573'),MOSS=hex('93a285'),WOOD=hex('8c7b66'),PALE=hex('b9ab92'),CREAM=hex('ece4d0'),LEAF=[hex('7f9d78'),hex('93ae83'),hex('a9bd8b'),hex('6f8f77')],BRASS=hex('c3a56c');
  // A leaf is two triangles bent along its rib.
  const leaf=(x,y,z,yaw,pitch,l,w,c)=>{const dx=cos(yaw),dz=sin(yaw),m=[x+dx*l*.5*cos(pitch),y+sin(pitch)*l*.5,z+dz*l*.5*cos(pitch)],t=[x+dx*l*cos(pitch),y+sin(pitch)*l-l*.16,z+dz*l*cos(pitch)];tri([x,y,z],[m[0]-dz*w,m[1]-w*.2,m[2]+dx*w],t,c);tri([x,y,z],t,[m[0]+dz*w,m[1]-w*.2,m[2]-dx*w],tone(c,.94));};
  const spray=(x,y,z,n,l,w,up=.5)=>{for(let k=0;k<n;k++)leaf(x,y,z,k/n*PI*2+rnd(-.3,.3),up+rnd(-.35,.35),l*rnd(.7,1.15),w,LEAF[(rnd(0,4)|0)%4]);};
  const vine=(points,every=.34,size=.3)=>{for(let k=1;k<points.length;k++){const a=points[k-1],b=points[k],l=hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]);branch(a,b,.022,hex('7c8a68'));for(let s=0;s<l;s+=every){const t=s/l,p=a.map((v,q)=>v+(b[q]-v)*t+rnd(-.09,.09));for(let q=0;q<2;q++)leaf(...p,rnd(0,PI*2),rnd(-.5,.7),size*rnd(.7,1.3),size*.32,LEAF[(rnd(0,4)|0)%4]);}}};
  const ground=(x,z,lift=.035)=>[x,height(x,z)+lift,z];
+ return {rnd,blend,tone,leaf,spray,vine,ground,LIME,OLD,SHADE,MOSS,WOOD,PALE,CREAM,LEAF,BRASS};
+}
+export function buildByways({box,cone,sphere,branch,quad,tri,height,hex,sceneryBatch,addBox,addCircle,cellCentre,CELL:C,hang,turn,fall}){
+ const {rnd,blend,tone,leaf,spray,vine,ground,LIME,OLD,SHADE,MOSS,WOOD,PALE,CREAM,LEAF,BRASS}=bywayKit({tri,branch,height,hex},771203),{sin,cos,PI,min,max,hypot,abs}=Math;
 
  // 10, 11, 12. The glass house can be entered again: through the cloister in the east, and by a door in its north side.
  // The frame overhead lies on the floor as light and shade, some panes are clouded, and the plants are on their way out.
