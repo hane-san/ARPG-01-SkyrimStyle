@@ -71,6 +71,9 @@ test('trees and cars stand where the photograph of 2008 shows them, and take no 
  for(const t of greenCorners){assert.ok(Number.isInteger(t.i)&&Number.isInteger(t.j));const four=[[0,0],[1,0],[0,1],[1,1]].map(([a,b])=>[t.i+a,t.j+b]);for(const [i,j] of four){assert.ok(!isBuilt(i,j)&&!isWater(i,j)&&!hallAt(i,j)&&!wayAt(i,j),`${t.kind} ${t.i},${t.j}`);assert.ok(rimDistance(i,j)>0);}assert.ok(!four.every(([i,j])=>planAt(i,j)==='='),'not in the middle of a road');}
  // The greenway is an avenue: from the plaza of the flowers to the glasshouse nobody walks three cells without a crown overhead or beside.
  for(let j=16;j<29;j++)assert.ok([...trees,...greenCorners.map(t=>({i:t.i+.5,j:t.j+.5}))].some(t=>Math.hypot(t.i-38,t.j-j)<2.3),'an avenue at '+j);
+ // The school yard and the north field lie in a ring of trees: along each side that has one, most of the way.
+ const wooded=(i,j)=>trees.some(t=>Math.hypot(t.i-i,t.j-j)<1.6),share=list=>list.filter(([i,j])=>wooded(i,j)).length/list.length,line=(n,f)=>Array.from({length:n},(_,k)=>f(k));
+ assert.ok(share(line(14,k=>[22+k,73]))>=.85,'south of the school yard');assert.ok(share(line(6,k=>[22,68+k]))>=.85,'west of it');assert.ok(share(line(13,k=>[39,1+k]))>=.85,'west of the north field');
  // Bays are never walked through, and every row of them can be driven into.
  let bays=0;GREEN_PLAN.forEach((r,j)=>[...r].forEach((c,i)=>{if(c!=='P')return;bays++;assert.ok(!greenOpen(i,j)||wayAt(i,j),`${i},${j}`);assert.ok(SIDES.some(([a,b])=>'=.'.includes(planAt(i+a,j+b))&&planAt(i+a,j+b)!==' ')||SIDES.some(([a,b])=>planAt(i+a,j+b)==='P'),`${i},${j}`);}));assert.ok(bays>=140,String(bays));
 });

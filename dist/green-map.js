@@ -19,18 +19,18 @@ export const greenRandom=seed=>{let s=(seed*2654435761>>>0)||1;return ()=>{s^=s<
 // w the deep end of the hollow
 export const GREEN_PLAN=Object.freeze([
  '              ll=sfffsf,.PPPPPPPPPPPP.=....................=  ',
- '            llll=pppppp================ggfgfgggfKKKKKKK,,,,== ',
- '        llllllll=pppppp=,,PPP.PPPPPP=.=gggggggggKKKKKKK,,,,==,',
+ '            llll=pppppp================fffffgggfKKKKKKK,,,,== ',
+ '        llllllll=pppppp=,,PPP.PPPPPP=.=fgggggggfKKKKKKK,,,,==,',
  '      llllllllll=ppppp=.,,,,,.,,,,,,,.=fggggggggKKKKKKK,,,,===',
- '     lllllllllll=ppppf=.22222.........=ggggggggggggggggggg,===',
+ '     lllllllllll=ppppf=.22222.........=fgggggggggggggggggg,===',
  '    lllllllllll===fppp.,2222222222222.=fggggggggggggg,,,,gg===',
  '   llllllllllll===ppp=.,PPPPP22222222.=ggggggggg,,,,ggggggg===',
  '  lllllllllllll===pfp========.fffffsf.=fgggggggg,,,,,,,,,,g===',
- ' llllllllllllll===pp=.........pppp,,,.=gggggggggggggggg,,,g==,',
+ ' llllllllllllll===pp=.........pppp,,,.=fggggggggggggggg,,,g==,',
  ' lllHHlllllllll===pp=.,222222.........=fggggggggfKKKKK=======,',
- ' llllllllllllll==,,,.,s22222222222222.=ggggggggggKKKKK=======,',
+ ' llllllllllllll==,,,.,s22222222222222.=fggggggggfKKKKK=======,',
  ' llllllllllllll==,,=.=,22222222222222.=fgggggggggKKKKKss,====,',
- 'lllllllllllllll==,,=,,=,PPPPP22222222.=gggggggggg==,,,,,,====,',
+ 'lllllllllllllll==,,=,,=,PPPPP22222222.=fgggggggfg==,,,,,,====,',
  'llllllllllllll===,,....==========pppff=gfgggggggg==,,,,ss====,',
  'llllllllllllll=====.s33.=PPPPPPP.ppp,.=gg..................==s',
  'llllllllllllll==,,=.f33.=........ppp,..============....==..===',
@@ -75,10 +75,10 @@ export const GREEN_PLAN=Object.freeze([
  '                  =ff,,,,,,,,,ffwwwf=P...77.=P7777.7777777,.=,',
  '                  =,ffffffffffffffff=f...77.=P7777.7777777,.=,',
  '                  =....................ff77..,PPPf.fPPPPPPP.=,',
- '                  ==gggggggfgfgGGGGGgg,.f77.=====p.========.=,',
+ '                  ==ggggggffffgGGGGGgg,.f77.=====p.========.=,',
  '                  ,=gggggggggggGGGGGgg,p....................=,',
- '                  ==gggggfgggggGGGGGgg.======,..............==',
- '                   =.ggggggggggfgggggg.hhf88.=.888.8888888..=,',
+ '                  ==gggfgffggggGGGGGgg.======,..............==',
+ '                   =.gggggggfggfgggggg.hhf88.=.888.8888888..=,',
  '                  ==.gSSSSSSSSSoooooog.hhs88.=.888.8888888,.=,',
  '                  ,=.gSSSSSSSSSooqqqog.,,s88.=.....,fPPPPPP.=,',
  '                  ==.gSSyyyyySSooqqqog.hhs88.=P..pp.p======.=,',
@@ -86,12 +86,12 @@ export const GREEN_PLAN=Object.freeze([
  '                  ==.gcccccccccoooooog.,,s88,=P88888,.......=,',
  '                  ==.gccccccccccgggggg.hhs88,=P88888888888,.=,',
  '                  =..ggggggggggggggggf.hh,88,==PPPPs888888,.=.',
- '                  ==.ggggggggggggggggg.,,,88========pfppfpf.=,',
- '                  ==.ggggggggggggggggg.,,....PPPPs,,.....pp.=,',
- '                  ==.ggggggggggggggggg.,,........,LLfpppp...=,',
- '                  ==.ggggggggggggggggg.,,.=888888,LLpppppp..=,',
- '                  ==.gggggggggggggggfg.,,.=888888.LL..ppp.f.=,',
- '                   =.ggggfggggfggggfgg.,,.=ff,,,,,,=fp.f.fp.=,',
+ '                  ==.gfggggggggggggggf.,,,88========pfppfpf.=,',
+ '                  ==.gfggggggggggggggf.,,....PPPPs,,.....pp.=,',
+ '                  ==.ggfgggggggggggggg.,,........,LLfpppp...=,',
+ '                  ==.gfggggggggggggggg.,,.=888888,LLpppppp..=,',
+ '                  ==.gfggggggggggggffg.,,.=888888.LL..ppp.f.=,',
+ '                   =.gfgffffgffgggfffg.,,.=ff,,,,,,=fp.f.fp.=,',
  '                   =,,................=.,...................=,',
  '                   ========================================== '
 ]);
@@ -302,7 +302,7 @@ reach=greenReach();
 // Corners that nobody can reach are not ground at all: they fill with thicket.
 // Trees on the corners between four cells: the avenue of the greenway and the street trees, again from the photograph. Nobody walks
 // over a corner, so they take no cell and close no way. One row of corners each: the row, then the columns.
-export const greenCorners=Object.freeze('0:17,20,22,39,41,46 1:14 2:38 3:21,39 4:38 6:19,58 7:14,17,38 8:19,39,58 9:14,37 10:21,38,54 11:39 12:14 13:32,38,55,57 15:38,44 16:37,39 17:38,55 18:37 19:31,38 20:37 21:38 22:14,37,51 23:29 25:37 26:38 27:37 28:38 29:25 30:15,55 31:40,42 32:19 34:41,44,46 39:25,32,47 41:58 42:37,39 43:19,38 44:36,44,58 45:37,48 46:34 47:26 50:33,35 52:46 54:37 55:35 56:22,24,26,28,37,51,58 58:42 59:26 61:19 62:58 63:24,50 65:19 67:19,22,37 68:48,51,55,58 70:52 71:22,58 73:22,24,26,29,35,42,51,54,56'.split(' ').flatMap(s=>{const [j,v]=s.split(':');return v.split(',').map(i=>{const list=TREES[seasonAt(+i,+j)];return Object.freeze({i:+i,j:+j,kind:list[(i*7+j*3)%list.length],street:[[0,0],[1,0],[0,1],[1,1]].some(([a,b])=>planAt(+i+a,+j+b)==='=')});});}));
+export const greenCorners=Object.freeze('0:17,20,22,46 1:14 3:21 6:19,58 7:14,17,37 8:19,58 9:14,37 10:21,54 12:14 13:32,38,55,57 15:38,44 16:37,39 17:38,55 18:37 19:31,38 20:37 21:38 22:14,37,51 23:29 25:37 26:38 27:37 28:38 29:25 30:15,55 31:40,42 32:19 34:41,44,46 39:25,32,47 41:58 42:37,39 43:19,38 44:36,44,58 45:37,48 46:34 47:26 50:33,35 52:46 54:37 55:35 56:22,25,29,37,51,58 58:42 59:26 61:19 62:58 63:24,50 65:19 67:19,22 68:48,51,55,58 70:52 71:58 73:23,27,42,51,54,56 74:25'.split(' ').flatMap(s=>{const [j,v]=s.split(':');return v.split(',').map(i=>{const list=TREES[seasonAt(+i,+j)];return Object.freeze({i:+i,j:+j,kind:list[(i*7+j*3)%list.length],street:[[0,0],[1,0],[0,1],[1,1]].some(([a,b])=>planAt(+i+a,+j+b)==='=')});});}));
 export const greenThickets=[];
 for(let j=0;j<76;j++)for(let i=0;i<62;i++)if(clear(i,j)&&!reach.has(key(i,j)))greenThickets.push([i,j]);
 export const greenOpen=(i,j)=>reach.has(key(i,j));
