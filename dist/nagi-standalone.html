@@ -358,6 +358,7 @@ const FEEL_TABLE=Object.freeze({
  air:{title:'空気の移り変わり',knobs:{
   home:[.7,.1,3,.05,'','はじめの島の空','門をくぐったあと、空の色が変わる速さ'],
   far:[.42,.1,3,.02,'','遠い島の空','区域をまたいだあと、空と光が変わる速さ'],
+  cliff:[90,20,300,5,'秒','崖の空が暮れるまで','雪嶺の崖に着いてから、青い空が夕暮れになりきるまで'],
   dwell:[.6,.1,2,.05,'秒','区域が変わるまで','遠い島で、隣の区域に入ってから曲と名前が変わるまで']
  }},
  words:{title:'言葉',knobs:{
@@ -2482,9 +2483,10 @@ function buildNorthways({box,cone,sphere,branch,quad,tri,height,hex,sceneryBatch
  void cone;
 }
 
-// The last three byways of the north (Issue #21, D038, D040): the evening that stays at the water's edge of the bay, with lamps
+// The evenings (Issue #21, D038, D040, D041). The last three byways of the north: the evening that stays at the water's edge of the bay, with lamps
 // across the water and reeds against the sun; and, back in the daylight of the meadow, a house that lies at anchor in the air
 // with its shadow on the grass. Grid travel only. Its random numbers are its own.
+// And the cliff of the small island, where the sky before the far snow has an hour.
 const NORTHLIGHT=Object.freeze({
  // Along this line of cells it is always evening; so many metres from it the evening begins to thin, and so many away it is day.
  shore:[[4,-21],[4,-25],[6,-29],[9,-30.5],[13,-28],[16,-25],[17.5,-21.7],[24.4,-21.9]],near:11,far:32,
@@ -2495,17 +2497,31 @@ const NORTHLIGHT=Object.freeze({
  boathouses:[[37.4,-171.2,3.9,3.7,'9a8f8c'],[37.6,-165,4.6,4.4,'8b95a0'],[38.6,-158.4,3.9,3.6,'a88f82']],
  // The house in the air: where its middle hangs, how high its deck lies over the grass below, half its length and half its width.
  house:{at:[16.68,-31.5],up:12,hull:[5.4,2.8],roof:[2.3,1.9,3.5]}});
-const az=NORTHLIGHT.sun[0]*Math.PI/180,alt=NORTHLIGHT.sun[1]*Math.PI/180;
-const SUNSET=Object.freeze([-Math.cos(alt)*Math.cos(az),Math.sin(alt),Math.cos(alt)*Math.sin(az)]);
+// The direction of the sun when it stands so many degrees over the sea.
+function sunAt(degrees,out=[0,0,0]){const az=NORTHLIGHT.sun[0]*Math.PI/180,alt=degrees*Math.PI/180;out[0]=-Math.cos(alt)*Math.cos(az);out[1]=Math.sin(alt);out[2]=Math.cos(alt)*Math.sin(az);return out;}
+const SUNSET=Object.freeze(sunAt(NORTHLIGHT.sun[1]));
+// The cliff that looks to the far snow (D041): the one place where the sky knows an hour. Whoever comes finds the blue of the
+// day; whoever stays sees it turn to gold and then to dusk, once, and there it rests. Walking away brings the day back.
+// Middle in cells, metres of the whole sky and metres to the first breath of it. Each hour: how far on (0 to 1), the sky at the
+// horizon and overhead, how much of an evening it is, the height of the sun, and the light on the snow. The first is the day.
+const CLIFF=Object.freeze({at:[-.35,-17.2],near:10,far:29,rest:.5,
+ hours:[[0,null,null,0,21,[1.02,1,.95]],[.5,[.95,.83,.64],[.52,.61,.73],.62,12,[1.12,.94,.68]],[1,[.90,.64,.57],[.37,.39,.58],1,3.2,[1.16,.72,.66]]]});
+function cliffAt(origin,cell){const x0=origin[0]+CLIFF.at[0]*cell,z0=origin[1]+CLIFF.at[1]*cell,{near,far}=CLIFF;
+ return (x,z)=>{const t=Math.max(0,Math.min(1,(far-Math.hypot(x-x0,z-z0))/(far-near)));return t*t*(3-2*t);};}
+// What the sky wants to be: the sky of the district, the hour on the cliff over it, and over both the evening of the bay.
+function skyOver(sky,bay,cliff,hour){
+ const h=Math.max(0,Math.min(1,hour)),k=h<CLIFF.hours[1][0]?0:1,a=CLIFF.hours[k],b=CLIFF.hours[k+1],u=(h-a[0])/(b[0]-a[0]),t=u*u*(3-2*u),mix=(p,q,s)=>p+(q-p)*s,both=(p,q,s)=>p.map((v,i)=>mix(v,q[i],s));
+ const at=n=>both(both(sky[n],both(a[n+1]||sky[n],b[n+1],t),cliff),NORTHLIGHT.sky[n],bay),dusk=cliff*mix(a[3],b[3],t);
+ return {low:at(0),high:at(1),dusk:dusk+(1-dusk)*bay,sun:dusk+bay>0?(dusk*mix(a[4],b[4],t)+bay*NORTHLIGHT.sun[1])/(dusk+bay):CLIFF.hours[0][4],glow:cliff*Math.min(1,h/CLIFF.hours[1][0])**1.5,snow:both(a[5],b[5],t)};
+}
 // How much of an evening it is at a place, from 0 to 1.
 function eveningAt(origin,cell){
  const line=NORTHLIGHT.shore.map(([i,j])=>[origin[0]+i*cell,origin[1]+j*cell]),{near,far}=NORTHLIGHT;
  return (x,z)=>{const t=Math.max(0,Math.min(1,(far-northLine(x,z,line))/(far-near)));return t*t*(3-2*t);};
 }
-const g3=v=>v.map(n=>n.toFixed(5)).join(',');
 // The light of the low sun, for the sky and for whatever mirrors it.
-const sunLight=`uniform float uDusk;const vec3 SUNSET=vec3(${g3(SUNSET)});
-vec3 sunGlow(vec3 ray){float a=max(0.,1.-dot(ray,SUNSET));return vec3(.21,.09,.0)*exp(-a*9.)+vec3(.24,.19,.11)*exp(-a*190.);}
+const sunLight=`uniform float uDusk;uniform vec3 uSun;
+vec3 sunGlow(vec3 ray){float a=max(0.,1.-dot(ray,uSun));return vec3(.21,.09,.0)*exp(-a*9.)+vec3(.24,.19,.11)*exp(-a*190.);}
 `;
 // Lamps: windows whose red goes beyond one. By day they are glass, in the evening somebody is at home. Each lays a broken road
 // of light on the water below it.
@@ -2513,7 +2529,7 @@ const LAMP=[1.99,.77,.40];
 const lampsOf=origin=>NORTHLIGHT.boathouses.flatMap(([x,z,w,d],n)=>(n===1?[-1.2,1.2]:[0]).map(o=>[origin[0]+x+w/2,1.25+1.35,origin[1]+z+o]));
 const eveningWater=origin=>`vec3 eveningWater(vec3 col,vec3 p,vec3 ray,float wave,float ripple){
  float flat_=max(.001,length(ray.xz));vec2 d=ray.xz/flat_;
- float along=dot(d,normalize(SUNSET.xz)),low=1.-smoothstep(.05,.34,abs(ray.y));
+ float along=dot(d,normalize(uSun.xz)),low=1.-smoothstep(.05,.34,abs(ray.y));
  col*=mix(vec3(1.),vec3(.98,.88,.88),uDusk);
  col+=uDusk*vec3(.95,.52,.24)*low*(smoothstep(.93,1.,along+.012*wave)*(.07+.34*smoothstep(.2,.95,ripple+.5*wave))+.05*smoothstep(.3,1.,along));
  float lit=0.;
@@ -2632,7 +2648,7 @@ const ROOTS=NORTHWAYS.roots.map((n,k)=>GRID_ORIGIN[k]+n*CELL);
 const vs=`attribute vec3 aP,aN,aC;uniform mat4 uVP;uniform vec3 uOffset,uEye;uniform float uYaw,uRoll,uTime,uWater;varying vec3 vC,vN,vP;varying float vD;void main(){float c=cos(uYaw),s=sin(uYaw),cr=cos(uRoll),sr=sin(uRoll);mat3 r=mat3(c,0.,-s,0.,1.,0.,s,0.,c)*mat3(cr,sr,0.,-sr,cr,0.,0.,0.,1.);vec3 p=r*aP+uOffset;if(uWater>.5)p.y+=.055*sin(p.x*.35+uTime*.45)+.04*cos(p.z*.46-uTime*.38);vP=p;vN=r*aN;vC=aC;vD=length(p-uEye);gl_Position=uVP*vec4(p,1.);}`;
 const fs=`precision highp float;
 varying vec3 vC,vN,vP;varying float vD;
-uniform float uTime,uWater,uFogScale,uShade;uniform vec3 uFog,uEye,uMoon,uZenith;
+uniform float uTime,uWater,uFogScale,uShade;uniform vec3 uFog,uEye,uMoon,uZenith;uniform vec4 uSnow;
 ${cloudShade}
 ${bowlShade(...BYWAYS.bowl.map((n,k)=>GRID_ORIGIN[k]+n*CELL))}
 ${leafShade(...ROOTS,terrainHeight(...ROOTS)+5.2)}
@@ -2663,8 +2679,10 @@ void main(){
   col=mix(vec3(.62,.69,.70),vC-vec3(1.,0.,0.),uDusk);
  }else{
   col+=mix((uZenith-vec3(.42,.42,.36))*.078,vec3(.016,.012,.005),facing);
+  // The far snow in the light of the hour (D041): the slopes to the west take it, the others keep a blue shade.
+  if(uSnow.a>0.){vec3 n=normalize(vN);if(n.z<0.)n=-n;float lit=smoothstep(-.12,.62,dot(n,normalize(vec3(uSun.x,.3,uSun.z))));col=mix(col,vC*mix(vec3(.60,.66,.84),uSnow.rgb,lit),uSnow.a);}
   // Towards the low sun things show their dark side; what it shines upon turns warm.
-  if(uDusk>0.){float a=max(0.,dot(normalize(vP-uEye),SUNSET));a*=a*a;col*=mix(vec3(1.),mix(vec3(1.07,.95,.85),vec3(.55,.47,.51),a),uDusk);}
+  if(uDusk>0.){float a=max(0.,dot(normalize(vP-uEye),uSun));a*=a*a;col*=mix(vec3(1.),mix(vec3(1.07,.95,.85),vec3(.55,.47,.51),a),uDusk);}
  }
  if(uShade>0.)col*=1.-uShade*max(max(cloudShade(vP.xz,uTime),1.3*houseShade(vP)),max(1.5*bowlShade(vP),2.1*leafShade(vP,uTime)));
  float d=vD*uFogScale;
@@ -2674,7 +2692,7 @@ void main(){
 }`;
 function shader(type,source){const sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh;}
 function program(v,f){const p=gl.createProgram();gl.attachShader(p,shader(gl.VERTEX_SHADER,v));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));return p;}
-const prog=program(vs,fs),loc={};for(const n of ['uVP','uOffset','uEye','uYaw','uRoll','uTime','uWater','uFog','uFogScale','uShade','uMoon','uZenith','uDusk'])loc[n]=gl.getUniformLocation(prog,n);
+const prog=program(vs,fs),loc={};for(const n of ['uVP','uOffset','uEye','uYaw','uRoll','uTime','uWater','uFog','uFogScale','uShade','uMoon','uZenith','uDusk','uSun','uSnow'])loc[n]=gl.getUniformLocation(prog,n);
 const attrs=['aP','aN','aC'].map(n=>gl.getAttribLocation(prog,n));
 const skyProg=program(`attribute vec2 a;varying vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,.9999,1.);}`,`precision highp float;varying vec2 v;uniform float yaw,aspect,tanHalfFov,skyStars,skyClouds,skyShift,skyZoom;uniform vec2 skyAnchor;uniform vec3 moonDirection,skyLow,skyHigh;
 ${sunLight}void main(){
@@ -2704,10 +2722,10 @@ ${sunLight}void main(){
  float marks=.018*sin(dot(ray,vec3(160.,90.,40.)))*sin(dot(ray,vec3(30.,120.,170.)));
  col=mix(col,vec3(.93,.906,.815)-marks,disc);
  col+=vec3(.012,.01,.004)*exp(-max(0.,1.-alignment)*1800.)+vec3(.026,.022,.013)*exp(-max(0.,1.-alignment)*130.);
- if(uDusk>0.){col+=uDusk*sunGlow(ray);col=mix(col,vec3(1.,.985,.90),uDusk*smoothstep(.99965,.99977,dot(ray,SUNSET)));}
+ if(uDusk>0.){col+=uDusk*sunGlow(ray);col=mix(col,vec3(1.,.985,.90),uDusk*smoothstep(.99965,.99977,dot(ray,uSun)));}
  gl_FragColor=vec4(col,1.);
 }`);
-const skyLoc=Object.fromEntries(['yaw','aspect','tanHalfFov','skyShift','skyZoom','skyAnchor','moonDirection','skyLow','skyHigh','skyStars','skyClouds','uDusk'].map(n=>[n,gl.getUniformLocation(skyProg,n)]));
+const skyLoc=Object.fromEntries(['yaw','aspect','tanHalfFov','skyShift','skyZoom','skyAnchor','moonDirection','skyLow','skyHigh','skyStars','skyClouds','uDusk','uSun'].map(n=>[n,gl.getUniformLocation(skyProg,n)]));
 const skyBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
 let seed=12815;function random(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;}const rnd=(a,b)=>a+(b-a)*random();
 const hex=s=>{const n=parseInt(s.replace('#',''),16);return[n>>16&255,n>>8&255,n&255].map(x=>x/255)};
@@ -3722,10 +3740,11 @@ function render(dt=0){
   return;
  }
  drawnVertices=0;drawCalls=0;gl.disable(gl.DEPTH_TEST);gl.useProgram(skyProg);gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf);const a=gl.getAttribLocation(skyProg,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
- gl.uniform1f(skyLoc.yaw,camera.yaw);gl.uniform1f(skyLoc.aspect,canvas.width/canvas.height);gl.uniform1f(skyLoc.tanHalfFov,Math.tan(CAMERA_FOV*Math.PI/360));gl.uniform1f(skyLoc.skyShift,portraitShift());gl.uniform1f(skyLoc.skyZoom,zoomScale());gl.uniform2f(skyLoc.skyAnchor,viewAnchor[0],viewAnchor[1]);gl.uniform3fv(skyLoc.moonDirection,MOON_DIRECTION);gl.uniform3fv(skyLoc.skyLow,skyMood.low);gl.uniform3fv(skyLoc.skyHigh,skyMood.high);gl.uniform1f(skyLoc.skyStars,skyMood.stars);gl.uniform1f(skyLoc.uDusk,skyMood.dusk);gl.uniform1f(skyLoc.skyClouds,skyMood.clouds);gl.drawArrays(gl.TRIANGLES,0,3);
- gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);gl.uniformMatrix4fv(loc.uVP,false,vp());gl.uniform3f(loc.uEye,camera.x,camera.y,camera.z);gl.uniform1f(loc.uTime,reduced?0:time);gl.uniform3fv(loc.uFog,skyMood.low);gl.uniform3fv(loc.uMoon,MOON_DIRECTION);gl.uniform3fv(loc.uZenith,skyMood.high);gl.uniform1f(loc.uDusk,skyMood.dusk);
+ gl.uniform1f(skyLoc.yaw,camera.yaw);gl.uniform1f(skyLoc.aspect,canvas.width/canvas.height);gl.uniform1f(skyLoc.tanHalfFov,Math.tan(CAMERA_FOV*Math.PI/360));gl.uniform1f(skyLoc.skyShift,portraitShift());gl.uniform1f(skyLoc.skyZoom,zoomScale());gl.uniform2f(skyLoc.skyAnchor,viewAnchor[0],viewAnchor[1]);gl.uniform3fv(skyLoc.moonDirection,MOON_DIRECTION);gl.uniform3fv(skyLoc.skyLow,skyMood.low);gl.uniform3fv(skyLoc.skyHigh,skyMood.high);gl.uniform1f(skyLoc.skyStars,skyMood.stars);gl.uniform1f(skyLoc.uDusk,skyMood.dusk);gl.uniform3fv(skyLoc.uSun,sunAt(skyMood.sun,sunNow));gl.uniform1f(skyLoc.skyClouds,skyMood.clouds);gl.drawArrays(gl.TRIANGLES,0,3);
+ gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);gl.uniformMatrix4fv(loc.uVP,false,vp());gl.uniform3f(loc.uEye,camera.x,camera.y,camera.z);gl.uniform1f(loc.uTime,reduced?0:time);gl.uniform3fv(loc.uFog,skyMood.low);gl.uniform3fv(loc.uMoon,MOON_DIRECTION);gl.uniform3fv(loc.uZenith,skyMood.high);gl.uniform1f(loc.uDusk,skyMood.dusk);gl.uniform3fv(loc.uSun,sunNow);
  // The far snow ridge keeps its shape through a thinner haze; everything else uses the ordinary fog.
- gl.uniform1f(loc.uShade,0);gl.uniform1f(loc.uFogScale,.32);draw(mountains);gl.uniform1f(loc.uFogScale,skyMood.fog);
+ // Before the cliff that haze lifts as the light turns, and the snow stands out in gold and rose.
+ gl.uniform1f(loc.uShade,0);gl.uniform1f(loc.uFogScale,.32-.17*skyMood.glow);gl.uniform4f(loc.uSnow,...skyMood.snow,skyMood.glow);draw(mountains);gl.uniform4f(loc.uSnow,1,1,1,0);gl.uniform1f(loc.uFogScale,skyMood.fog);
  // The shadows of the clouds cross the land and the sea of grid travel (D036); the clouds themselves have none.
  if(GRID_MODE)gl.uniform1f(loc.uShade,CLOUD_SHADE);
  draw(distant);draw(sea,DRAW_ORIGIN,0,1);for(const chunk of terrainChunks)if(visible(chunk))draw(chunk);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-1);for(const chunk of roadChunks)if(visible(chunk))draw(chunk);gl.disable(gl.POLYGON_OFFSET_FILL);draw(foam);
@@ -3792,8 +3811,10 @@ if(GRID_MODE){
  });
 }
 const areaRegionAt=(x,z)=>{const [i,j]=cellIndex(x,z);return areaRegions.get(areaKey(i,j))||SHORE_REGION;};
-const evening=eveningAt(GRID_ORIGIN,CELL);
-const regionTracker=new RegionTracker(GRID_MODE?.45:.7,GRID_MODE?(x,z,current)=>watariHere(x,z,current)||areaRegionAt(x,z):undefined),skyMood={low:new Float32Array(SHORE_REGION.sky[0]),high:new Float32Array(SHORE_REGION.sky[1]),fog:1,stars:0,clouds:0,dusk:0},announcedRegions=new Set();
+const evening=eveningAt(GRID_ORIGIN,CELL),cliff=cliffAt(GRID_ORIGIN,CELL),sunNow=new Float32Array(3);
+// How far the hour has gone on the cliff, 0 to 1. It runs only while one is there, and nobody writes it down.
+let cliffHour=0;
+const regionTracker=new RegionTracker(GRID_MODE?.45:.7,GRID_MODE?(x,z,current)=>watariHere(x,z,current)||areaRegionAt(x,z):undefined),skyMood={low:new Float32Array(SHORE_REGION.sky[0]),high:new Float32Array(SHORE_REGION.sky[1]),fog:1,stars:0,clouds:0,dusk:0,sun:CLIFF.hours[0][4],glow:0,snow:[1,1,1]},announcedRegions=new Set();
 let music=null;
 function announceRegion(region){if(!announcedRegions.has(region.id)&&showNotice('place','region:'+region.id,region.name,region.en,FEEL.words.place))announcedRegions.add(region.id);}
 function updateRegion(dt){
@@ -3807,9 +3828,14 @@ function updateRegion(dt){
  if(entered){music?.play(region.track);if(entered!==SHORE_REGION&&!entered.quiet&&!announcedRegions.has(entered.id)&&showNotice('place','region:'+entered.id,entered.name,entered.en,FEEL.words.place))announcedRegions.add(entered.id);}
  const k=1-Math.exp(-dt*FEEL.air.home);
  // At the water's edge of the northern bay it is always evening (D040), and nowhere else: it comes and goes with one's steps.
- const dusk=GRID_MODE&&!region.id.startsWith('watari')?evening(player.x,player.z):0,sky=(n,i)=>region.sky[n][i]+(NORTHLIGHT.sky[n][i]-region.sky[n][i])*dusk;
- for(let i=0;i<3;i++){skyMood.low[i]+=(sky(0,i)-skyMood.low[i])*k;skyMood.high[i]+=(sky(1,i)-skyMood.high[i])*k;}
- skyMood.dusk+=(dusk-skyMood.dusk)*k;if(dusk===0&&skyMood.dusk<.002)skyMood.dusk=0;
+ // On the cliff before the snow the hour goes on while one stays (D041). With reduced motion it rests in the gold.
+ const home=GRID_MODE&&!region.id.startsWith('watari'),bay=home?evening(player.x,player.z):0,high=home?cliff(player.x,player.z):0;
+ cliffHour=high===0?0:reduced?CLIFF.rest:Math.min(1,cliffHour+dt/FEEL.air.cliff);
+ const want=skyOver(region.sky,bay,high,cliffHour);
+ for(let i=0;i<3;i++){skyMood.low[i]+=(want.low[i]-skyMood.low[i])*k;skyMood.high[i]+=(want.high[i]-skyMood.high[i])*k;skyMood.snow[i]+=(want.snow[i]-skyMood.snow[i])*k;}
+ // The sun is set in its place while nobody can see it, and an evening that fades away takes its sun with it, where it stood.
+ if(want.dusk>0)skyMood.sun=skyMood.dusk===0?want.sun:skyMood.sun+(want.sun-skyMood.sun)*k;
+ for(const n of ['dusk','glow']){skyMood[n]+=(want[n]-skyMood[n])*k;if(want[n]===0&&skyMood[n]<.002)skyMood[n]=0;}
  skyMood.fog+=((region.fogScale??1)-skyMood.fog)*k;skyMood.stars+=((region.stars??0)-skyMood.stars)*k;skyMood.clouds+=((region.id.startsWith('watari')?1:0)-skyMood.clouds)*k;
  music?.tick();
 }
@@ -8507,7 +8533,7 @@ function goAshore(next,to){
   // Off the ferry at the landing, off the bus on the grass beside its stop, or off the little sail on the shore by it.
   const [i,j]=RIDES[STAGES[from]?.by]?.back||[0,0];
   walker=homeWalker;Object.assign(walker,{i,j,heading:0,action:null,carry:null,cooldown:0,rest:0,speed:0,yaw:0});[walker.x,walker.z]=walker.center(i,j);walker.y=walker.eyeHeight(walker.x,walker.z);
-  regionTracker.current=SHORE_REGION;regionTracker.candidate=null;skyMood.low.set(SHORE_REGION.sky[0]);skyMood.high.set(SHORE_REGION.sky[1]);skyMood.fog=1;skyMood.stars=skyMood.clouds=skyMood.dusk=0;
+  regionTracker.current=SHORE_REGION;regionTracker.candidate=null;skyMood.low.set(SHORE_REGION.sky[0]);skyMood.high.set(SHORE_REGION.sky[1]);skyMood.fog=1;skyMood.stars=skyMood.clouds=skyMood.dusk=skyMood.glow=0;
  }
  touched=walker.i+','+walker.j;activeCommand=bumpedCommand=bumpedAt=null;pendingCommands=[];lookYaw=0;zoomLevel=zoomSpeed=0;viewFov=CAMERA_FOV;berthReady=0;berthHinted=null;automapKey=null;
  Object.assign(player,{x:walker.x,y:walker.y,z:walker.z,yaw:walker.yaw});resetCameraHistory();

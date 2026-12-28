@@ -1,8 +1,8 @@
-// The last byways of the north (Issue #21, D040), built on paper: where it is evening and where it never is, the lamps across the
+// The last byways of the north and the hour on the cliff (Issue #21, D040, D041), built on paper: where it is evening and where it never is, the lamps across the
 // water, the reeds before the sun, and the house in the air with the shadow it really would throw.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {NORTHLIGHT,SUNSET,LAMP,REEDS,eveningAt,sunLight,eveningWater,houseAt,houseShade,buildNorthlight} from '../dist/northlight.js';
+import {NORTHLIGHT,SUNSET,LAMP,REEDS,CLIFF,eveningAt,cliffAt,skyOver,sunAt,sunLight,eveningWater,houseAt,houseShade,buildNorthlight} from '../dist/northlight.js';
 import {NORTHWAYS,buildNorthways} from '../dist/northways.js';
 import {BYWAYS,SHADOW} from '../dist/byways.js';
 import {CELL,GRID_ORIGIN} from '../dist/grid.js';
@@ -10,6 +10,7 @@ import {height,terrainHeight,walkable} from '../dist/terrain.js';
 import {cellCentre,onPaper,steps} from './paper.js';
 const made=onPaper(buildNorthlight),rock=onPaper(buildNorthways),evening=eveningAt(GRID_ORIGIN,CELL),dusk=(i,j)=>evening(...cellCentre(i,j)),open=steps(rock.solids,[-8,26,-39,-18]);
 const eyeAt=(i,j)=>{const [x,z]=cellCentre(i,j);return [x,height(x,z)+1.63,z];};
+const DAY=[[.80,.86,.85],[.56,.68,.79]];
 // What a straight look meets first among these faces, as a distance; Infinity when it meets nothing.
 function look([x,y,z],[dx,dy,dz],faces){
  let best=Infinity;const l=Math.hypot(dx,dy,dz),d=[dx/l,dy/l,dz/l];
@@ -31,7 +32,9 @@ test('it is evening at the edge of the bay, and the rest of the island keeps its
 });
 test('one low sun over the western shore, the same for the sky, the water and the reeds',()=>{
  assert.ok(Math.abs(Math.hypot(...SUNSET)-1)<1e-9&&SUNSET[0]<-.9&&SUNSET[1]>.08&&SUNSET[1]<.2);
- assert.ok(sunLight.includes(`const vec3 SUNSET=vec3(${SUNSET.map(v=>v.toFixed(5)).join(',')})`));
+ // Every shader takes it from one number, and in the evening of the bay that number is this sun.
+ assert.ok(sunLight.includes('uniform vec3 uSun;')&&!sunLight.includes('SUNSET')&&!eveningWater(GRID_ORIGIN).includes('SUNSET'));
+ const bay=skyOver(DAY,1,0,0);assert.deepEqual(sunAt(bay.sun),[...SUNSET]);assert.deepEqual([bay.low,bay.high,bay.dusk,bay.glow],[[...NORTHLIGHT.sky[0]],[...NORTHLIGHT.sky[1]],1,0]);
  // From the beach and from the stones one looks straight into it; the reeds stand close beside it, and on the last stone before it.
  const nearSun=(i,j)=>{const e=eyeAt(i,j);return made.faces.filter(f=>f.every(p=>Math.hypot(p[0]-e[0],p[2]-e[2])<30)).flat().map(p=>{const d=p.map((v,k)=>v-e[k]);return Math.acos((d[0]*SUNSET[0]+d[1]*SUNSET[1]+d[2]*SUNSET[2])/Math.hypot(...d))*180/Math.PI;}).reduce((a,b)=>Math.min(a,b),180);};
  for(const [i,j] of [[17,-23],[17,-24],[21,-23]])assert.equal(look(eyeAt(i,j),SUNSET,[...rock.faces,...made.faces]),Infinity,'no sun at '+[i,j]);
@@ -74,4 +77,33 @@ test('the house hangs over the meadow, and its shadow is the one it would throw'
  assert.ok(dark*.36>25&&dark*.36<75,'a shadow of '+dark*.36+' square metres');assert.ok((all-same)/dark<.12,`${all-same} of ${dark} spots differ`);
  // One walks from the light into it.
  const on=[];for(let j=-34;j<=-30;j++)for(let i=14;i<=20;i++)if(shaded(...cellCentre(i,j)))on.push([i,j]);assert.ok(on.length>0&&on.length<=3&&on.every(([i,j])=>[[1,0],[-1,0]].some(([k])=>open.has(i+','+j+'>'+(i+k)+','+j))),'shaded cells: '+on);
+});
+
+test('only the cliff before the snow knows an hour: a handful of cells, reached by the road',()=>{
+ const cliff=cliffAt(GRID_ORIGIN,CELL),here=(i,j)=>cliff(...cellCentre(i,j));
+ for(const [i,j] of [[-1,-17],[-1,-16],[0,-16],[0,-17],[0,-18],[-1,-18]])assert.ok(here(i,j)>.99,`${[i,j]}: ${here(i,j)}`);
+ for(const [i,j] of [[0,0],[-1,-13],[2,-13],[0,-22],BYWAYS.hut,BYWAYS.bowl,NORTHWAYS.lookout,NORTHWAYS.roots,...NORTHWAYS.views,[17,-23],[21,-23],[4,-22]])assert.equal(here(i,j),0,'the hour goes on at '+[i,j]);
+ let some=0,most=0;for(let j=-130;j<=5;j++)for(let i=-53;i<=161;i++){if(!walkable(...cellCentre(i,j)))continue;const v=here(i,j);if(v>0)some++;if(v>.5)most++;
+  for(const [a,b] of [[1,0],[0,1]])assert.ok(Math.abs(v-here(i+a,j+b))<.6,'sudden at '+[i,j]);}
+ assert.ok(some<=44&&most<=24,`the sky turns on ${some} cells, mostly on ${most}`);
+});
+test('the sky over the cliff goes from the blue of the day through gold to dusk, once and without a jump',()=>{
+ // Away from the cliff no hour matters, and whoever arrives finds the day as it is everywhere.
+ for(const h of [0,.3,1]){const far=skyOver(DAY,0,0,h);assert.deepEqual([far.low,far.high,far.dusk,far.glow],[...DAY,0,0]);}
+ const first=skyOver(DAY,0,1,0);assert.deepEqual([first.low,first.high,first.dusk,first.glow],[...DAY,0,0]);
+ const light=c=>.3*c[0]+.59*c[1]+.11*c[2],all=Array.from({length:201},(_,n)=>skyOver(DAY,0,1,n/200));
+ for(let n=1;n<all.length;n++){const a=all[n-1],b=all[n];
+  for(const k of ['low','high','snow'])b[k].forEach((v,i)=>assert.ok(Math.abs(v-a[k][i])<.01,k+' jumps at '+n/200));
+  assert.ok(b.sun<=a.sun&&a.sun-b.sun<.2&&b.dusk>=a.dusk&&b.dusk-a.dusk<.02&&b.glow>=a.glow&&b.glow-a.glow<.02,'at '+n/200);}
+ const [day,gold,dusk]=[all[0],all[100],all[200]];
+ assert.ok(day.low[2]>=day.low[0]&&day.high[2]>day.high[0]+.15,'the day is blue');
+ assert.ok(gold.low[0]>gold.low[1]&&gold.low[1]>gold.low[2]+.12&&light(gold.low)>light(dusk.low)+.08,'then gold');
+ assert.ok(dusk.low[0]>dusk.low[1]+.2&&dusk.high[2]>dusk.high[0]+.15&&light(dusk.high)<light(day.high)-.2,'then dusk, violet overhead');
+ // The sun is still over the sea at the end: nobody is left in the dark.
+ assert.ok(dusk.sun>2&&light(dusk.low)>.6);
+ // The light on the snow follows: hardly any colour by day, then gold, then rose.
+ assert.ok(Math.max(...day.snow)-Math.min(...day.snow)<.1&&gold.snow[0]-gold.snow[2]>.35&&gold.snow[1]-gold.snow[2]>.2&&dusk.snow[0]-dusk.snow[1]>.35);
+ // Walking from the cliff over to the evening of the bay the two skies change hands without a jump.
+ let was=skyOver(DAY,0,1,1);for(let n=1;n<=100;n++){const now=skyOver(DAY,n/100,1-n/100,1);for(const k of ['low','high'])now[k].forEach((v,i)=>assert.ok(Math.abs(v-was[k][i])<.02));assert.ok(Math.abs(now.sun-was.sun)<.2&&now.sun>=dusk.sun-1e-9&&now.sun<=NORTHLIGHT.sun[1]+1e-9);was=now;}
+ assert.ok(CLIFF.rest>.3&&CLIFF.rest<.7);
 });

@@ -1,6 +1,7 @@
-// The last three byways of the north (Issue #21, D038, D040): the evening that stays at the water's edge of the bay, with lamps
+// The evenings (Issue #21, D038, D040, D041). The last three byways of the north: the evening that stays at the water's edge of the bay, with lamps
 // across the water and reeds against the sun; and, back in the daylight of the meadow, a house that lies at anchor in the air
 // with its shadow on the grass. Grid travel only. Its random numbers are its own.
+// And the cliff of the small island, where the sky before the far snow has an hour.
 const {bywayKit,SHADOW}=await import('./byways.js'+new URL(import.meta.url).search);
 const {northLine}=await import('./northland.js'+new URL(import.meta.url).search);
 export const NORTHLIGHT=Object.freeze({
@@ -13,17 +14,31 @@ export const NORTHLIGHT=Object.freeze({
  boathouses:[[37.4,-171.2,3.9,3.7,'9a8f8c'],[37.6,-165,4.6,4.4,'8b95a0'],[38.6,-158.4,3.9,3.6,'a88f82']],
  // The house in the air: where its middle hangs, how high its deck lies over the grass below, half its length and half its width.
  house:{at:[16.68,-31.5],up:12,hull:[5.4,2.8],roof:[2.3,1.9,3.5]}});
-const az=NORTHLIGHT.sun[0]*Math.PI/180,alt=NORTHLIGHT.sun[1]*Math.PI/180;
-export const SUNSET=Object.freeze([-Math.cos(alt)*Math.cos(az),Math.sin(alt),Math.cos(alt)*Math.sin(az)]);
+// The direction of the sun when it stands so many degrees over the sea.
+export function sunAt(degrees,out=[0,0,0]){const az=NORTHLIGHT.sun[0]*Math.PI/180,alt=degrees*Math.PI/180;out[0]=-Math.cos(alt)*Math.cos(az);out[1]=Math.sin(alt);out[2]=Math.cos(alt)*Math.sin(az);return out;}
+export const SUNSET=Object.freeze(sunAt(NORTHLIGHT.sun[1]));
+// The cliff that looks to the far snow (D041): the one place where the sky knows an hour. Whoever comes finds the blue of the
+// day; whoever stays sees it turn to gold and then to dusk, once, and there it rests. Walking away brings the day back.
+// Middle in cells, metres of the whole sky and metres to the first breath of it. Each hour: how far on (0 to 1), the sky at the
+// horizon and overhead, how much of an evening it is, the height of the sun, and the light on the snow. The first is the day.
+export const CLIFF=Object.freeze({at:[-.35,-17.2],near:10,far:29,rest:.5,
+ hours:[[0,null,null,0,21,[1.02,1,.95]],[.5,[.95,.83,.64],[.52,.61,.73],.62,12,[1.12,.94,.68]],[1,[.90,.64,.57],[.37,.39,.58],1,3.2,[1.16,.72,.66]]]});
+export function cliffAt(origin,cell){const x0=origin[0]+CLIFF.at[0]*cell,z0=origin[1]+CLIFF.at[1]*cell,{near,far}=CLIFF;
+ return (x,z)=>{const t=Math.max(0,Math.min(1,(far-Math.hypot(x-x0,z-z0))/(far-near)));return t*t*(3-2*t);};}
+// What the sky wants to be: the sky of the district, the hour on the cliff over it, and over both the evening of the bay.
+export function skyOver(sky,bay,cliff,hour){
+ const h=Math.max(0,Math.min(1,hour)),k=h<CLIFF.hours[1][0]?0:1,a=CLIFF.hours[k],b=CLIFF.hours[k+1],u=(h-a[0])/(b[0]-a[0]),t=u*u*(3-2*u),mix=(p,q,s)=>p+(q-p)*s,both=(p,q,s)=>p.map((v,i)=>mix(v,q[i],s));
+ const at=n=>both(both(sky[n],both(a[n+1]||sky[n],b[n+1],t),cliff),NORTHLIGHT.sky[n],bay),dusk=cliff*mix(a[3],b[3],t);
+ return {low:at(0),high:at(1),dusk:dusk+(1-dusk)*bay,sun:dusk+bay>0?(dusk*mix(a[4],b[4],t)+bay*NORTHLIGHT.sun[1])/(dusk+bay):CLIFF.hours[0][4],glow:cliff*Math.min(1,h/CLIFF.hours[1][0])**1.5,snow:both(a[5],b[5],t)};
+}
 // How much of an evening it is at a place, from 0 to 1.
 export function eveningAt(origin,cell){
  const line=NORTHLIGHT.shore.map(([i,j])=>[origin[0]+i*cell,origin[1]+j*cell]),{near,far}=NORTHLIGHT;
  return (x,z)=>{const t=Math.max(0,Math.min(1,(far-northLine(x,z,line))/(far-near)));return t*t*(3-2*t);};
 }
-const g3=v=>v.map(n=>n.toFixed(5)).join(',');
 // The light of the low sun, for the sky and for whatever mirrors it.
-export const sunLight=`uniform float uDusk;const vec3 SUNSET=vec3(${g3(SUNSET)});
-vec3 sunGlow(vec3 ray){float a=max(0.,1.-dot(ray,SUNSET));return vec3(.21,.09,.0)*exp(-a*9.)+vec3(.24,.19,.11)*exp(-a*190.);}
+export const sunLight=`uniform float uDusk;uniform vec3 uSun;
+vec3 sunGlow(vec3 ray){float a=max(0.,1.-dot(ray,uSun));return vec3(.21,.09,.0)*exp(-a*9.)+vec3(.24,.19,.11)*exp(-a*190.);}
 `;
 // Lamps: windows whose red goes beyond one. By day they are glass, in the evening somebody is at home. Each lays a broken road
 // of light on the water below it.
@@ -31,7 +46,7 @@ export const LAMP=[1.99,.77,.40];
 const lampsOf=origin=>NORTHLIGHT.boathouses.flatMap(([x,z,w,d],n)=>(n===1?[-1.2,1.2]:[0]).map(o=>[origin[0]+x+w/2,1.25+1.35,origin[1]+z+o]));
 export const eveningWater=origin=>`vec3 eveningWater(vec3 col,vec3 p,vec3 ray,float wave,float ripple){
  float flat_=max(.001,length(ray.xz));vec2 d=ray.xz/flat_;
- float along=dot(d,normalize(SUNSET.xz)),low=1.-smoothstep(.05,.34,abs(ray.y));
+ float along=dot(d,normalize(uSun.xz)),low=1.-smoothstep(.05,.34,abs(ray.y));
  col*=mix(vec3(1.),vec3(.98,.88,.88),uDusk);
  col+=uDusk*vec3(.95,.52,.24)*low*(smoothstep(.93,1.,along+.012*wave)*(.07+.34*smoothstep(.2,.95,ripple+.5*wave))+.05*smoothstep(.3,1.,along));
  float lit=0.;
