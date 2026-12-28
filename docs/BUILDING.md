@@ -39,7 +39,7 @@ npm run check
 | 変えたいもの | はじめの島 | 遠い島（`<id>` は bay・green・dawn） |
 |---|---|---|
 | 地形・道・歩ける所 | `dist/terrain.js`、`dist/grid.js` | `dist/<id>-map.js` |
-| 建物・草木・小物 | `dist/island.js`、寄り道は `dist/byways.js`（揺れる物は `hang`、回る物は `turn`、落ちる水は `fall`） | `dist/<id>-scenery.js` ほか、同じ頭文字のファイル |
+| 建物・草木・小物 | `dist/island.js`、寄り道は `dist/byways.js` と北の `dist/northways.js`（揺れる物は `hang`、回る物は `turn`、落ちる水は `fall`） | `dist/<id>-scenery.js` ほか、同じ頭文字のファイル |
 | 住人と台詞、情景の言葉 | `dist/island.js`、`dist/journey.js` | `dist/<id>-map.js` |
 | 空・光・天気 | `dist/regions.js` | `dist/<id>-map.js` の区域、描き方は `<id>-look.js`（湾は `bay-render.js`） |
 | 曲 | `dist/music.js` | `dist/<id>-music.js` |

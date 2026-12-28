@@ -8,6 +8,7 @@ const {REGIONS,HOME_REGIONS,FAR_REGIONS,FAR_ROAD,SHORE_REGION,RegionTracker,wata
 const {WATARI_BRIDGE,WATARI_DECK_ROWS,watariRoutes,onWatariBridge,watariDeckHeight}=await import('./watari.js'+new URL(import.meta.url).search);
 const {buildWatariScenery}=await import('./watari-scenery.js'+new URL(import.meta.url).search);
 const {BYWAYS,WHEEL_RATE,buildByways,cloudShade,bowlShade}=await import('./byways.js'+new URL(import.meta.url).search);
+const {NORTHWAYS,leafShade,buildNorthways}=await import('./northways.js'+new URL(import.meta.url).search);
 const {RegionMusic,TRACKS}=await import('./music.js'+new URL(import.meta.url).search);
 const {ONE_SHOT,TURN_COMMANDS,GRID_CLEARANCE,CELL,GRID_ORIGIN,HEADING_NAMES,HEADINGS,AREA_SIZE,areaOf,areaKey,areaStart,edgeKey,planGates,carveMaze,GridWalker,GridGesture,keyCommand,automapCells,gridRoute,gridCells,createLanes}=await import('./grid.js'+new URL(import.meta.url).search);
 // Dungeon-crawler travel is the default (producer decision 2026-11-04): the same island, one grid cell at a time.
@@ -20,12 +21,14 @@ if(GRID_MODE)useGridTerrain(GRID_ORIGIN,CELL);
 const canvas=document.querySelector('#world'),gl=canvas.getContext('webgl',{antialias:true,alpha:false,powerPreference:'high-performance'});
 if(!gl){document.querySelector('#error').hidden=false;document.querySelector('#begin').disabled=true;throw Error('WebGL unavailable');}
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ROOTS=NORTHWAYS.roots.map((n,k)=>GRID_ORIGIN[k]+n*CELL);
 const vs=`attribute vec3 aP,aN,aC;uniform mat4 uVP;uniform vec3 uOffset,uEye;uniform float uYaw,uRoll,uTime,uWater;varying vec3 vC,vN,vP;varying float vD;void main(){float c=cos(uYaw),s=sin(uYaw),cr=cos(uRoll),sr=sin(uRoll);mat3 r=mat3(c,0.,-s,0.,1.,0.,s,0.,c)*mat3(cr,sr,0.,-sr,cr,0.,0.,0.,1.);vec3 p=r*aP+uOffset;if(uWater>.5)p.y+=.055*sin(p.x*.35+uTime*.45)+.04*cos(p.z*.46-uTime*.38);vP=p;vN=r*aN;vC=aC;vD=length(p-uEye);gl_Position=uVP*vec4(p,1.);}`;
 const fs=`precision highp float;
 varying vec3 vC,vN,vP;varying float vD;
 uniform float uTime,uWater,uFogScale,uShade;uniform vec3 uFog,uEye,uMoon,uZenith;
 ${cloudShade}
 ${bowlShade(...BYWAYS.bowl.map((n,k)=>GRID_ORIGIN[k]+n*CELL))}
+${leafShade(...ROOTS,terrainHeight(...ROOTS)+5.2)}
 void main(){
  float facing=abs(dot(normalize(vN),normalize(vec3(-.4,.85,.3))));
  vec3 col=vC*(.71+.29*facing);
@@ -45,7 +48,7 @@ void main(){
  }else{
   col+=mix((uZenith-vec3(.42,.42,.36))*.078,vec3(.016,.012,.005),facing);
  }
- if(uShade>0.)col*=1.-uShade*max(cloudShade(vP.xz,uTime),1.5*bowlShade(vP));
+ if(uShade>0.)col*=1.-uShade*max(cloudShade(vP.xz,uTime),max(1.5*bowlShade(vP),2.1*leafShade(vP,uTime)));
  float d=vD*uFogScale;
  float fog=1.-exp(-d*.00135);
  fog+=.085*smoothstep(26.,205.,d)*(1.-fog);
@@ -801,6 +804,7 @@ const hangings=[],falls=[];
 if(GRID_MODE)buildByways({box,cone,sphere,branch,quad,tri,height:terrainHeight,hex,sceneryBatch,addBox,addCircle,cellCentre,CELL,hang:(x,y,z,phase,yaw=0,swing=1)=>hangings.push({...batch(),x,z,r:2,offset:new Float32Array([x,y,z]),phase,yaw,swing}),
  turn:(x,y,z,r,rate)=>movingSails.push({...batch(),x,z,r,offset:new Float32Array([x,y,z]),phase:0,rate}),
  fall:(x,y,z,period,speed,r)=>falls.push({...batch(),x,z,r,offset:new Float32Array([x,y,z]),top:y,period,speed})});
+if(GRID_MODE)buildNorthways({box,cone,sphere,branch,quad,tri,height:terrainHeight,hex,sceneryBatch,addBox,addCircle,cellCentre,CELL});
 buildWatariScenery({box,cone,sphere,branch,torus,quad,tri,height,hex,sceneryBatch,addBox,addCircle,WALL_MARGIN,claimCell:GRID_MODE?claimCell:null,routeDistance:watariRouteDistance});
 
 // Low wooden fences run along stretches of the grid roads, so a road reads as a path to follow. They stand on the cell
@@ -818,7 +822,7 @@ if(GRID_MODE){
    if(roadCells.has(nkey)||approachKept.has(nkey)||!walkable(nx,nz)||nearPlace(nx,nz))continue;
    // About three sides in five are fenced, decided by a fixed pattern so the gaps stay where they are.
    const hash=((i*73856093)^(j*19349663)^((di+2)*83492791)^((dj+2)*2654435761))>>>0;
-   if(hash%5>=3||BYWAYS.faced.includes(key+'>'+nkey))continue;
+   if(hash%5>=3||BYWAYS.faced.includes(key+'>'+nkey)||NORTHWAYS.faced.includes(key+'>'+nkey)||NORTHWAYS.open.includes(key+'>'+nkey))continue;
    const bx=cx+di*C/2,bz=cz+dj*C/2,ax=dj!==0,side=key+'>'+nkey;blockedSides.add(side);
    const tileKey=Math.floor(bx/64)+','+Math.floor(bz/64);let list=buckets.get(tileKey);if(!list)buckets.set(tileKey,list=[]);list.push([bx,bz,ax]);
    addBox(bx,bz,ax?C/2:.06,ax?.06:C/2,'fence');
@@ -976,6 +980,8 @@ if(GRID_MODE){
  const middle=(i,j,ni,nj)=>{const [ai,aj]=areaOf(i,j),[bi,bj]=areaOf(ni,nj),[s0,t0]=areaStart(Math.max(ai,bi),Math.max(aj,bj));return Math.abs((ai!==bi?j-t0:i-s0)-(AREA_SIZE-1)/2);};
  const plan=planGates([0,0],both,crossesArea,middle,roadGates);
  areaGates=plan.gates;
+ // One more on the beach, so that the way leads round the bay (D038). It comes last: the order of the districts stays.
+ {const [a,b,c,d]=NORTHWAYS.gate;if(both(a,b,c,d)){areaGates.add(edgeKey(a,b,c,d));areaGates.add(edgeKey(c,d,a,b));}}
  // Plan district gates first, so the original route network and district order stay intact.
  layOutDial();
  walker.barrier=(i,j,ni,nj)=>dialWalls.has(edgeKey(i,j,ni,nj))||mazeWalls.has(edgeKey(i,j,ni,nj))||(crossesArea(i,j,ni,nj)&&!areaGates.has(edgeKey(i,j,ni,nj)));
@@ -1581,7 +1587,9 @@ let nextRing=2,rings=0;
 // wheel share one loop of small drops, the two pinwheels one slow breath that swells as a sail goes by.
 const RUNNING_WATER=GRID_MODE?[[...cellCentre(...BYWAYS.aqueduct[4]),.8],[...cellCentre(...BYWAYS.wheel),1],[...cellCentre(...BYWAYS.aqueduct[2]),.35]]:[];
 const PINWHEEL_SAILS=GRID_MODE?[[PINWHEELS[0],PINWHEELS[1]-CELL,4,.3],[PINWHEELS[0],PINWHEELS[1]+CELL,6,1.4]]:[];
-let nearLoops=null,nearTick=0,paddle=0,knocks=0;const nearLevels={water:0,sails:0};
+// Further north (D038) the wind is heard in the clefts of the wall, and in the crown of the great tree.
+const CLEFTS=GRID_MODE?NORTHWAYS.clefts.map((j,k)=>[...cellCentre(NORTHWAYS.wall,j),[.8,1,.6][k],k*2.1]):[],CROWN=GRID_MODE?[...ROOTS,1,.8]:null;
+let nearLoops=null,nearTick=0,paddle=0,knocks=0;const nearLevels={water:0,sails:0,wind:0,leaves:0};
 function openNearSounds(){
  if(!GRID_MODE)return;
  const rate=audioCtx.sampleRate,n=rate*4,drops=audioCtx.createBuffer(1,n,rate),v=drops.getChannelData(0);
@@ -1591,15 +1599,19 @@ function openNearSounds(){
   for(let i=0;i<length;i++){const t=i/rate,e=Math.min(1,i/60)*(1-i/length)**2;v[(at+i)%n]+=loud*e*Math.sin(2*Math.PI*f*t*(1+t*5));}
  }
  let low=0;for(let i=0;i<n;i++){low+=((Math.random()*2-1)-low)*.22;const seam=Math.min(1,i/2000,(n-i)/2000);v[i]+=low*.05*seam;}
- const loop=(cut,type)=>{const source=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),gain=audioCtx.createGain(),pan=audioCtx.createStereoPanner?audioCtx.createStereoPanner():null;
-  source.buffer=drops;source.loop=true;filter.type=type;filter.frequency.value=cut;gain.gain.value=0;source.connect(filter);filter.connect(gain);if(pan){gain.connect(pan);pan.connect(nearBus);}else gain.connect(nearBus);source.start();return {gain:gain.gain,pan:pan&&pan.pan};};
- nearLoops={water:loop(2600,'lowpass'),sails:loop(300,'lowpass')};
+ // Air: plain noise, faded into itself at the end of the loop. The filters make a cleft or a crown of leaves of it.
+ const air=audioCtx.createBuffer(1,n,rate),w=air.getChannelData(0),fade=rate*.25|0;for(let i=0;i<n;i++)w[i]=(Math.random()*2-1)*.5;for(let i=0;i<fade;i++){const t=i/fade;w[n-fade+i]=w[n-fade+i]*Math.sqrt(1-t)+w[i]*Math.sqrt(t);}
+ const loop=(cut,type,buffer=drops,narrow=1)=>{const source=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),gain=audioCtx.createGain(),pan=audioCtx.createStereoPanner?audioCtx.createStereoPanner():null;
+  source.buffer=buffer;source.loop=true;if(buffer===air)source.loopStart=fade/rate;filter.type=type;filter.frequency.value=cut;filter.Q.value=narrow;gain.gain.value=0;source.connect(filter);filter.connect(gain);if(pan){gain.connect(pan);pan.connect(nearBus);}else gain.connect(nearBus);source.start();return {gain:gain.gain,pan:pan&&pan.pan};};
+ nearLoops={water:loop(2600,'lowpass'),sails:loop(300,'lowpass'),wind:loop(430,'bandpass',air,5),leaves:loop(3400,'bandpass',air,.6)};
 }
 function placeNearLoops(dt){
  if(!nearLoops||(nearTick-=dt)>0)return;nearTick=.12;
  const loudest=list=>{let best=0,side=0;for(const [x,z,share] of list){const dx=x-player.x,dz=z-player.z,d=Math.hypot(dx,dz),level=stage?0:share*Math.max(0,1-d/21)**1.6;if(level>best){best=level;side=(dx*Math.cos(player.yaw)-dz*Math.sin(player.yaw))/Math.max(d,2);}}return [best,side*.6];};
  const breath=PINWHEEL_SAILS.map(([x,z,blades,phase])=>[x,z,reduced?.4:.3+.7*(.5+.5*Math.sin(blades*(time*.065+phase)))**2]);
- for(const [name,list,full] of [['water',RUNNING_WATER,.5],['sails',breath,1.6]]){const [level,side]=loudest(list),node=nearLoops[name];nearLevels[name]=level;node.gain.setTargetAtTime(level*full,audioCtx.currentTime,.15);if(node.pan)node.pan.setTargetAtTime(side,audioCtx.currentTime,.15);}
+ // Gusts come and go slowly; with reduced motion the air is even.
+ const gust=([x,z,share,phase])=>[x,z,share*(reduced?.6:.35+.65*(.5+.5*Math.sin(time*.47+phase)*Math.sin(time*.19+phase*.6)))],wind=CLEFTS.map(gust),leaves=CROWN?[gust(CROWN)]:[];
+ for(const [name,list,full] of [['water',RUNNING_WATER,.5],['sails',breath,1.6],['wind',wind,.5],['leaves',leaves,.09]]){const [level,side]=loudest(list),node=nearLoops[name];nearLevels[name]=level;node.gain.setTargetAtTime(level*full,audioCtx.currentTime,.15);if(node.pan)node.pan.setTargetAtTime(side,audioCtx.currentTime,.15);}
 }
 // Every paddle that meets the water gives a small knock of wood.
 function knock(){
