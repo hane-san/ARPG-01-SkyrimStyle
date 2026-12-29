@@ -44,7 +44,7 @@ npm run check
 | 空・光・天気 | `dist/regions.js`、入江の夕方と崖の空の時刻は `dist/northlight.js`（`NORTHLIGHT`・`CLIFF`） | `dist/<id>-map.js` の区域、描き方は `<id>-look.js`（湾は `bay-render.js`） |
 | 曲 | `dist/music.js` | `dist/<id>-music.js` |
 | 乗り物の言葉、しおりの文と出典 | `dist/islands.js` | 同じ |
-| 地図の絵 | `dist/island.js` の `drawDistrict` | `dist/<id>.js` の `paintChart` |
+| 地図の絵（小さい地図と大きい地図で共通） | `dist/island.js` の `drawDistrict` と `chartSubject` | 地面は `dist/<id>.js` の `paintChart`、道は `chartLines`、上に載せる印は `overlay` |
 
 遠い島で守ること：歩けるマスへは必ず行けて、どの一歩も戻れる。重さは、どのマスからどちらを向いても、縦持ちのスマホで175万頂点まで、いちばん広い絵（横3:縦4。タブレットとパソコン）で190万まで。どちらも `npm run check` が全マスで見ている。重さで落ちたときは、いちばん重い場所のマスと向きが出るので、`?stage=<id>` でそこに立って奥の飾りを減らす。
 

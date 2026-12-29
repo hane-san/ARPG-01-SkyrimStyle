@@ -77,7 +77,12 @@ render=dt=>{if(!due&&drawn===stage)return;due=false;drawn=stage;paintNow(dt);};
 ASKED="""
 const paint=render;let owed=0;
 render=dt=>{if(owed>0){owed--;paint(dt);}};
+window.paused_=()=>paused;
 window._farQA={
+ told(){
+  const names=chartSubject().names,sheet=document.querySelector('#chart'),d=sheet.getContext('2d').getImageData(0,0,sheet.width,sheet.height).data,seen=new Set();for(let k=0;k<d.length;k+=4*37)seen.add(d[k]>>3<<10|d[k+1]>>3<<5|d[k+2]>>3);
+  return {places:names.filter(n=>n.kind!=='ride').map(n=>n.text),rides:names.filter(n=>n.kind==='ride').map(n=>n.text),colours:seen.size};
+ },
  frames(n){owed=n;},owed:()=>owed,
  islanders:()=>npcs.length,track:()=>stage.region.track,eye:()=>walker.y,
  // Where only the way matters and not the pace, the walk may take its shortest times (the pace has its own tests).
@@ -144,6 +149,13 @@ class FarIsland:
    want=HEADINGS.index((i-at[0],j-at[1]));turns=(want-at[2])%4
    if turns:page.keyboard.press({1:'e',2:'x',3:'q'}[turns]);self.settled(page,f'nagi.grid.heading==={want}')
    page.keyboard.press('w');self.settled(page,f'nagi.grid.i==={i}&&nagi.grid.j==={j}')
+ # The unfolded map (D049): the island's own ground in many colours, the names of the regions one has walked in and of no other,
+ # a word at every landing, and the whole of it at one press. It folds away on the same key and nobody has moved.
+ def unfold(self,page,places,rides):
+  was=page.evaluate('nagi.position');page.keyboard.press('m');page.wait_for_function('!!nagi.grid.unfolded',timeout=10000);told=page.evaluate('_farQA.told()')
+  assert sorted(told['places'])==sorted(places) and sorted(told['rides'])==sorted(rides) and told['colours']>8,told
+  page.locator('#chart-whole').click();page.wait_for_function('nagi.grid.unfolded.u===nagi.grid.unfolded.least');whole=page.evaluate('_farQA.told()');assert whole['colours']>8,whole
+  page.keyboard.press('m');page.wait_for_function('!nagi.grid.unfolded&&!paused_()');assert page.evaluate('nagi.position')==was
  # Every region: its sky, its piece, a real picture and a quiet WebGL.
  def regions(self,page,spots):
   for name,(i,j,h) in spots.items():

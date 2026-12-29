@@ -237,16 +237,17 @@ export function gridRoute(points,origin=GRID_ORIGIN,cell=CELL,walkable=null){
 const KEY_COMMANDS={KeyX:'turnAround',KeyW:'forward',ArrowUp:'forward',KeyS:'back',ArrowDown:'back',KeyA:'strafeLeft',KeyD:'strafeRight',KeyQ:'turnLeft',ArrowLeft:'turnLeft',KeyE:'turnRight',ArrowRight:'turnRight'};
 export function keyCommand(code){return KEY_COMMANDS[code]||null;}
 
-// Touch: one finger (D016, D019, D022). A flick acts at once; a press-in then slide only looks. Flicks and taps act in the
-// lower half only; a press-in glance works anywhere on the screen.
-// - A quick flick (a slide that starts within HOLD_SECONDS): up steps forward (held on, it walks on one eased cell at a
-//   time), down steps back once, left/right turn a quarter that way as soon as the slide is seen, smoothly, one per
+// Touch: one finger (D016, D019, D022, D049). A flick acts at once; a press-in then slide only looks. Flicks and taps act in
+// the lower half only; a press-in works anywhere on the screen.
+// - A flick (a slide the finger did not rest before, quick or slow): up steps forward (held on, it walks on one eased cell
+//   at a time), down steps back once, left/right turn a quarter that way as soon as the slide is seen, smoothly, one per
 //   flick. Nothing waits for the finger to lift.
-// - A press-in (a still press of HOLD_SECONDS, which clicks) at once leans the view toward the spot under the finger
-//   and zooms in a little (D021). Keeping the finger down and sliding sideways then moves the eyes from there (the view
-//   follows the finger, LOOK_PIXELS_PER_QUARTER per 90 degrees at first, easing into 45 degrees either way: a natural
-//   glance). Lifting the finger settles the view back on the heading. Looking never turns. Held then up / down steps.
-// - Walking forward and then sliding sideways in the same touch looks too.
+// - A press-in (a finger that has lain still for HOLD_SECONDS, and for a little longer while the walk is on or has only just
+//   ended) zooms in on the spot under it (D021, D024). Keeping the finger down and sliding sideways then moves the eyes from
+//   there (the view follows the finger, LOOK_PIXELS_PER_QUARTER per 90 degrees at first, easing into 45 degrees either way:
+//   a natural glance). Lifting the finger settles the view back on the heading. Looking never turns. Then up / down steps.
+// - Walking forward and then sliding plainly sideways in the same touch looks too, without the zoom: that belongs to the
+//   press-in alone, so a walking thumb never sets it off.
 // - Side-steps are not gestures: the page's two faint corner buttons do them.
 // A flick that lands while a step is still playing is kept and acted on next. A short still tap is one step forward.
 export const {swipe:SWIPE_DISTANCE,still:TAP_DISTANCE}=FEEL.touch,{hold:HOLD_SECONDS,slide:LOOK_PIXELS_PER_QUARTER,limit:LOOK_LIMIT_QUARTERS}=FEEL.look;
@@ -257,20 +258,27 @@ export function swipeDirection(dx,dy){
 }
 export function swipeCommand(dx,dy,held=false){const d=swipeDirection(dx,dy);return d?(held?HELD:FLICK)[d]:null;}
 export class GridGesture {
- constructor(){this.contacts=new Set();this.id=null;this.origin=null;this.lookOrigin=0;this.x=0;this.started=0;this.command=null;this.careful=false;this.blocked=false;this.moved=false;this.segment=null;this.armed=false;this.taken=null;this.acted=false;this.looking=false;this.aim=0;}
+ constructor(){this.contacts=new Set();this.rest={x:0,y:0,since:0};this.patience=0;this.pressed=false;this.walked=false;this.grip=false;this.near=false;this.id=null;this.origin=null;this.lookOrigin=0;this.x=0;this.started=0;this.command=null;this.careful=false;this.blocked=false;this.moved=false;this.segment=null;this.armed=false;this.taken=null;this.acted=false;this.looking=false;this.aim=0;}
  get held(){return this.id!==null;}
- clearOwner(){const id=this.id;this.id=null;this.origin=null;this.command=null;this.careful=false;this.moved=false;this.segment=null;this.armed=false;this.aim=0;this.taken=null;this.acted=false;this.looking=false;this.lookOnly=false;return id;}
+ clearOwner(){const id=this.id;this.id=null;this.origin=null;this.command=null;this.careful=false;this.moved=false;this.segment=null;this.armed=false;this.aim=0;this.taken=null;this.acted=false;this.looking=false;this.lookOnly=false;this.pressed=false;this.walked=false;this.grip=false;this.near=false;this.patience=0;return id;}
  // The command to act on now: a one-shot (a turn, the step back) is offered once per slide. Looking is not a command.
  available(){if(this.command==='look')return null;return this.command&&!(ONE_SHOT.has(this.command)&&this.taken===this.command)?this.command:null;}
- take(command){this.acted=true;if(ONE_SHOT.has(command))this.taken=command;}
+ take(command){this.acted=true;if(command==='forward')this.walked=true;if(ONE_SHOT.has(command))this.taken=command;}
  // How far the eyes have turned, in quarters (positive = right), always inside LOOK_LIMIT_QUARTERS either way.
  // A glance, not a turn (D017): it follows the finger one to one at first and then leans softly into the limit, like a
  // head turning as far as is comfortable, so it never reaches the next direction. Only a flick turns.
  get look(){if(!this.glancing)return 0;const q=this.aim+(this.command==='look'?(this.x-this.lookOrigin)/FEEL.look.slide:0),limit=FEEL.look.limit;return limit*Math.tanh(q/limit);}
  // A glance is under way from the press-in click (still, or sliding sideways) until the finger lifts or starts to walk.
  get glancing(){return this.held&&(this.command==='look'||(this.armed&&this.command===null));}
+ // Only a press-in magnifies (D049). A walking finger that slides aside looks round, and the picture keeps its size.
+ get zooming(){return this.armed&&this.glancing;}
+ // Has the finger lain still long enough by now? What counts is how long it has rested, not how long it has touched: a slow
+ // flick is still a flick. Fingers that wrap round the phone's edge never press in.
+ restedAt(now){return !this.grip&&now-this.rest.since>=FEEL.look.hold+this.patience;}
  reset(){const id=this.clearOwner();this.contacts.clear();this.blocked=false;return id;}
- begin(e,bounds,now){
+ // patience: how much longer than usual a press-in takes just now, because the walk is still on or has only just ended.
+ // near: the finger has just missed a button. A flick from there is a flick, but a tap was meant for the button.
+ begin(e,bounds,now,patience=0,near=false){
   if(e.button>0)return false;
   if(e.pointerType==='touch'){
    this.contacts.add(e.pointerId);
@@ -281,23 +289,30 @@ export class GridGesture {
   // The upper half only glances (D022): a press-in there zooms toward the spot and a held slide looks, but nothing walks or
   // turns from there, so a touch near the map or the travel book never moves you.
   const upper=e.clientY-bounds.top<bounds.height*.5;
-  this.clearOwner();this.id=e.pointerId;this.origin={x:e.clientX,y:e.clientY};this.x=e.clientX;this.lookOrigin=e.clientX;this.started=now;this.lookOnly=upper;return true;
+  this.clearOwner();this.id=e.pointerId;this.origin={x:e.clientX,y:e.clientY};this.x=e.clientX;this.lookOrigin=e.clientX;this.started=now;this.lookOnly=upper;this.patience=patience;
+  this.rest={x:e.clientX,y:e.clientY,since:now};this.near=near;const {edge}=FEEL.touch;
+  this.grip=near||e.pointerType==='touch'&&(e.clientX-bounds.left<edge||bounds.right-e.clientX<edge||bounds.top+bounds.height-e.clientY<edge);return true;
  }
- // A still press that has lasted HOLD_SECONDS arms the held mode. Returns true once, when it arms (time to click).
+ // A finger that has rested for HOLD_SECONDS arms the held mode. Returns true once, when it arms (time to click).
  // aim: where the finger rests, as a look in quarters (the page measures it), so the glance leans toward that spot.
  arm(now,aim=0){
-  if(!this.held||this.armed||this.moved||this.command||now-this.started<FEEL.look.hold)return false;
+  if(!this.held||this.armed||!(this.pressed?this.command===null||this.command==='look':!this.moved&&!this.command&&this.restedAt(now)))return false;
   this.armed=true;this.aim=aim;this.lookOrigin=this.x;return true;
  }
  move(e,now){
   if(e.pointerId!==this.id)return false;
   if(e.pointerType==='mouse'&&(e.buttons&1)===0){this.end(e,now);return false;}
+  // Judged on the events' own times, before this movement counts: a press-in is what came before the slide.
+  if(!this.pressed&&!this.moved&&!this.command&&this.restedAt(now))this.pressed=true;
+  if(Math.hypot(e.clientX-this.rest.x,e.clientY-this.rest.y)>FEEL.touch.calm)this.rest={x:e.clientX,y:e.clientY,since:now};
   const dx=e.clientX-this.origin.x,dy=e.clientY-this.origin.y;
   if(Math.hypot(dx,dy)>FEEL.touch.still)this.moved=true;
-  const direction=swipeDirection(dx,dy);
-  // Each new slide direction decides once, on the events' own times: early is a flick, after HOLD_SECONDS it is held.
-  if(direction!==this.segment){this.segment=direction;this.careful=!!direction&&now-this.started>=FEEL.look.hold;}
-  const sideways=direction==='left'||direction==='right';
+  let direction=swipeDirection(dx,dy);const across=()=>direction==='left'||direction==='right';
+  // A thumb that walks wanders to the side: only a slide that is plainly sideways ends the walk (D049).
+  if(this.walked&&!this.looking&&across()&&Math.abs(dx)<FEEL.touch.stray*Math.max(Math.abs(dy),FEEL.touch.swipe))direction=dy<=-FEEL.touch.swipe?'up':null;
+  // Each new slide direction decides once: after a press-in it is held, or else it is a flick, however slow.
+  if(direction!==this.segment){this.segment=direction;this.careful=!!direction&&(this.pressed||this.walked);}
+  const sideways=across();
   // A sideways slide after a press-in looks (a quick one turns, below). From a still start the look is measured from the
   // touch origin, after a walk from where the finger is then, so the view never jumps.
   // Once looking, the look goes on (even back through the origin) until the finger lifts.
@@ -309,16 +324,18 @@ export class GridGesture {
   if(this.command!==this.taken)this.taken=null;
   return true;
  }
- // Returns 'tap' when the release was a short, still press; a command when a flick ended before it could act (the page
- // queues it, so quick flicks are never lost); otherwise true/false for ownership.
+ // Returns 'tap' when the release was a short, still press ('near' when it only just missed a button); a command when a
+ // flick ended before it could act (the page queues it, so quick flicks are never lost); otherwise true/false for ownership.
  // Judged on the events' own times: a busy frame that delays the release never turns a quick tap into a press.
  end(e,now){
   this.contacts.delete(e.pointerId);if(!this.contacts.size)this.blocked=false;
   if(e.pointerId!==this.id)return false;
   // A quick sideways flick turns, decided only now that the finger has lifted.
-  const tap=!this.lookOnly&&!this.moved&&!this.command&&now-this.started<FEEL.look.hold,unacted=this.command&&this.command!=='look'&&!this.acted?this.command:null;
-  this.clearOwner();return tap?'tap':unacted||true;
+  const {near}=this,tap=!this.lookOnly&&(near||!this.grip)&&!this.moved&&!this.command&&now-this.started<FEEL.look.hold+this.patience,unacted=this.command&&this.command!=='look'&&!this.acted?this.command:null;
+  this.clearOwner();return tap?near?'near':'tap':unacted||true;
  }
+ // The system took the touch away (a swipe from the edge, a call coming in): nothing was meant by it.
+ cancel(e){this.contacts.delete(e.pointerId);if(!this.contacts.size)this.blocked=false;if(e.pointerId!==this.id)return false;this.clearOwner();return true;}
 }
 
 // Areas (D025): the world is laid out in districts of AREA_SIZE x AREA_SIZE cells, as a dungeon is laid out in floors.

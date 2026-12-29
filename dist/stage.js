@@ -3,6 +3,8 @@
 const {FEEL}=await import('./feel.js'+new URL(import.meta.url).search);
 const {createPace}=await import('./pace.js'+new URL(import.meta.url).search);
 const {max,min,exp,atan,sin,cos,hypot,round}=Math;
+// Where one has walked, on every chart of a far island.
+const WALKED='#f0c58c';
 const MOOD_COLOURS=['sunColour','cloudLit','cloudShade','light','shade'];
 export function createStage(plan,{GridWalker,visible}){
  const {id,name,cell,world,arrivals,renderer,scenery,regionAt,residents,berths}=plan,MOOD_NUMBERS=['power','sun','lamps','stars','fog','ring','mist',...plan.moodNumbers||[]];
@@ -25,7 +27,17 @@ export function createStage(plan,{GridWalker,visible}){
   return watery;
  }
  const order=[...renderer.chunks];let sortedAt=-1;
- const chart=plan.paintChart(document.createElement('canvas')),wide=plan.size.i1+1,high=plan.size.j1+1,sheet={paper:document.createElement('canvas'),of:null,marked:new Set()};
+ // The chart (D049): its ground is painted once; the roads are lines on it, in cells, so they stay sharp however near one looks.
+ const chart=plan.paintChart(document.createElement('canvas')),wide=plan.size.i1+1,high=plan.size.j1+1,sheet={paper:document.createElement('canvas'),of:null,marked:new Set()};let roads=null;
+ const drawRoads=c=>{c.lineCap='round';c.lineJoin='round';for(const l of roads||(roads=plan.chartLines())){if(l.fill){c.fillStyle=l.fill;c.fill(l.path);}else{c.strokeStyle=l.colour;c.lineWidth=l.width;c.stroke(l.path);}}};
+ // The chart with the way walked so far, for the small map: it is kept, and a step only adds the cell it came to.
+ function walkedPaper(){
+  const p=sheet.paper.getContext('2d'),k=chart.width/wide;
+  if(sheet.of!==walker.visited){sheet.of=walker.visited;sheet.marked.clear();sheet.paper.width=chart.width;sheet.paper.height=chart.height;p.drawImage(chart,0,0);p.setTransform(k,0,0,k,0,0);drawRoads(p);}
+  p.setTransform(k,0,0,k,0,0);p.fillStyle=WALKED;
+  for(const cellKey of walker.visited){if(sheet.marked.has(cellKey))continue;sheet.marked.add(cellKey);const [i,j]=cellKey.split(',').map(Number);p.fillRect(i,j,1,1);}
+  return sheet.paper;
+ }
  const stage={
   id,name,tracks:plan.tracks,npcs,npcCells:residents.map(r=>[r.i,r.j]),scenes,places:plan.places,pace,renderer,scenery,mood,answers,
   get walker(){return walker;},get region(){return region;},
@@ -55,16 +67,25 @@ export function createStage(plan,{GridWalker,visible}){
    renderer.render({x,y,z,yaw,zoom,anchor,shift,tangent,aspect,water:seesWater({x,z,yaw,tangent,aspect},time),vp:project(.22,3600),mirrorVP:project(1.1,3600),visible},mood,time,w,h);
    return renderer.stats;
   },
-  // The whole island fits the map's frame; the walked cells glow on it.
-  drawChart({c,size,ox,oy,box},arrow,berth){
-   const u=box/max(wide,high),x0=ox+(box-wide*u)/2,y0=oy+(box-high*u)/2;
-   // The chart in the size of the map, with the walked cells on it, is kept: a step only adds the cell it came to.
-   const k=c.canvas.width/size,W=c.canvas.width;if(sheet.paper.width!==W||sheet.of!==walker.visited){sheet.paper.width=sheet.paper.height=W;sheet.of=walker.visited;sheet.marked.clear();const p=sheet.paper.getContext('2d');p.setTransform(k,0,0,k,0,0);p.imageSmoothingEnabled=true;p.imageSmoothingQuality='high';p.drawImage(chart,x0,y0,wide*u,high*u);p.fillStyle='rgba(255,200,132,.92)';}
-   const p=sheet.paper.getContext('2d'),s=max(u*1.15,1.25);for(const cellKey of walker.visited){if(sheet.marked.has(cellKey))continue;sheet.marked.add(cellKey);const [i,j]=cellKey.split(',').map(Number);p.fillRect(x0+(i+.5)*u-s/2,y0+(j+.5)*u-s/2,s,s);}
-   c.drawImage(sheet.paper,0,0,size,size);
-   plan.overlay?.(c,(i,j)=>[x0+(i+.5)*u,y0+(j+.5)*u],u,{x0,y0,wide:wide*u,high:high*u});
-   for(const k of berths.keys()){const [i,j]=k.split(',').map(Number);berth(c,x0+(i+.5)*u,y0+(j+.5)*u,3);}
-   arrow(x0+(walker.i+.5)*u,y0+(walker.j+.5)*u,5.2);
+  // The small map: a window on the chart, some twenty cells wide, that goes along with the walker. The whole island at that size
+  // was a cell to the pixel (D049).
+  drawChart({c,ox,oy,box},arrow,berth,span=22){
+   const n=min(span,max(wide,high)),u=box/n,from=(at,size)=>size<=n-2?(size-n)/2:max(-1,min(size+1-n,at+.5-n/2)),i0=from(walker.i,wide),j0=from(walker.j,high),at=(i,j)=>[ox+(i+.5-i0)*u,oy+(j+.5-j0)*u];
+   c.save();c.beginPath();c.rect(ox,oy,box,box);c.clip();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
+   c.drawImage(walkedPaper(),ox-i0*u,oy-j0*u,wide*u,high*u);plan.overlay?.(c,at,u,{x0:ox,y0:oy,x1:ox+box,y1:oy+box,bead:8.5});
+   for(const k of berths.keys())berth(c,...at(...k.split(',').map(Number)),3.4);
+   c.restore();arrow(...at(walker.i,walker.j),5.8);
+  },
+  // The unfolded map: the whole ground in cells, what lies over it in pixels, and the regions one has set foot in.
+  chart:{wide,high,walked:WALKED,paint(c){c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(chart,0,0,wide,high);drawRoads(c);},
+   over(c,view){plan.overlay?.(c,(i,j)=>view.at(i+.5,j+.5),view.u,{x0:0,y0:0,x1:view.w,y1:view.h,bead:17});},
+   berths:[...berths].map(([k,to])=>{const [i,j]=k.split(',').map(Number);return {i,j,to};}),
+   regions(){
+    // A name stands on the open cell nearest to the middle of its own ground.
+    const cells=new Map(),seen=new Set();for(const k of walker.visited){const [i,j]=k.split(',').map(Number);seen.add(regionAt(i*cell,j*cell));}
+    for(let j=0;j<high;j++)for(let i=0;i<wide;i++){if(!plan.open(i,j))continue;const r=regionAt(i*cell,j*cell);if(!seen.has(r))continue;let list=cells.get(r);if(!list)cells.set(r,list=[]);list.push([i,j]);}
+    return [...cells].map(([r,list])=>{const x=list.reduce((n,p)=>n+p[0],0)/list.length,y=list.reduce((n,p)=>n+p[1],0)/list.length,[i,j]=list.reduce((a,b)=>hypot(b[0]-x,b[1]-y)<hypot(a[0]-x,a[1]-y)?b:a);return {name:r.name,here:r===region,i,j};});
+   }
   }
  };
  // One corner of the first picture is painted here, behind the mist, with something of everything in it. A phone prepares each
@@ -72,9 +93,9 @@ export function createStage(plan,{GridWalker,visible}){
  renderer.warm(mood);
  return stage;
 }
-// Roads as one joined-up path on a chart.
-export function chartRoads(c,roads,scale,colour,width,pick=()=>true){
- c.lineCap='round';c.lineJoin='round';c.strokeStyle=colour;c.lineWidth=width;c.beginPath();
- for(const k of roads){const [i,j]=k.split(',').map(Number);if(!pick(i,j))continue;for(const [a,b] of [[i+1,j],[i,j+1]])if(roads.has(a+','+b)&&pick(a,b)){c.moveTo((i+.5)*scale,(j+.5)*scale);c.lineTo((a+.5)*scale,(b+.5)*scale);}}
- c.stroke();
+// Roads on a chart, as whole cells: a way two cells wide is one broad way and no lattice. With a width they are lines instead.
+export function chartRoads(roads,colour,pick=()=>true,width=0){
+ const path=new Path2D();
+ for(const k of roads){const [i,j]=k.split(',').map(Number);if(!pick(i,j))continue;if(!width){path.rect(i,j,1,1);continue;}for(const [a,b] of [[i+1,j],[i,j+1]])if(roads.has(a+','+b)&&pick(a,b)){path.moveTo(i+.5,j+.5);path.lineTo(a+.5,b+.5);}}
+ return width?{path,colour,width}:{path,fill:colour};
 }

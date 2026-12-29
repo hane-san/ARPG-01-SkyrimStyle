@@ -22,19 +22,28 @@
 </section>
 <button id="open-book" type="button" aria-label="旅のしおり：操作・音・字幕" aria-haspopup="dialog" aria-controls="travel-book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span>しおり</span></button>
 <dialog id="travel-book" aria-labelledby="book-title" aria-describedby="book-description">
- <div class="book-heading"><span>道の途中で</span><button id="close-book" class="book-close" type="button" aria-label="しおりを閉じて旅を続ける" autofocus>×</button></div>
- <h2 id="book-title">旅のしおり</h2>
+ <div class="book-heading"><h2 id="book-title">旅のしおり</h2><button id="close-book" class="book-close" type="button" aria-label="しおりを閉じて旅を続ける" autofocus>×</button></div>
  <p id="book-description">急がなくて、だいじょうぶ。<br>立ち止まった景色も、旅のひとつ。</p>
- <div class="book-controls"><h3>歩く・見渡す</h3><p>画面の下半分に指を置き、少し上へ。<br>そのまま保持すると歩き続けます。<br>下で後退、左右で旋回。離すと止まります。</p><p class="keyboard-notes">PC：W A S D で移動 ／ ← → で旋回<br>Shift で走る ／ H でしおり ／ Esc で入力解除</p></div>
- <div class="book-preferences"><button id="sound-toggle" type="button" aria-pressed="false">音を休める</button><button id="subtitles-toggle" type="button" aria-pressed="false">字幕を休める</button></div>
- <div class="book-rides"></div>
  <p id="book-threads" role="img" hidden></p>
- <p id="book-rest" class="book-footnote">しおりを開いている間、歩みと音は止まります。</p>
- <button id="resume-journey" type="button">旅をつづける <span aria-hidden="true">⟶</span></button>
+ <div class="book-rides"></div>
+ <div class="book-controls"><h3>歩く・見渡す</h3><p>画面の下半分に指を置き、少し上へ。<br>そのまま保持すると歩き続けます。<br>下で後退、左右で旋回。離すと止まります。</p><p class="keyboard-notes">PC：W A S D で移動 ／ ← → で旋回<br>Shift で走る ／ H でしおり ／ Esc で入力解除</p></div>
+ <p id="book-rest" class="book-footnote">しおりと地図をひらいている間、歩みと音は止まります。</p>
+ <div class="book-foot">
+  <div class="book-preferences"><button id="open-chart" type="button" hidden>地図をひらく</button><button id="sound-toggle" type="button" aria-pressed="false">音を休める</button><button id="subtitles-toggle" type="button" aria-pressed="false">字幕を休める</button></div>
+  <button id="resume-journey" type="button">旅をつづける <span aria-hidden="true">⟶</span></button>
+ </div>
+</dialog>
+<dialog id="chart-sheet" aria-labelledby="chart-title">
+ <div class="book-heading"><div><small id="chart-island"></small><h2 id="chart-title">地図</h2></div><button id="close-chart" class="book-close" type="button" aria-label="地図をたたんで旅を続ける" autofocus>×</button></div>
+ <canvas id="chart" role="img" aria-label="歩いた場所の地図。指でずらし、二本の指で大きくできます。北が上です。"></canvas>
+ <p id="chart-legend"></p>
+ <div class="chart-moves"><button id="chart-farther" type="button" aria-label="地図を小さく">−</button><button id="chart-nearer" type="button" aria-label="地図を大きく">＋</button><button id="chart-whole" type="button">ぜんぶ</button><button id="chart-here" type="button">いまいる所</button></div>
+ <div class="chart-small" role="group" aria-label="歩くときの小さな地図"><span>小さな地図</span><button type="button" data-map="area" aria-pressed="true">広く</button><button type="button" data-map="near" aria-pressed="false">近く</button><button type="button" data-map="none" aria-pressed="false">なし</button></div>
+ <button id="fold-chart" type="button">地図をたたむ</button>
 </dialog>
 <div id="side-steps" aria-hidden="true"><button id="side-left" class="side-step" type="button" tabindex="-1" data-command="strafeLeft" aria-label="左へ一マス"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></button><button id="step-back" class="side-step" type="button" tabindex="-1" data-command="back" aria-label="一マス後ろへ"><svg viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></svg></button><button id="side-right" class="side-step" type="button" tabindex="-1" data-command="strafeRight" aria-label="右へ一マス"><svg viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></svg></button></div>
 <div id="compass" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="north" d="M12 2.5 15.6 12H8.4z"/><path class="south" d="M8.4 12h7.2L12 21.5z"/></svg></div>
-<canvas id="automap" width="112" height="112" role="img" aria-label="地図" hidden></canvas>
+<canvas id="automap" width="112" height="112" role="button" tabindex="0" aria-haspopup="dialog" aria-controls="chart-sheet" aria-label="地図" hidden></canvas>
 <svg id="map-arrow" viewBox="-1 -1 2 2" aria-hidden="true" hidden><path d="M0-.78.58.52 0 .22-.58.52z"/></svg>
 <div id="place" aria-live="polite" aria-hidden="true"><span id="place-jp"></span><small id="place-en"></small></div>
 <div id="greeting" role="status" aria-live="polite" aria-hidden="true"><span id="speaker"></span><p id="words"></p></div>
@@ -44,10 +53,11 @@
 <div id="error" role="alert" hidden>この島には WebGL が必要です。WebGL に対応したブラウザで開いてください。</div>
 <script>
  // A quick second tap or a pinch must never zoom the page, the title screen included (iOS Safari can still double-tap
- // zoom). Only the open travel book may be pinched, so its text can be enlarged.
- const bookOpen=()=>{const b=document.querySelector('#travel-book');return !!(b&&b.open);};
+ // zoom). Only the open travel book may be pinched, so its text can be enlarged; on it and on the unfolded map a quick second
+ // tap is a second press of a button.
+ const bookOpen=()=>{const b=document.querySelector('#travel-book');return !!(b&&b.open);},sheetOpen=()=>!!document.querySelector('dialog[open]');
  let lastTap=-1e9,lastX=0,lastY=0;
- document.addEventListener('touchend',e=>{const t=e.changedTouches[0];if(!t||e.touches.length)return;const quick=e.timeStamp-lastTap<350&&Math.hypot(t.clientX-lastX,t.clientY-lastY)<48;lastTap=e.timeStamp;lastX=t.clientX;lastY=t.clientY;if(quick&&!bookOpen()&&e.cancelable)e.preventDefault();},{passive:false});
+ document.addEventListener('touchend',e=>{const t=e.changedTouches[0];if(!t||e.touches.length)return;const quick=e.timeStamp-lastTap<350&&Math.hypot(t.clientX-lastX,t.clientY-lastY)<48;lastTap=e.timeStamp;lastX=t.clientX;lastY=t.clientY;if(quick&&!sheetOpen()&&e.cancelable)e.preventDefault();},{passive:false});
  document.addEventListener('dblclick',e=>{if(!bookOpen())e.preventDefault();});
  for(const name of ['gesturestart','gesturechange'])document.addEventListener(name,e=>{if(!bookOpen())e.preventDefault();},{passive:false});
 </script>

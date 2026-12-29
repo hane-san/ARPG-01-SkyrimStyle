@@ -32,14 +32,14 @@ test('a changed number is felt at the very next step, turn and press, and never 
  const w=new GridWalker(world,{origin:[0,0]});
  try{
   assert.ok(Math.abs(seconds(w,'forward')-STEP_SECONDS)<.04);w.update(dt);assert.ok(Math.abs(seconds(w,'turnRight')-TURN_SECONDS)<.04);
-  readFeel('walk.glide:0.7,walk.run:0.25,walk.flick:0.8,turn.quarter:1.2,turn.settle:1,look.hold:0.3,look.limit:0.8,eye.height:1.2');
+  readFeel('walk.glide:0.7,walk.run:0.25,walk.flick:0.8,turn.quarter:1.2,turn.settle:1,look.hold:0.5,look.limit:0.8,eye.height:1.2');
   for(let k=0;k<40;k++)w.update(dt);
   assert.ok(Math.abs(seconds(w,'forward')-.7)<.04);assert.ok(Math.abs(seconds(w,'forward',{run:true})-.25)<.04);assert.ok(Math.abs(seconds(w,'forward',{slow:true})-.8)<.04);
   assert.deepEqual([w.i,w.j,w.x,w.z],[3,-1,3*CELL,-CELL]);for(let k=0;k<60;k++)w.update(dt);
   assert.ok(Math.abs(seconds(w,'turnLeft')-1.2)<.04);assert.equal(w.heading,0);assert.ok(Math.abs(w.y-1.2)<.02,'the eyes settle at the new height: '+w.y);
   const g=new GridGesture(),box={top:0,height:800},finger=(x,y)=>({pointerId:1,pointerType:'mouse',buttons:1,button:0,clientX:x,clientY:y});
-  g.begin(finger(200,600),box,0);assert.equal(g.arm(HOLD_SECONDS+.05),false);assert.equal(g.arm(.31),true);
-  g.move(finger(2000,600),.4);assert.ok(g.look>.75&&g.look<=.8,g.look);
+  g.begin(finger(200,600),box,0);assert.equal(g.arm(HOLD_SECONDS+.05),false);assert.equal(g.arm(.51),true);
+  g.move(finger(2000,600),.6);assert.ok(g.look>.75&&g.look<=.8,g.look);
  }finally{resetFeel();}
  const again=new GridWalker(world,{origin:[0,0]});assert.ok(Math.abs(seconds(again,'forward')-STEP_SECONDS)<.04);
 });

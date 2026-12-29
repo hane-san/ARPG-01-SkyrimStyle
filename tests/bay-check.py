@@ -30,6 +30,7 @@ with FarIsland('bay',ANSWERS) as far:
    # 3. Map and book.
    label=page.evaluate("document.querySelector('#automap').getAttribute('aria-label')");assert '夕凪の湾' in label,label
    page.keyboard.press('n');page.wait_for_function("document.querySelector('#automap').getAttribute('aria-label').includes('近く')&&!document.querySelector('#automap').getAttribute('aria-label').includes('夕凪')",timeout=5000);page.keyboard.press('n')
+   far.unfold(page,['夕凪の突端'],['凪の島へ','夕凪の突端へ'])
    page.keyboard.press('h');book=page.evaluate("[document.querySelector('#travel-book').open,document.querySelector('#book-description').textContent,document.querySelector('#take-ferry').textContent,document.querySelector('#book-credit').hidden]")
    assert book==[True,'夕凪の突端　／　曲「夕凪の桟橋」','渡し舟で、凪の島へ帰る',False],book;page.keyboard.press('Escape')
 

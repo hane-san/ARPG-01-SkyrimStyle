@@ -13,6 +13,10 @@ base=serve()
 # Test-only access is appended to the local response, never shipped in the game.
 probe="""
 window._gridQA={
+ paused:()=>paused,
+ // The unfolded map: put to a spot, and what it says. Names are of places walked through, and a landing's of where it leads.
+ chart:{look(i,j,u){chart.view.look(i,j,u);chart.paint();}},
+ told(){const been=new Set([...walker.visited].map(k=>placeNameAt(...k.split(',').map(Number)).replace(/^第(\\d+)区　/,'$1　'))),names=chartSubject().names;return {names:names.length,unknown:names.filter(n=>n.kind!=='ride'&&!been.has(n.text)).map(n=>n.text)};},
  canStep:(i,j,ni,nj)=>walker.canStep(i,j,ni,nj),
  // Nothing drawn stands in the walker's eye, on any step (#18, tests/eyeway.js).
  async clear(){
@@ -305,9 +309,29 @@ with sync_playwright() as pw:
   page.keyboard.up('w');settle(page)
   edge=page.evaluate('nagi.position');shore=page.evaluate('nagi.footsteps');assert not expect_step(page,'w')
   assert page.evaluate('nagi.position')==edge and page.evaluate('nagi.footsteps')==shore
-  # M hides and shows the automap; the travel book explains the controls.
-  page.keyboard.press('m');page.wait_for_timeout(100);assert not page.locator('#automap').is_visible()
-  page.keyboard.press('m');page.wait_for_timeout(100);assert page.locator('#automap').is_visible()
+  # D049: M unfolds the map and folds it again, N changes the small one, and the sheet decides whether there is a small one.
+  chart=lambda:page.evaluate('nagi.grid.unfolded');at=page.evaluate('nagi.position');open_=lambda id:page.evaluate(f"document.querySelector('#{id}').open")
+  page.keyboard.press('m');page.wait_for_function('!!nagi.grid.unfolded');assert open_('chart-sheet') and page.evaluate('_gridQA.paused()')
+  view=chart();assert abs(view['x']-cell(page)[0]-.5)<12 and view['u']>view['least'],view
+  # The wheel brings the spot under the pointer nearer; the mouse draws the land along.
+  sheet=page.locator('#chart').bounding_box();mx,my=sheet['x']+sheet['width']*.3,sheet['y']+sheet['height']*.6;page.mouse.move(mx,my)
+  for _ in range(4):page.mouse.wheel(0,-300)
+  page.wait_for_function(f"nagi.grid.unfolded.u>{view['u']*1.8}")
+  near=chart();page.mouse.down();page.mouse.move(mx+60,my-40,steps=4);page.mouse.up();moved=chart();assert abs(near['x']-moved['x']-60/near['u'])<.05 and abs(moved['y']-near['y']-40/near['u'])<.05,(near,moved)
+  # No small map, a near one, the whole district; keys walk nobody while the sheet is open.
+  for name,shown in [('none',False),('near',True),('area',True)]:
+   page.locator(f'.chart-small [data-map={name}]').click();assert page.evaluate("[...document.querySelectorAll('.chart-small [aria-pressed=true]')].map(b=>b.dataset.map)")==[name]
+   page.keyboard.press('m');page.wait_for_function(f"!nagi.grid.unfolded&&nagi.grid.automap==={str(shown).lower()}"+(f"&&nagi.grid.map==='{name}'" if shown else ''));page.keyboard.press('m');page.wait_for_function('!!nagi.grid.unfolded')
+  page.keyboard.press('w');page.wait_for_timeout(200);page.keyboard.press('m');page.wait_for_function('!nagi.grid.unfolded&&!_gridQA.paused()');assert page.evaluate('nagi.position')==at and page.locator('#automap').is_visible()
+  page.keyboard.press('n');page.wait_for_function("nagi.grid.map==='near'");page.keyboard.press('n');page.wait_for_function("nagi.grid.map==='area'")
+  # Folded and unfolded again in one breath, it stays open: the word that it was closed arrives late (D049).
+  page.evaluate("for(let k=0;k<3;k++)window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyM',key:'m',bubbles:true}))");page.wait_for_timeout(300);assert open_('chart-sheet') and page.evaluate('_gridQA.paused()');page.keyboard.press('m');page.wait_for_function('!_gridQA.paused()')
+  # Escape folds it, H turns from the map to the book and M back again; a press beside the sheet closes it.
+  page.keyboard.press('m');page.wait_for_function('!!nagi.grid.unfolded');page.keyboard.press('h');page.wait_for_function('!nagi.grid.unfolded');assert open_('travel-book') and not open_('chart-sheet') and page.evaluate('_gridQA.paused()')
+  page.keyboard.press('m');page.wait_for_function('!!nagi.grid.unfolded');assert open_('chart-sheet') and not open_('travel-book')
+  page.keyboard.press('Escape');page.wait_for_function('!_gridQA.paused()');assert not open_('chart-sheet')
+  page.keyboard.press('m');page.wait_for_function('!!nagi.grid.unfolded');page.mouse.click(8,400);page.wait_for_function('!_gridQA.paused()');assert not open_('chart-sheet') and page.evaluate('nagi.position')==at
+  # The travel book explains the controls.
   page.keyboard.press('h');page.wait_for_timeout(200);assert 'カニ歩き' in page.locator('.book-controls').inner_text()
   assert '曲「' in page.locator('#book-description').inner_text()
   page.keyboard.press('Escape');page.wait_for_timeout(200)
@@ -379,7 +403,8 @@ with sync_playwright() as pw:
   t=time.time();touch('touchStart',195,700,t);touch('touchMove',130,705,t+.08);touch('touchEnd',at=t+.12)
   mobile.wait_for_function(f'nagi.grid.turns>{turns+1}',timeout=15000);settle(mobile)
   assert grid('heading')==heading and actions()==before
-  # Held press (one click), then a short slide right: the view follows the finger, the heading stays; letting go settles.
+  # Held press (one click), then a short slide right. The finger rests for more than half a second: that is long enough even
+  # just after a step or a turn (D049): the view follows the finger, the heading stays; letting go settles.
   clicks=grid('holdClicks')
   t=time.time();touch('touchStart',150,700,t);mobile.wait_for_function(f'nagi.grid.holdClicks>{clicks}',timeout=15000)
   # D021/D024: the click alone already zooms in, magnifying around the pressed spot itself (it stays under the finger),
@@ -388,19 +413,35 @@ with sync_playwright() as pw:
   ax,ay=mobile.evaluate('nagi.grid.zoomAnchor');assert abs(ax-(150/390*2-1))<.02 and abs(ay-(1-700/844*2))<.02,(ax,ay)
   assert abs(grid('look'))<1e-6 and grid('zoom')>1.1,mobile.evaluate('nagi.grid')
   assert grid('heading')==heading and grid('turns')==turns+2
-  touch('touchMove',150+30,702,t+.3);touch('touchMove',150+90,702,t+.35)
+  touch('touchMove',150+30,702,t+.7);touch('touchMove',150+90,702,t+.75)
   mobile.wait_for_function('nagi.grid.look<-.3',timeout=15000)
   # The glance leans a little into the distance (D020), and the plain view returns when the finger lifts.
   mobile.wait_for_function('nagi.fov<62',timeout=15000)
   assert grid('heading')==heading and grid('turns')==turns+2 and grid('holdClicks')==clicks+1
   touch('touchEnd');mobile.wait_for_function('Math.abs(nagi.grid.look)<.01 && nagi.fov===68',timeout=15000);assert grid('heading')==heading
+  # D049: a slow slide of the thumb, half a second long, is a flick and turns; the picture is not magnified on the way.
+  mobile.evaluate("window._fov=68;(function watch(){_fov=Math.min(_fov,nagi.fov);requestAnimationFrame(watch);})()")
+  turns,clicks=grid('turns'),grid('holdClicks')
+  t=time.time();touch('touchStart',195,650,t)
+  for k in range(1,11):touch('touchMove',195+k*7,650+k*.4,t+k*.05)
+  touch('touchEnd',at=t+.52);mobile.wait_for_function(f'nagi.grid.turns>{turns}',timeout=15000);settle(mobile);assert grid('heading')==(heading+1)%4 and grid('turns')==turns+1
+  t=time.time();touch('touchStart',195,650,t)
+  for k in range(1,11):touch('touchMove',195-k*7,650+k*.4,t+k*.05)
+  touch('touchEnd',at=t+.52);mobile.wait_for_function(f'nagi.grid.turns>{turns+1}',timeout=15000);settle(mobile);assert grid('heading')==heading
+  # A thumb that keeps the walk going and wanders sideways walks on, and nothing is magnified.
+  before=actions();t=time.time();touch('touchStart',180,700,t);touch('touchMove',180,630,t+.05);mobile.wait_for_function(f'nagi.grid.steps+nagi.grid.bumps>{before}',timeout=15000)
+  for k in range(1,9):touch('touchMove',180+k*7,630+k*1.5,t+1+k*.1);mobile.wait_for_timeout(60)
+  assert abs(grid('look'))<.01;touch('touchEnd',at=t+2);settle(mobile)
+  # A hand that grips the phone at its edge magnifies nothing, and a touch the system takes away does nothing.
+  before,turns=actions(),grid('turns');t=time.time();touch('touchStart',4,560,t);mobile.wait_for_timeout(900);touch('touchEnd',at=t+.9)
+  touch('touchStart',195,650,t+1);touch('touchCancel',at=t+1.05);mobile.wait_for_timeout(400);assert (actions(),grid('turns'),grid('holdClicks'))==(before,turns,clicks) and mobile.evaluate('_fov')==68,mobile.evaluate('[_fov,nagi.grid]')
   # Held press, then a long look: it eases into 45 degrees and only the eyes move; sliding up as well does not walk.
   turns,clicks,before=grid('turns'),grid('holdClicks'),actions()
   t=time.time();touch('touchStart',100,700,t);mobile.wait_for_function(f'nagi.grid.holdClicks>{clicks}',timeout=15000)
-  touch('touchMove',100+30,702,t+.3);touch('touchMove',100+30+250,702,t+.4)
+  touch('touchMove',100+30,702,t+.7);touch('touchMove',100+30+250,702,t+.8)
   mobile.wait_for_function('nagi.grid.look<-.68',timeout=15000);mobile.wait_for_timeout(300)
   assert grid('look')>-math.pi/4 and grid('heading')==heading and grid('turns')==turns and grid('holdClicks')==clicks+1
-  touch('touchMove',100+30+250,620,t+.6);mobile.wait_for_timeout(1200)
+  touch('touchMove',100+30+250,620,t+1);mobile.wait_for_timeout(1200)
   assert actions()==before and grid('heading')==heading
   touch('touchEnd');mobile.wait_for_function('Math.abs(nagi.grid.look)<.01',timeout=15000);settle(mobile);assert actions()==before
   # Two quick flicks up in a row: the second lands mid-step and is kept, so both step.
@@ -435,12 +476,12 @@ with sync_playwright() as pw:
   assert actions()==before+1 and grid('heading')==heading
   # Held press then slide down is a step back as well: nothing turns you round by accident.
   turns,before,clicks=grid('turns'),actions(),grid('holdClicks')
-  t=time.time();touch('touchStart',195,640,t);mobile.wait_for_function(f'nagi.grid.holdClicks>{clicks}',timeout=15000);touch('touchMove',195,700,t+.3)
+  t=time.time();touch('touchStart',195,640,t);mobile.wait_for_function(f'nagi.grid.holdClicks>{clicks}',timeout=15000);touch('touchMove',195,700,t+.7)
   mobile.wait_for_function(f'nagi.grid.steps+nagi.grid.bumps>{before}',timeout=15000);mobile.wait_for_timeout(1500);touch('touchEnd');settle(mobile)
   assert grid('heading')==heading and grid('turns')==turns and actions()==before+1
   # Held press then slide up: strolls forward, facing unchanged.
   heading,before,clicks=grid('heading'),actions(),grid('holdClicks')
-  t=time.time();touch('touchStart',195,700,t);mobile.wait_for_function(f'nagi.grid.holdClicks>{clicks}',timeout=15000);touch('touchMove',195,640,t+.3)
+  t=time.time();touch('touchStart',195,700,t);mobile.wait_for_function(f'nagi.grid.holdClicks>{clicks}',timeout=15000);touch('touchMove',195,640,t+.7)
   mobile.wait_for_function(f'nagi.grid.steps+nagi.grid.bumps>{before}',timeout=15000);touch('touchEnd');settle(mobile)
   assert actions()>before and grid('heading')==heading
   # A quick tap is judged on its own event times: it steps once and never looks, turns or strolls, even when a slow
@@ -468,10 +509,39 @@ with sync_playwright() as pw:
   before_compass,turns_before=grid('compass'),grid('turns')
   t=time.time();touch('touchStart',195,700,t);touch('touchMove',260,705,t+.08);touch('touchEnd',at=t+.12);mobile.wait_for_function(f'nagi.grid.turns>{turns_before}',timeout=15000);settle(mobile)
   assert abs(abs(grid('compass')-before_compass)-90)<1 or abs(abs(grid('compass')-before_compass)-270)<1,(before_compass,grid('compass'))
-  # D025: the map shows the whole district by default; a tap switches to the close view and back, and never moves you.
+  # D025: the small map shows the whole district by default. D049: a tap unfolds the large one, a sheet from the lower edge;
+  # no touch on it ever walks.
   assert grid('map')=='area'
-  before=actions();mobile.locator('#automap').tap();mobile.wait_for_function("nagi.grid.map==='near'",timeout=5000)
-  mobile.locator('#automap').tap();mobile.wait_for_function("nagi.grid.map==='area'",timeout=5000);mobile.wait_for_timeout(400);assert actions()==before
+  before,turns,at=actions(),grid('turns'),mobile.evaluate('nagi.position');chart=lambda:mobile.evaluate('nagi.grid.unfolded')
+  mobile.locator('#automap').tap();mobile.wait_for_function('!!nagi.grid.unfolded',timeout=5000);mobile.wait_for_timeout(300)
+  parts={k:mobile.locator(k).bounding_box() for k in ['#chart-sheet','#chart','#close-chart','#chart-farther','#chart-nearer','#chart-whole','#chart-here','.chart-small [data-map=area]','.chart-small [data-map=near]','.chart-small [data-map=none]','#fold-chart']};whole=parts['#chart-sheet']
+  assert whole['x']>=0 and whole['x']+whole['width']<=390 and whole['y']>=0 and 844-24<=whole['y']+whole['height']<=844 and parts['#chart']['width']>=330 and parts['#chart']['height']>=400,parts
+  for k,b in parts.items():assert b['x']>=whole['x'] and b['x']+b['width']<=whole['x']+whole['width']+.5 and b['y']>=whole['y'] and b['y']+b['height']<=whole['y']+whole['height']+.5 and b['width']>=44 and b['height']>=44,(k,b)
+  # One finger draws the land along; two bring it nearer around the spot between them.
+  def fingers(kind,spots):cdp.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[{'x':x,'y':y,'id':n+1} for n,(x,y) in enumerate(spots)]})
+  c=parts['#chart'];cx,cy=c['x']+c['width']/2,c['y']+c['height']/2;mobile.evaluate('_gridQA.chart.look(0,-9,30)');view=chart()
+  fingers('touchStart',[(cx,cy)]);fingers('touchMove',[(cx+30,cy+10)]);fingers('touchMove',[(cx+54,cy+36)]);fingers('touchEnd',[]);moved=chart()
+  assert abs(view['x']-moved['x']-54/30)<.05 and abs(view['y']-moved['y']-36/30)<.05,(view,moved)
+  spot=lambda v,px,py:(v['x']+(px-cx)/v['u'],v['y']+(py-cy)/v['u'])
+  mobile.evaluate('_gridQA.chart.look(0,-9,25)');view=chart();fingers('touchStart',[(cx-20,cy-40)]);fingers('touchStart',[(cx-20,cy-40),(cx+80,cy-40)])
+  for d in (4,8,12):fingers('touchMove',[(cx-20-d,cy-40),(cx+80+d,cy-40)])
+  fingers('touchEnd',[]);moved=chart();assert abs(moved['u']/view['u']-1.24)<.02,(view,moved)
+  a,b=spot(view,cx+30,cy-40),spot(moved,cx+30,cy-40);assert abs(a[0]-b[0])<.1 and abs(a[1]-b[1])<.1,(a,b)
+  # The buttons: nearer, farther, the whole land, and back to where one stands.
+  mobile.locator('#chart-whole').tap();mobile.wait_for_function('nagi.grid.unfolded.u===nagi.grid.unfolded.least');mobile.locator('#chart-nearer').tap();mobile.wait_for_function('nagi.grid.unfolded.u>nagi.grid.unfolded.least*1.3')
+  mobile.locator('#chart-farther').tap();mobile.wait_for_function('nagi.grid.unfolded.u<nagi.grid.unfolded.least*1.05');mobile.locator('#chart-here').tap();mobile.wait_for_function('nagi.grid.unfolded.u>14')
+  # It names where one has been and no other place, and hints at none of the hidden things.
+  told=mobile.evaluate('_gridQA.told()');assert told['names'] and told['unknown']==[],told
+  # Without the small map a step just as before; the sheet is reached from the travel book then.
+  mobile.locator('.chart-small [data-map=none]').tap();mobile.locator('#fold-chart').tap();mobile.wait_for_function('!nagi.grid.unfolded&&!_gridQA.paused()&&!nagi.grid.automap');assert not mobile.locator('#automap').is_visible()
+  mobile.locator('#open-book').tap();mobile.locator('#open-chart').tap();mobile.wait_for_function('!!nagi.grid.unfolded');assert not mobile.evaluate("document.querySelector('#travel-book').open")
+  mobile.locator('.chart-small [data-map=area]').tap();mobile.locator('#close-chart').tap();mobile.wait_for_function('!_gridQA.paused()&&nagi.grid.automap');assert mobile.locator('#automap').is_visible()
+  mobile.wait_for_timeout(500);assert (actions(),grid('turns'))==(before,turns) and mobile.evaluate('nagi.position')==at
+  # A tap that just misses a small button is meant for it: beside メニュー the book opens, under v one steps back. Above the map
+  # it is a step like any other.
+  box=mobile.locator('#open-book').bounding_box();t=time.time();touch('touchStart',box['x']+20,box['y']-6,t);touch('touchEnd',at=t+.06);mobile.wait_for_function("document.querySelector('#travel-book').open",timeout=5000);assert actions()==before
+  mobile.locator('#resume-journey').tap();mobile.wait_for_function('!_gridQA.paused()')
+  box=mobile.locator('#automap').bounding_box();t=time.time();touch('touchStart',box['x']+40,box['y']-6,t);touch('touchEnd',at=t+.06);acted(before);assert actions()==before+1 and not mobile.evaluate('_gridQA.paused()')
   # The v button steps back one cell, facing unchanged.
   heading,turns,before=grid('heading'),grid('turns'),actions()
   press('#step-back',0);mobile.wait_for_function(f'nagi.grid.steps+nagi.grid.bumps>{before}',timeout=15000);settle(mobile)

@@ -26,16 +26,22 @@ export function createDawnStage({gl,reduced,GridWalker,visible}){
     else if('ol'.includes(p))v=[96,84,112,215];else if('CHh'.includes(p))v=[238,226,196,215];else if('sbSUJjd'.includes(p))v=[246,232,196,210];else if(dawnEver(a,b))v=[190,214,150,170];else v=[104,158,96,185];
     img.data.set(v,k);
    }
-   c.putImageData(img,0,0);const roads=new Set();for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(dawnRoad(i,j)&&!wayAt(i,j))roads.add(i+','+j);chartRoads(c,roads,SCALE,'rgba(255,240,200,.75)',SCALE*.8);return chart;
+   c.putImageData(img,0,0);return chart;
   },
+  chartLines(){const roads=new Set();for(let j=0;j<=DAWN_SIZE.j1;j++)for(let i=0;i<=DAWN_SIZE.i1;i++)if(dawnRoad(i,j)&&!wayAt(i,j))roads.add(i+','+j);return [chartRoads(roads,'rgba(255,240,200,.75)')];},
   // Drawn afresh over the chart: ways that have opened, knots still tied, and where the birds are circling.
   overlay(c,at,u,frame){
    const dot=(i,j,r,fill,rim)=>{const [x,y]=at(i,j);c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=fill;c.fill();if(rim){c.lineWidth=1;c.strokeStyle=rim;c.stroke();}};
    for(const g of dawnGates){const colour='#'+dawnGoals.find(q=>q.id===g.needs).colour,open=dawnHeld(g.needs),line=g.cells.length>1;if(line&&open){const rainbow=g.kind==='rainbow',cells=g.cells;c.lineCap='round';for(const [wide,style] of rainbow?[[u*1.5,'rgba(255,255,255,.85)'],[u*.9,g.id==='arch'?'#f08a35':'#a566c8']]:[[u*1.1,g.kind==='bar'?'#f6e8c4':g.kind==='stair'?'#ffe6a0':'#d9b98a']]){c.lineWidth=Math.max(1.4,wide);c.strokeStyle=style;c.beginPath();cells.forEach(([i,j],k)=>{const [x,y]=at(i,j);k?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();}}
-    if(!open&&g.kind!=='rainbow'&&g.kind!=='stair')dot(...g.cells[line?Math.floor(g.cells.length/2):0],Math.max(1.8,u*.62),colour,'rgba(70,50,60,.75)');}
-   // Seven small beads under the island, one for every thread.
-   dawnThreads.forEach((id,k)=>{const g=dawnGoals.find(q=>q.id===id),x=frame.x0+frame.wide/2+(k-3)*8.5,y=frame.y0+frame.high+4.2;c.beginPath();c.arc(x,y,2.5,0,7);c.fillStyle=dawnHeld(id)?'#'+g.colour:'rgba(255,255,255,.14)';c.fill();c.lineWidth=.9;c.strokeStyle=dawnHeld(id)?'rgba(255,255,255,.7)':'rgba(255,255,255,.4)';c.stroke();});
-   const n=dawnNext();if(n){const [x,y]=at(n.i,n.j),r=Math.max(3.4,u*1.25);c.lineWidth=1.6;c.strokeStyle='rgba(60,50,80,.7)';c.beginPath();c.arc(x,y,r+.9,0,7);c.stroke();c.strokeStyle='#ffffff';c.beginPath();c.arc(x,y,r,0,7);c.stroke();dot(n.i,n.j,r*.5,'#'+n.colour);}
+    if(!open&&g.kind!=='rainbow'&&g.kind!=='stair')dot(...g.cells[line?Math.floor(g.cells.length/2):0],Math.min(7,Math.max(1.8,u*.5)),colour,'rgba(70,50,60,.75)');}
+   // The next place, under the birds. When it lies outside the window, its ring waits at the rim, on the side to walk to.
+   const n=dawnNext();if(n){
+    const r=Math.min(12,Math.max(4,u*.85)),rim=r+2.5,foot=frame.bead+rim,p=at(n.i,n.j),x=Math.min(frame.x1-rim,Math.max(frame.x0+rim,p[0])),y=Math.min(frame.y1-foot,Math.max(frame.y0+rim,p[1]));
+    c.lineWidth=1.6;c.strokeStyle='rgba(60,50,80,.7)';c.beginPath();c.arc(x,y,r+.9,0,7);c.stroke();c.strokeStyle='#ffffff';c.beginPath();c.arc(x,y,r,0,7);c.stroke();c.beginPath();c.arc(x,y,r*.5,0,7);c.fillStyle='#'+n.colour;c.fill();
+   }
+   // Seven small beads along the lower edge, one for every thread.
+   const s=frame.bead,mid=(frame.x0+frame.x1)/2,low=frame.y1-s*.56;c.fillStyle='rgba(30,50,62,.78)';c.beginPath();c.moveTo(mid-s*3.2,low-s*.5);c.arc(mid+s*3.2,low,s*.5,-Math.PI/2,Math.PI/2);c.arc(mid-s*3.2,low,s*.5,Math.PI/2,Math.PI*1.5);c.fill();
+   dawnThreads.forEach((id,k)=>{const g=dawnGoals.find(q=>q.id===id);c.beginPath();c.arc(mid+(k-3)*s,low,s*.29,0,7);c.fillStyle=dawnHeld(id)?'#'+g.colour:'rgba(255,255,255,.14)';c.fill();c.lineWidth=.9;c.strokeStyle=dawnHeld(id)?'rgba(255,255,255,.7)':'rgba(255,255,255,.4)';c.stroke();});
   }
  },{GridWalker,visible});
 }

@@ -21,8 +21,8 @@ export function createBayStage({gl,reduced,GridWalker,visible}){
   paintChart(chart){
    const w=BAY_SIZE.i1+1,h=BAY_SIZE.j1+1;chart.width=w*SCALE;chart.height=h*SCALE;const c=chart.getContext('2d'),img=c.createImageData(w*SCALE,h*SCALE);
    for(let y=0;y<h*SCALE;y++)for(let x=0;x<w*SCALE;x++){const d=shore((x+.5)/SCALE-.5,(y+.5)/SCALE-.5),k=(y*w*SCALE+x)*4,a=d>.14?92:d>-.12?230:0;img.data[k]=a===92?178:226;img.data[k+1]=a===92?204:232;img.data[k+2]=a===92?204:216;img.data[k+3]=a;}
-   c.putImageData(img,0,0);chartRoads(c,bayRoads,SCALE,'rgba(236,220,176,.62)',SCALE*.9);chartRoads(c,bayRoads,SCALE,'rgba(247,236,205,.95)',SCALE*1.5,(i,j)=>!!deckAt(i,j));
-   return chart;
-  }
+   c.putImageData(img,0,0);return chart;
+  },
+  chartLines:()=>[chartRoads(bayRoads,'rgba(236,220,176,.6)'),chartRoads(bayRoads,'rgba(247,236,205,.95)',(i,j)=>!!deckAt(i,j),1.4)]
  },{GridWalker,visible});
 }

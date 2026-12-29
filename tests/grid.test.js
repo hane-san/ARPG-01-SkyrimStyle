@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {height,walkable,landmarks} from '../dist/terrain.js';
 import {CollisionWorld,circleCollider} from '../dist/movement.js';
 import {routes} from '../dist/terrain.js';
+import {FEEL} from '../dist/feel.js';
 import {GRID_CLEARANCE,EYE_HEIGHT,LOOK_LIMIT_QUARTERS,LOOK_PIXELS_PER_QUARTER,SIDE_STEP_SECONDS,STROLL_STEP_SECONDS,ONE_SHOT,TURN_AROUND_SECONDS,CELL,GRID_ORIGIN,STEP_SECONDS,TURN_SECONDS,HOLD_SECONDS,HEADINGS,headingYaw,nearestHeading,hermite,GridWalker,GridGesture,keyCommand,swipeCommand,automapCells,gridCells,gridRoute,createLanes} from '../dist/grid.js';
 
 const flat=(obstacles=[],dry=()=>true)=>new CollisionWorld(obstacles,{height:()=>1,walkable:dry});
@@ -148,9 +149,9 @@ test('a sideways flick turns at once, once; a press-in then sideways slide only 
  g.move(touch(4,-900,540),.75);assert.ok(g.look>-LOOK_LIMIT_QUARTERS&&g.look<-LOOK_LIMIT_QUARTERS*.99);
  // A look is not a lost command on release.
  assert.equal(g.end(touch(4,-900,540),.8),true);assert.equal(g.look,0);
- // Walking forward and then sliding sideways looks: a glance aside while walking on.
- g.begin(touch(5,200,600),b,0);g.move(touch(5,200,540),.05);assert.equal(g.available(),'forward');assert.equal(g.careful,false);
- g.move(touch(5,290,560),.8);assert.equal(g.command,'look');g.end(touch(5,290,560),.9);
+ // Walking forward and then sliding plainly sideways looks: a glance aside while walking on, and the picture keeps its size (D049).
+ g.begin(touch(5,200,600),b,0);g.move(touch(5,200,540),.05);assert.equal(g.available(),'forward');assert.equal(g.careful,false);g.take('forward');
+ g.move(touch(5,290,560),.8);assert.equal(g.command,'look');assert.equal(g.glancing,true);assert.equal(g.zooming,false);g.end(touch(5,290,560),.9);
  // A tap is a quick still press; a press that moves first never clicks.
  g.begin(touch(6,200,600),b,0);assert.equal(g.end(touch(6,200,600),.08),'tap');
  g.begin(touch(7,200,600),b,0);g.move(touch(7,200,560),.05);assert.equal(g.arm(1),false);g.end(touch(7,200,560),1.1);
@@ -214,7 +215,8 @@ test('a quarter turn is unhurried and a held turn pauses between quarters; a sho
  const w=new GridWalker(flat(),{origin:[0,0]});
  assert.ok(TURN_SECONDS>=.5);w.command('turnRight');run(w,.2);assert.ok(w.busy&&w.yaw>-Math.PI/2+.05,'still turning after 0.2 s');
  run(w,TURN_SECONDS-.2+.01);assert.equal(w.command('turnRight'),null,'a held turn waits before the next quarter');
- assert.ok(HOLD_SECONDS<=.2);
+ // Long enough that no tap and no slow flick is taken for a press-in, short enough not to be waited for (D049).
+ assert.ok(HOLD_SECONDS>=.24&&HOLD_SECONDS<=.32,HOLD_SECONDS);
  const g=new GridGesture(),b={top:0,height:800},touch=(x,y)=>({pointerId:9,pointerType:'touch',clientX:x,clientY:y,button:0,buttons:1,isPrimary:true});
  g.begin(touch(200,600),b,0);g.move(touch(260,600),HOLD_SECONDS+.01);assert.equal(g.command,'look');
 });
@@ -296,6 +298,53 @@ test('a press-in at once glances toward the pressed spot; holding on and sliding
  g.move(touch(2,100,540),HOLD_SECONDS+.1);assert.equal(g.available(),'forward');assert.equal(g.glancing,false);assert.equal(g.look,0);g.end(touch(2,100,540),1);
  // A quick flick never glances, even if a slow frame clicked first: the turn takes over.
  g.begin(touch(3,200,600),b,0);g.arm(1,.05);g.move(touch(3,260,600),.05);assert.equal(g.available(),'turnRight');assert.equal(g.glancing,false);g.end(touch(3,260,600),.1);
+});
+
+// D049: the picture is magnified by a finger laid down on purpose and by nothing else.
+test('no accidental zoom: slow flicks, taps, a walking thumb, a gripping hand and a touch taken away never magnify',()=>{
+ const box={left:0,right:390,top:0,height:800},touch=(id,x,y)=>({pointerId:id,pointerType:'touch',clientX:x,clientY:y,button:0,buttons:1,isPrimary:true});
+ // Plays a touch as the page does: every movement at its own time, and the page asking at each picture whether to press in.
+ const play=(path,{patience=0,near=false,walk=false}={})=>{
+  const g=new GridGesture(),[[t0,x0,y0]]=path,out={zoomed:null,commands:[]};g.begin(touch(1,x0,y0),box,t0,patience,near);let k=1;
+  for(let t=t0;t<=path.at(-1)[0]+1e-9;t+=1/60){
+   while(k<path.length&&path[k][0]<=t+1e-9){g.move(touch(1,path[k][1],path[k][2]),path[k][0]);k++;}
+   if(k===path.length&&t>=path.at(-1)[0]-1e-9)break;
+   g.arm(t);if(g.zooming&&out.zoomed===null)out.zoomed=t-t0;const c=g.available();if(c){out.commands.push(c);if(c!=='forward'||walk)g.take(c);}
+  }
+  const [t,x,y]=path.at(-1);out.end=g.end(touch(1,x,y),t);return out;
+ };
+ const line=(t0,t1,[x0,y0],[x1,y1],n=12)=>Array.from({length:n+1},(_,k)=>[t0+(t1-t0)*k/n,x0+(x1-x0)*k/n,y0+(y1-y0)*k/n]);
+ // A finger laid down: the lens opens after the hold, from a perfectly still finger and from one that trembles.
+ assert.ok(Math.abs(play([[0,200,600],[.7,200,600]]).zoomed-HOLD_SECONDS)<.03);
+ const tremble=play([...Array.from({length:40},(_,k)=>[k*.02,200+Math.sin(k*2.1)*1.5,600+Math.cos(k*1.7)*1.5])]);assert.ok(tremble.zoomed>=HOLD_SECONDS-.01&&tremble.zoomed<HOLD_SECONDS+.05,tremble.zoomed);
+ // Slow flicks, up to a second long, turn or walk. They used to be taken for a press-in after an eighth of a second.
+ for(const seconds of [.1,.2,.4,.7,1])for(const [to,command] of [[[110,604],'turnLeft'],[[290,596],'turnRight'],[[204,500],'forward'],[[197,700],'back']]){
+  const flick=play(line(0,seconds,[200,600],to));assert.equal(flick.zoomed,null,command+' in '+seconds);assert.ok(flick.commands[0]===command&&flick.commands.every(c=>c===command),command+' in '+seconds);
+ }
+ // A finger that waits a moment before it flicks still flicks; one that has plainly rested looks round instead.
+ const waited=play([[0,200,600],...line(.2,.35,[200,600],[290,600])]);assert.deepEqual([waited.zoomed,waited.commands[0]],[null,'turnRight']);
+ // What counts is how long it has rested, not how long it has touched: a flick that creeps before it goes is a flick.
+ const creeping=play([...line(0,.36,[200,600],[209,601]),...line(.38,.5,[212,601],[290,602])]);assert.deepEqual([creeping.zoomed,creeping.commands[0]],[null,'turnRight']);
+ const rested=play([[0,200,600],...line(.5,.7,[200,600],[290,600])]);assert.ok(rested.zoomed!==null);assert.deepEqual(rested.commands,[]);
+ // Taps of an unhurried hand step, and nothing is magnified.
+ for(const t of [.05,.15,.25])assert.deepEqual(play([[0,200,600],[t,201,601]]),{zoomed:null,commands:[],end:'tap'});
+ // While the walk is on, and just after it, a resting thumb needs longer still; a tap may take as long.
+ const later=play([[0,200,600],[.9,200,600]],{patience:FEEL.look.patience}).zoomed;assert.ok(Math.abs(later-HOLD_SECONDS-FEEL.look.patience)<.03,later);
+ assert.equal(play([[0,200,600],[.42,200,600]],{patience:FEEL.look.patience}).end,'tap');
+ // A thumb that holds the walk wanders a good way to the side, and walks on. Only a slide plainly sideways looks, unmagnified.
+ const wander=play([...line(0,.1,[200,650],[200,590]),...line(.2,2.5,[200,590],[262,602],60)],{walk:true});
+ assert.equal(wander.zoomed,null);assert.ok(wander.commands.length>135&&wander.commands.every(c=>c==='forward'),'walks to the very end: '+wander.commands.length);
+ // A hand wrapped round the phone, at its sides or its lower edge, never presses in and never taps; a flick from there is a flick.
+ for(const [x,y] of [[5,600],[386,600],[200,792]]){
+  assert.deepEqual(play([[0,x,y],[1.2,x,y]]),{zoomed:null,commands:[],end:true});assert.equal(play([[0,x,y],[.1,x,y]]).end,true);
+  assert.equal(play(line(0,.15,[x,y],[x<195?x+80:x-80,y])).commands[0],x<195?'turnRight':'turnLeft');
+ }
+ // A tap that just misses a button belongs to the button; a flick from there does not.
+ assert.equal(play([[0,120,700],[.1,120,700]],{near:true}).end,'near');assert.equal(play([[0,120,700],[1,120,700]],{near:true}).zoomed,null);
+ assert.equal(play(line(0,.12,[120,700],[120,620]),{near:true}).commands[0],'forward');
+ // A touch the system takes away meant nothing, whatever it had begun.
+ const g=new GridGesture();g.begin(touch(1,200,600),box,0);g.move(touch(1,200,540),.05);assert.equal(g.command,'forward');assert.equal(g.cancel(touch(1,200,540)),true);
+ assert.deepEqual([g.held,g.command,g.available(),g.look],[false,null,null,0]);assert.equal(g.begin(touch(2,200,600),box,1),true);assert.equal(g.end(touch(2,200,600),1.1),'tap');
 });
 
 test('a turn is unhurried but answers at once, and a second turn asked for near its end chains straight on',()=>{
