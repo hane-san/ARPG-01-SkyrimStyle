@@ -33,7 +33,7 @@ export function bayShapes(kit){
 
 export function buildBaySecrets(kit){
  const {answers,mesh,glow,sheer,sign,P,LEAVES:L,ground,WARM,COOL,ROSE,move,rnd,cable}=kit,{who}=answers,calm=w=>who.reduced?+(w.a>.5):w.a,{made,umbrella,finned,dome,envelope}=kit.shapes=bayShapes(kit);
- const {spot,at}=createSpots({cell:C,ground,answers,mesh,move,places:baySecrets});Object.assign(kit,{spot,made});
+ const {spot,at,place}=createSpots({cell:C,ground,answers,mesh,move,places:baySecrets});Object.assign(kit,{spot,place,made});
  const floorOf=id=>{const q=baySecrets.find(v=>v.id===id);return bayHeight(q.i*C,q.j*C);};
  const GOLD=hex('ffd98a'),MOON=hex('fff1c4'),MINT=hex('b6ffdc'),SKY=hex('a9dcff'),PINK=hex('ffb7cf'),RAINBOW=[hex('ff8f7a'),hex('ffc56b'),hex('fff2b8'),hex('9fe6b8'),hex('8fc9ff'),hex('c9a0ff')];
  // Where a tune is: seconds since its first note, and below nothing while it rests before it begins again.

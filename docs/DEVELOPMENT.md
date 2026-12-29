@@ -84,7 +84,7 @@ Linuxの共有ライブラリが不足する環境では、Playwrightの `instal
 - `dist/terrain.js`：地形・道・地名と静的頂点キャッシュ。描画・足元・カメラの高さを一致させる。
 - `dist/island.js`：WebGL、固定60Hzの移動との接続、島民・環境音・実移動に基づく足音。
 - `dist/byways.js`：小さな島の寄り道（回廊・温室の中・切通し・休憩小屋、高架水道と水車、器、路地など、D036・D037）。グリッドだけで、自分の種の乱数を使う。北の入江のぶん（地層の壁・根の門・岬、見晴らし台・窪地・反射池、D038・D039）は `dist/northways.js`、その地面と床の高さは `dist/northland.js`、入江の夕方・舟屋の灯り・葦・浮かぶ家と影（D040）と、雪嶺の崖の空の時刻（D041）は `dist/northlight.js`。
-- `dist/answers.js`：近づく・待つ・目を離すと応えるものの、全島共通の仕組み（D046）。`dist/voices.js` はその小さな音。`dist/spots.js` は行き止まりの置き方と分かれ道の目印（D047）。足し方は[作り込みの手引き](BUILDING.md)。
+- `dist/answers.js`：近づく・待つ・目を離すと応えるものの、全島共通の仕組み（D046）。`dist/voices.js` はその小さな音。`dist/spots.js` は行き止まりの置き方と分かれ道の目印（D047）。`dist/birds.js` は飛び立つ鳥の群れ（D048）。足し方は[作り込みの手引き](BUILDING.md)。
 - `dist/stage.js`：第二・第三・第四の島に共通の舞台。`dist/bay*.js` は[夕凪の湾](bay-ruins.md)、`dist/green*.js` は[緑雨の台](green-terrace.md)、`dist/dawn*.js` は[明けもどろの島](dawn-island.md)。舟やバスに近づいたときに初めて読み込む。
 - `dist/index.html` / `dist/style.css`：開始画面、字幕、安全領域、キャッシュ更新付き読込。
 - root `index.html` / manifest / assets：Pagesとホーム画面への入口。rootからdistへの相対経路を保つ。

@@ -156,7 +156,7 @@ void main(){
   float gravel=smoothstep(-11.6,-12.4,y)*smoothstep(-19.5,-18.6,y);vec2 t=vec2(vP.x+vP.z,vP.y)*1.5;vec2 c=floor(t);float d=length((fract(t)-.5)*vec2(.9,1.3));vec3 stone=mix(vec3(.60,.60,.58),vec3(.76,.68,.60),hash(c))*smoothstep(.62,.25,d);col=mix(col,mix(vec3(.50,.43,.36),stone,.85),gravel);col=mix(col,vec3(.47,.55,.57),smoothstep(-19.,-20.5,y));col*=.80+.30*noise(vec2(vP.x+vP.z,vP.y*3.)*.6)+.10*noise(vec2(vP.x-vP.z,vP.y*7.)*1.4);
  }
  // Snow keeps to whatever faces the sky.
- float snow=0.;if(season.r>0.){snow=season.r*smoothstep(.30,.62,N.y+(noise(vP.xz*1.3+vP.y)-.5)*.35);if(GROUND)snow*=1.-.42*smoothstep(.45,.6,map.a)*smoothstep(.40,.62,noise(vP.xz*.5+3.));if(kind>3.5&&kind<4.5)snow=0.;
+ float snow=0.;if(season.r>0.){snow=season.r*smoothstep(.30,.62,N.y+(noise(vP.xz*1.3+vP.y)-.5)*.35);if(GROUND)snow*=1.-.42*smoothstep(.45,.6,map.a)*smoothstep(.40,.62,noise(vP.xz*.5+3.));if(kind>3.5&&kind<4.5)snow=0.;snow*=1.-smoothstep(.04,.07,glow); // nor does it stay on anything warm
  col=mix(col,vec3(.90,.93,.985)*(.95+.08*noise(vP.xz*2.1)),snow*.94);}
  // Two suns are baked, a western and an eastern one; every part of the estate has its own share of them.
  float sw=smoothstep(-1.4,1.6,vP.y-(map.r*60.-20.)),se=smoothstep(-1.4,1.6,vP.y-(map.b*60.-20.));vec3 L=normalize(vN);

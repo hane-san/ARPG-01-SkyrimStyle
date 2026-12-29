@@ -92,7 +92,7 @@ test('the second island is only fetched by the ferry, and the single file carrie
  // One line fetches any far island, and only by the name of the ride boarded (D032).
  assert.equal(island.match(/import\('\.\/'\+id\+'\.js'/g).length,1);assert.ok(!/import\('\.\/(bay|green|dawn|stage)/.test(island));
  assert.ok(!single.includes("import('./bay"));assert.ok(!/^export /m.test(single));
- for(const name of ['bay-map.js','bay-mesh.js','bay-landmarks.js','bay-secrets.js','bay-roadside.js','bay-scenery.js','bay-render.js','bay-signs.js','bay-music.js','bay.js'])assert.ok(single.includes(' bay['+JSON.stringify(name)+']='),name);
+ for(const name of ['bay-map.js','bay-mesh.js','birds.js','bay-landmarks.js','bay-secrets.js','bay-roadside.js','bay-scenery.js','bay-render.js','bay-signs.js','bay-music.js','bay.js'])assert.ok(single.includes(' bay['+JSON.stringify(name)+']='),name);
  const credit=ISLANDS.find(i=>i.id==='bay').book.credit[1];assert.ok(credit.includes('国土数値情報（行政区域）')&&credit.includes('国土交通省'));assert.ok(single.includes(credit));
 });
 
@@ -116,5 +116,5 @@ test('twenty-five places wait where a way ends, straight ahead of whoever comes 
 });
 
 test('nothing of what was met in the bay is stored, fetched or listed (D047)',async()=>{
- for(const name of ['bay-secrets.js','bay-roadside.js','spots.js']){const text=await readFile(new URL('../dist/'+name,import.meta.url),'utf8');assert.ok(!/localStorage|sessionStorage|document\.|fetch\(|XMLHttpRequest/.test(text),name);}
+ for(const name of ['bay-secrets.js','bay-roadside.js','spots.js','birds.js']){const text=await readFile(new URL('../dist/'+name,import.meta.url),'utf8');assert.ok(!/localStorage|sessionStorage|document\.|fetch\(|XMLHttpRequest/.test(text),name);}
 });

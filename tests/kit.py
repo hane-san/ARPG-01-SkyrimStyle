@@ -13,7 +13,7 @@ ANSWERS="""Object.assign(_farQA,{
 });
 """
 # The parts of each far island's check. They need nothing from one another, so each has its own server and browser.
-FAR={'dawn':('threads','phone','ride','regions','secrets'),'green':('phone','regions','ride'),'bay':('voyage','phone','secrets')}
+FAR={'dawn':('threads','phone','ride','regions','secrets'),'green':('phone','regions','ride','secrets'),'bay':('voyage','phone','secrets')}
 # What tests/browser-check.py runs beside its own part, the longest first.
 ENTRY=[('upright',['upright-check.py']),*[(f'{name} {part}',[f'{name}-check.py',part]) for name,parts in FAR.items() for part in parts],('tune',['tune-check.py']),('rename',['rename-check.py'])]
 

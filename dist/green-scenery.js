@@ -1,10 +1,14 @@
 // Ground, blocks of flats, school, greenhouse and snail of the terrace of green rain (D030). Geometry only: the plan comes
 // from green-map.js; playgrounds, plants, people and passing things from green-parks.js.
-const {GREEN_CELL:C,GREEN_ROOF:R,GREEN_RIM,GREEN_SIZE,GREEN_GATES,STREAM,inStream,POOL_LEVEL,STEEP,greenCorners,greenRandom,planAt,greenSlabs,FLAT_DEPTH,greenWays,wayAt,isRoof,greenHalls,hallAt,greenProps,greenThickets,seasonAt,rimDistance,pondDepth,isBuilt,groundHeight,greenHeight,greenStep,greenOpen}=await import('./green-map.js'+new URL(import.meta.url).search);
+const {GREEN_CELL:C,GREEN_ROOF:R,GREEN_RIM,GREEN_SIZE,GREEN_GATES,STREAM,inStream,POOL_LEVEL,STEEP,greenCorners,greenRandom,planAt,greenSlabs,FLAT_DEPTH,greenWays,wayAt,isRoof,greenHalls,hallAt,greenProps,greenThickets,seasonAt,rimDistance,pondDepth,isBuilt,groundHeight,greenHeight,greenStep,greenOpen,greenSecrets}=await import('./green-map.js'+new URL(import.meta.url).search);
 const {levelAt}=await import('./green-land.js'+new URL(import.meta.url).search);
 const {Mesh,hex,blend,tone,PAINT,WINDOWS,GROUND,LEAF,SHINE,PANEL}=await import('./bay-mesh.js'+new URL(import.meta.url).search);
 const {createLanes}=await import('./grid.js'+new URL(import.meta.url).search);
 const {buildGreenParks}=await import('./green-parks.js'+new URL(import.meta.url).search);
+const {createAnswers}=await import('./answers.js'+new URL(import.meta.url).search);
+const {createSpots,pose}=await import('./spots.js'+new URL(import.meta.url).search);
+const {buildGreenWonders}=await import('./green-wonders.js'+new URL(import.meta.url).search);
+const {buildGreenRoadside}=await import('./green-roadside.js'+new URL(import.meta.url).search);
 const {muralOf}=await import('./green-murals.js'+new URL(import.meta.url).search);
 const {openGable}=await import('./green-rooms.js'+new URL(import.meta.url).search);
 const {sin,cos,abs,min,max,hypot,round,floor,ceil,PI,sqrt,atan2}=Math,key=(i,j)=>i+','+j,clamp=(v,a,b)=>max(a,min(b,v));
@@ -66,6 +70,11 @@ export function buildGreenScenery(){
  const WARM=hex('ffc982'),COOL=hex('a9ead2'),ROSE=hex('ffa6ae');
  const ground=(x,z)=>groundHeight(x/C,z/C);
  const kit={rnd,mesh,single,glow,sign,movers,people,sheer,glass,P,C,ground,WARM,COOL,ROSE,TERRAZZO,lanes:createLanes({cell:C,open:greenOpen,step:greenStep})};
+ // What answers the walker (D048): where a thing is and what sets it off, how it is moved, and what the houses and the parks
+ // have to say about themselves (`noted`) to whatever is added afterwards.
+ kit.answers=createAnswers({cell:C});kit.noted={stairs:[],balls:[]};
+ kit.move=(m,x,y,z,r,range,place,mirror=false)=>movers.push({...m.done(),x,y,z,r,range,mirror,place});
+ Object.assign(kit,createSpots({cell:C,ground:greenHeight,answers:kit.answers,mesh,move:kit.move,places:greenSecrets}));
 
  // ---- Ground ----
  const soil=(i,j)=>{let c=[0,0,0];for(const [a,b] of [[0,0],[.9,0],[-.9,0],[0,.9],[0,-.9]]){const s=SOIL[seasonAt(round(i+a),round(j+b))];c=c.map((v,k)=>v+s[k]/5);}return tone(c,.94+.10*sin(i*.9+sin(j*.7)*1.4)*sin(j*.8+i*.23));};
@@ -129,8 +138,10 @@ export function buildGreenScenery(){
  // Ivy over a wall patch: a sheet of leaves on the plane through (x,z) facing `yaw`.
  function ivy(x,y,z,yaw,w,h,count,leaves=LEAVES.ivy,layer='trim',size=.34){const m=mesh(x,z,layer).mat(LEAF,0,0,rnd()*255),nx=sin(yaw),nz=cos(yaw);for(let k=0;k<count;k++){const u=(rnd()-.5)*w*(1-.35*rnd()),v=rnd()*rnd()*h,s=size*(.6+.8*rnd()),X=x+nz*u+nx*.1,Z=z-nx*u+nz*.1,Y=y+v,a=rnd()*PI,c=cos(a)*s,d=sin(a)*s,o=.08+.18*rnd();m.col(tone(leaves[floor(rnd()*leaves.length)],.85+.3*rnd()));const at=(g,h)=>{const e=(g*c-h*d)*1.05,f=(g*d+h*c)*1.05;return [X+nz*e+nx*o*(h+1),Y+f,Z-nx*e+nz*o*(h+1)];};m.spray([at(-1,-1),at(1,-1),at(1,1),at(-1,1)],[nx,.3,nz],leaves.leaf??4);}}
  // Low greens in a cell or a strip.
+ // No grass through the floors of the hidden places (its random numbers are drawn all the same).
+ const taken=greenSecrets.map(({i,j,heading:h})=>[i*C+[0,2.4,0,-2.4][h],j*C+[-2.4,0,2.4,0][h]]);
  // A clump of grass: every blade narrow at the foot, widest below the middle, and drawn out to a bending point.
- function tuft(x,z,n=10,colours=LEAVES.jungle,tall=.7,wide=.5,layer='near',y=ground(x,z)){const m=mesh(x,z,layer).mat(LEAF,0,0,rnd()*255);for(let k=0;k<n*1.2;k++){const a=rnd()*PI*2,l=tall*(.55+.75*rnd()),q=wide*rnd(),X=x+cos(a)*q,Z=z+sin(a)*q,b=a+(rnd()-.5)*1.4,ox=cos(b)*l*.62,oz=sin(b)*l*.62,w=(.026+.026*rnd())*(.6+tall*.6),at=(f,h,v)=>[X+ox*f-v*w*sin(b),y+l*h,Z+oz*f+v*w*cos(b)];
+ function tuft(x,z,n=10,colours=LEAVES.jungle,tall=.7,wide=.5,layer='near',y=ground(x,z)){const m=(taken.some(([a,b])=>hypot(x-a,z-b)<1.7)?new Mesh(1024):mesh(x,z,layer)).mat(LEAF,0,0,rnd()*255);for(let k=0;k<n*1.2;k++){const a=rnd()*PI*2,l=tall*(.55+.75*rnd()),q=wide*rnd(),X=x+cos(a)*q,Z=z+sin(a)*q,b=a+(rnd()-.5)*1.4,ox=cos(b)*l*.62,oz=sin(b)*l*.62,w=(.026+.026*rnd())*(.6+tall*.6),at=(f,h,v)=>[X+ox*f-v*w*sin(b),y+l*h,Z+oz*f+v*w*cos(b)];
   m.col(tone(colours[k%colours.length],.82+.34*rnd()));m.quad(at(0,0,.55),at(0,0,-.55),at(.24,.52,-1),at(.24,.52,1),[.62,.62,.95,.95]);m.tri(at(.24,.52,1),at(.24,.52,-1),at(1,.96,0),1.06,[.35,.35,1]);}}
  const bush=(x,z,r,h,colours,n=22,size=.36,y=ground(x,z))=>{mesh(x,z).mat(LEAF,0,0,rnd()*255).leaves(rnd,x,y+h*.5,z,r,h*.55,r,n,size*1.15,colours);mesh(x,z,'near').mat(LEAF,0,0,rnd()*255).leaves(rnd,x,y+h*.5,z,r*1.05,h*.6,r*1.05,round(n*1.4),size*.72,colours);};
  Object.assign(kit,{LEAVES,TREES,tree,ivy,tuft,bush});
@@ -208,7 +219,7 @@ export function buildGreenScenery(){
     // One staircase in four has been closed with glass between its cream panels, and something green climbs inside.
     if(h2(n,14)<.26){const lit=h2(n,15)<.5?.8:0,c=lit?(h2(n,16)<.5?WARM:COOL):P.white;for(let f=0;f<5;f++){const y=f?BASE+FLOOR*(f-.5)+1.02:0,top=f<4?BASE+FLOOR*(f+.5)-.18:13.15;if(!f)continue;panes(...W(b,zb+.10),...W(a,zb+.10),G+y,G+top,3,(n*29+f*7+number)&255,c,lit,f);d.mat(LEAF,0,0,f).leaves(rnd,x+(f%2?.5:-.5),y+.5,zb+.7,.8,.7,.4,8,.40,winter?[P.pine,P.leaf3]:LEAVES.jungle);}{const [gx,gz]=W(x,zb-.6);if(lit)glow(gx,G+7,gz,16,c,1);trail(gx,G+13.1,gz,yaw+PI,2.6,7,winter?14:40,winter?[P.leaf3,P.snow]:LEAVES.ivy);}}
     // The gate at the foot: one leg stands on the ground, the other side is only a short drop.
-    m.mat(PAINT,34,110,k).col(CREAM);m.box(x,2.1,zb-.42,bay+.56,.52,1.02,.9);m.box(x+flip*(w+.12),-.3,zb-.42,.32,2.4,1.02,.88);m.box(x-flip*(w+.12),1.42,zb-.42,.32,.68,1.02,.9);m.mat(SHINE,h2(n,9)<.1?160:0,0,k*7).col(WARM,.95).box(x,2.02,zb-.35,.95,.08,.16,1);{const [gx,gz]=W(x,zb-.6);glow(gx,G+1.9,gz,7.5,WARM,1);}
+    m.mat(PAINT,34,110,k).col(CREAM);m.box(x,2.1,zb-.42,bay+.56,.52,1.02,.9);m.box(x+flip*(w+.12),-.3,zb-.42,.32,2.4,1.02,.88);m.box(x-flip*(w+.12),1.42,zb-.42,.32,.68,1.02,.9);m.mat(SHINE,h2(n,9)<.1?160:0,0,k*7).col(WARM,.95).box(x,2.02,zb-.35,.95,.08,.16,1);{const [gx,gz]=W(x,zb-.6);glow(gx,G+1.9,gz,7.5,WARM,1);kit.noted.stairs.push({x:gx,z:gz,y:G,yaw,bay,n,at:(u,h,d)=>{const [a,c]=W(x+u,zb+d);return [a,G+h,c];}});}
     // Inside: tiles, five dark steps, the letter boxes on one wall and the notice board on the other.
     m.mat(GROUND,0,10).col(P.pale).quad([a,.05,zb+3.5],[a,.05,zb-.95],[b,.05,zb-.95],[b,.05,zb+3.5]);const step=x-flip*w*.5;for(let q=0;q<4;q++)d.mat(PAINT,10,30,q).col(tone(P.concrete,.62)).box(step,0,zb+1.75+q*.3,w-.1,.2*(q+1),.3,.9);
     d.mat(PAINT,20,0,k).col(P.steel).box(x+flip*(w-.09),.72,zb+.9,.16,1.05,.86,.95);d.col(tone(P.steel,.55));for(let q=1;q<5;q++)d.quad([x+flip*(w-.175),.72+q*.21,zb+.49],[x+flip*(w-.175),.72+q*.21,zb+1.31],[x+flip*(w-.175),.745+q*.21,zb+1.31],[x+flip*(w-.175),.745+q*.21,zb+.49]);
@@ -301,7 +312,10 @@ export function buildGreenScenery(){
   // The spiral itself, painted on the top of the shell.
   m.mat(PAINT,0,0,1).col(P.coral);{const l=[];for(let k=0;k<=44;k++){const a=k/44*PI*5,q=.3+k/44*3.3;l.push([cx+cos(a)*q,R+3.15+1.95*(1-(q/3.8)**2)+1.7*(1-q/3.8),cz+sin(a)*q]);}m.path(l,.11);}
   // Its head is the way in: a soft arch with two eyes on stalks and a very small smile.
-  {const x=cx,z=50.62*C;m.at(x,G-.1,z);m.mat(TERRAZZO,0,0,7).col(blend(P.cream,P.mint,.7));const arc=[];for(let k=0;k<=14;k++){const a=k/14*PI;arc.push([cos(a)*3.35,1.2+sin(a)*3.0,0]);}m.path([[3.35,0,0],...arc,[-3.35,0,0]],.62);for(const s of [-1,1]){m.path([[s*1.3,4.3,0],[s*1.8,5.7,.25],[s*2.0,6.9,.75]],.2);m.mat(PANEL,0,0,3).col(P.white).ball(s*2.02,7.35,.85,.56,.6,.56,14,10);m.mat(PAINT).col(P.ink).ball(s*2.02,7.32,1.32,.23,.29,.14,9,6);m.mat(TERRAZZO,0,0,7).col(blend(P.cream,P.mint,.7));glow(x+s*2.02,G+7.4,z+1.5,9,WARM,1);}m.mat(PAINT).col(P.rose);for(const s of [-1,1])m.ball(s*1.5,3.75,.56,.34,.22,.12,8,5);m.col(P.ink);const smile=[];for(let k=0;k<=6;k++){const a=PI*(1.2+.6*k/6);smile.push([cos(a)*.8,4.25+sin(a)*.55,.62]);}m.path(smile,.05);m.end();}
+  {const x=cx,z=50.62*C;m.at(x,G-.1,z);m.mat(TERRAZZO,0,0,7).col(blend(P.cream,P.mint,.7));const arc=[];for(let k=0;k<=14;k++){const a=k/14*PI;arc.push([cos(a)*3.35,1.2+sin(a)*3.0,0]);}m.path([[3.35,0,0],...arc,[-3.35,0,0]],.62);for(const s of [-1,1]){m.path([[s*1.3,4.3,0],[s*1.8,5.7,.25],[s*2.0,6.9,.75]],.2);m.mat(PANEL,0,0,3).col(P.white).ball(s*2.02,7.35,.85,.56,.6,.56,14,10);m.mat(TERRAZZO,0,0,7).col(blend(P.cream,P.mint,.7));glow(x+s*2.02,G+7.4,z+1.5,9,WARM,1);}m.mat(PAINT).col(P.rose);for(const s of [-1,1])m.ball(s*1.5,3.75,.56,.34,.22,.12,8,5);m.col(P.ink);const smile=[];for(let k=0;k<=6;k++){const a=PI*(1.2+.6*k/6);smile.push([cos(a)*.8,4.25+sin(a)*.55,.62]);}m.path(smile,.05);m.end();}
+  // Its eyes go slowly after whoever walks about below (D048).
+  {const b=new Mesh(512),ink=[-1,1].map(s=>[cx+s*2.02,G+7.25,50.62*C+.85]),{who}=kit.answers;let look=[0,0];kit.answers.each(dt=>{const x=ink[0][0]+2.02,z=ink[0][2],near=!who.reduced&&hypot(who.x-x,who.z-z)<60,a=near?atan2(who.x-x,who.z-z):0,d=near?Math.atan2(who.y-1-ink[0][1],hypot(who.x-x,who.z-z)):0,k=min(1,dt*1.7);look=who.reduced?[0,0]:[look[0]+(max(-1.25,min(1.25,a))-look[0])*k,look[1]+(max(-.8,min(.5,d))-look[1])*k];});b.mat(PAINT).col(P.ink).ball(0,0,0,.23,.29,.14,9,6);
+   kit.move(b,cx,G+7.2,50.62*C+1,3.2,260,(t,dr)=>{for(const [x,y,z] of ink){const [a,d]=look,c=cos(d);dr([x+.50*sin(a)*c,y+.54*sin(d),z+.50*cos(a)*c],pose(a,-d));}},true);}
   sign('かたつむり公園',cx-5.6,G+1.2,51.35*C,2.4,.62,0,'plate');t.mat(PAINT,20,40,1).col(P.wood);t.strut([cx-6.6,G,51.34*C],[cx-6.6,G+1.6,51.34*C],.07);t.strut([cx-4.6,G,51.34*C],[cx-4.6,G+1.6,51.34*C],.07);
  }
  {
@@ -480,12 +494,12 @@ export function buildGreenScenery(){
     for(let e=0;e<3;e++){const A=t[e],B=t[(e+1)%3],k=[id(A),id(B)].sort().join('|');if(seen.has(k))continue;seen.add(k);const h=(A[1]+B[1])/2;if(r()<.14+.46*max(0,lost)&&h>10)continue;const thick=.76-.26*max(0,h)/236;m.mat(PAINT,90,50,e).col(BONE).strut(A,B,thick);hub.add(id(A)+';'+A.join(' '));hub.add(id(B)+';'+B.join(' '));}}}
   const done=new Set();for(const q of hub){const [k,p]=q.split(';');if(done.has(k))continue;done.add(k);const [x,y,z]=p.split(' ').map(Number);m.mat(PAINT,90,40,1).col(BONE).ball(x,y,z,1.7,1.7,1.7,7,4);if(y>18&&r()<.45)glow(x,y,z,52,r()<.6?WARM:COOL,1);}
  }
- buildGreenParks({...kit,rail});
+ buildGreenParks({...kit,rail});buildGreenWonders(kit);buildGreenRoadside(kit);
  for(const m of buckets.values()){if(!m.n)continue;const L=LAYERS[m.layer],b=m.done();chunks.push({...b,layer:m.layer,range:m.range||L.range,mirror:m.mirrored??(m.layer==='ground'?!!m.steep:L.mirror)});}
  // Water lies only where there is some: the footprint, the stream and the pool.
  const water=[],sheet=(x0,z0,x1,z1,y=0)=>water.push(x0,y,z0,x1,y,z0,x1,y,z1,x0,y,z0,x1,y,z1,x0,y,z1);
  for(let b=94;b<110;b++)for(let a=40;a<62;a++){const i=a/2,j=b/2;if([[0,0],[.5,0],[.5,.5],[0,.5]].some(([u,v])=>pondDepth(i+u,j+v)>-1.1))sheet(i*C,j*C,(i+.5)*C,(j+.5)*C);}
  for(let j=STREAM.j0;j<=STREAM.j1;j++)sheet((STREAM.i-.5)*C,(j-.5)*C,(STREAM.i+.5)*C,(j+.5)*C,STREAM.level);for(const [i,j] of STREAM.pond)sheet((i-.5)*C,(j-.5)*C,(i+.5)*C,(j+.5)*C,STREAM.level);sheet(32.5*C,61.5*C,35.5*C,64.5*C,POOL_LEVEL);sheet(31.5*C,51.5*C,34.5*C,54.5*C);
- return {chunks,glows:new Float32Array(glows),sheer:sheer.done(),glass:glass.done(),waters:new Float32Array(water),signs,movers,people,map,lightDirection:GREEN_SUN};
+ return {chunks,glows:new Float32Array(glows),sheer:sheer.done(),glass:glass.done(),waters:new Float32Array(water),signs,movers,people,answers:kit.answers,embers:kit.answers.embers,map,lightDirection:GREEN_SUN};
 }
 const GREEN_SUN=(()=>{const v=[-1,.66,-.16],l=hypot(...v);return new Float32Array(v.map(k=>k/l));})();
