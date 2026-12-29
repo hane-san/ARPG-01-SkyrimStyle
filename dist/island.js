@@ -1303,7 +1303,7 @@ function gridUpdate(dt){
  if(walker.action)busyAt=time;
  // A finger that rests arms the held mode (a tap of vibration says so where supported) and sets the zoom's centre on the spot
  // under it (D024): the scene magnifies around it.
- if(gridGesture.held&&!gridGesture.armed&&gridGesture.arm(performance.now()/1000,0)){const r=canvas.getBoundingClientRect();zoomAnchor[0]=clamp((gridGesture.x-r.left)/Math.max(1,r.width)*2-1,-1,1);zoomAnchor[1]=clamp(1-(gridGesture.origin.y-r.top)/Math.max(1,r.height)*2,-1,1);holdClick();}
+ if(gridGesture.held&&!gridGesture.armed&&gridGesture.arm(performance.now()/1000,0,gridGesture.rest.pictures)){const r=canvas.getBoundingClientRect();zoomAnchor[0]=clamp((gridGesture.x-r.left)/Math.max(1,r.width)*2-1,-1,1);zoomAnchor[1]=clamp(1-(gridGesture.origin.y-r.top)/Math.max(1,r.height)*2,-1,1);holdClick();}
  // Looking around (D016/D017/D021): from the press-in the view zooms in a little on the pressed spot; sliding sideways moves
  // the eyes from there, easing into 45 degrees either way, and only the eyes: the heading never
  // changes by looking; a flick turns. Letting go settles the view gently back on the heading.
@@ -1477,7 +1477,7 @@ function update(dt){
 function frame(now){
  // Nothing can be drawn after a lost context, so the simulation stops with it.
  if(contextLost)return;
- const dt=clamp((now-last)/1000,0,1/15);last=now;
+ const dt=clamp((now-last)/1000,0,1/15);last=now;if(GRID_MODE)gridGesture.painted();
  if(started&&!paused){accumulator+=dt;const step=1/60;while(accumulator>=step){previous.x=player.x;previous.y=player.y;previous.z=player.z;previous.yaw=player.yaw;time+=step;update(step);accumulator-=step;}
   // A yaw that moved by more than half a turn in one step is a reset, never a motion to interpolate through.
   if(Math.abs(player.yaw-previous.yaw)>Math.PI)previous.yaw=player.yaw;

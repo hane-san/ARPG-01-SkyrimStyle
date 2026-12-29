@@ -1,5 +1,5 @@
 """Default grid mode (root entrance): grid-aligned roads and props, gliding steps, quarter turns, crab walk, automap."""
-import math,sys,time
+import asyncio,math,sys,time
 from kit import SPARING,add_code,launch,root,serve,side_by_side,sync_playwright
 # Two walks that need nothing from one another: by keys on a desktop, by touch on a phone. And what answers on the way (D050).
 PARTS=('touch','keys','stroll','wakes')
@@ -376,6 +376,15 @@ with sync_playwright() as pw:
    event={'type':kind,'touchPoints':[] if kind in ['touchEnd','touchCancel'] else [{'x':x,'y':y,'id':1}]}
    if at is not None:event['timestamp']=at
    cdp.send('Input.dispatchTouchEvent',event)
+  # touch() waits until the page has dealt with each event, and on a slow machine several pictures go by before the next is
+  # sent. finger() sends them at their own pace, (seconds since the one before, kind, x, y), as a real finger does.
+  def finger(*events):
+   async def together():
+    sent=[]
+    for wait,kind,x,y in events:
+     await asyncio.sleep(wait);sent.append(asyncio.ensure_future(cdp._impl_obj.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[] if kind in ['touchEnd','touchCancel'] else [{'x':x,'y':y,'id':1}],'timestamp':time.time()})))
+    await asyncio.gather(*sent)
+   cdp._sync(together())
   actions=lambda:mobile.evaluate('nagi.grid.steps+nagi.grid.bumps')
   # A tap that should act: wait for its step or bump to begin before settling, since a slow renderer may run no frame for a
   # while and settle() would otherwise see an idle walker before the tap was handled. The outcome is asserted as before.
@@ -427,20 +436,22 @@ with sync_playwright() as pw:
   # D049: a slow slide of the thumb, half a second long, is a flick and turns; the picture is not magnified on the way.
   mobile.evaluate("window._fov=68;(function watch(){_fov=Math.min(_fov,nagi.fov);requestAnimationFrame(watch);})()")
   turns,clicks=grid('turns'),grid('holdClicks')
-  t=time.time();touch('touchStart',195,650,t)
-  for k in range(1,11):touch('touchMove',195+k*7,650+k*.4,t+k*.05)
-  touch('touchEnd',at=t+.52);mobile.wait_for_function(f'nagi.grid.turns>{turns}',timeout=15000);settle(mobile);assert grid('heading')==(heading+1)%4 and grid('turns')==turns+1
-  t=time.time();touch('touchStart',195,650,t)
-  for k in range(1,11):touch('touchMove',195-k*7,650+k*.4,t+k*.05)
-  touch('touchEnd',at=t+.52);mobile.wait_for_function(f'nagi.grid.turns>{turns+1}',timeout=15000);settle(mobile);assert grid('heading')==heading
+  slide=lambda way:finger((0,'touchStart',195,650),*((.05,'touchMove',195+way*k*7,650+k*.4) for k in range(1,11)),(.02,'touchEnd',0,0))
+  slide(1);mobile.wait_for_function(f'nagi.grid.turns>{turns}',timeout=15000);settle(mobile);assert grid('heading')==(heading+1)%4 and grid('turns')==turns+1
+  slide(-1);mobile.wait_for_function(f'nagi.grid.turns>{turns+1}',timeout=15000);settle(mobile);assert grid('heading')==heading
   # A thumb that keeps the walk going and wanders sideways walks on, and nothing is magnified.
-  before=actions();t=time.time();touch('touchStart',180,700,t);touch('touchMove',180,630,t+.05);mobile.wait_for_function(f'nagi.grid.steps+nagi.grid.bumps>{before}',timeout=15000)
-  for k in range(1,9):touch('touchMove',180+k*7,630+k*1.5,t+1+k*.1);mobile.wait_for_timeout(60)
-  assert abs(grid('look'))<.01;touch('touchEnd',at=t+2);settle(mobile)
+  before=actions();finger((0,'touchStart',180,700),(.05,'touchMove',180,630));mobile.wait_for_function(f'nagi.grid.steps+nagi.grid.bumps>{before}',timeout=15000)
+  for k in range(1,9):touch('touchMove',180+k*7,630+k*1.5);mobile.wait_for_timeout(60)
+  assert abs(grid('look'))<.01;touch('touchEnd');settle(mobile)
   # A hand that grips the phone at its edge magnifies nothing, and a touch the system takes away does nothing.
-  before,turns=actions(),grid('turns');t=time.time();touch('touchStart',4,560,t);mobile.wait_for_timeout(900);touch('touchEnd',at=t+.9)
-  # Its time is taken as it lands: a time fixed beforehand is long past on a slow machine, and the finger would seem to have rested.
-  t=time.time();touch('touchStart',195,650,t);touch('touchCancel',at=t+.05);mobile.wait_for_timeout(400);assert (actions(),grid('turns'),grid('holdClicks'))==(before,turns,clicks) and mobile.evaluate('_fov')==68,mobile.evaluate('[_fov,nagi.grid]')
+  before,turns=actions(),grid('turns');touch('touchStart',4,560);mobile.wait_for_timeout(900);touch('touchEnd')
+  finger((0,'touchStart',195,650),(.05,'touchCancel',0,0));mobile.wait_for_timeout(400);assert (actions(),grid('turns'),grid('holdClicks'))==(before,turns,clicks) and mobile.evaluate('_fov')==68,mobile.evaluate('[_fov,nagi.grid]')
+  # Nor on a machine that takes 0.4 s over every picture (D051): when a picture falls between the two events, the time is up
+  # before the page hears that the finger has gone. Twelve touches at different moments; then a finger that stays.
+  mobile.evaluate("window._slow=400;(function drag(){const until=performance.now()+_slow;while(performance.now()<until);if(_slow)requestAnimationFrame(drag);})()")
+  for k in range(12):finger((0,'touchStart',195,650),(.12,'touchCancel',0,0));mobile.wait_for_timeout(330+37*k)
+  assert (actions(),grid('turns'),grid('holdClicks'))==(before,turns,clicks) and mobile.evaluate('_fov')==68,mobile.evaluate('[_fov,nagi.grid]')
+  touch('touchStart',195,650);mobile.wait_for_function(f'nagi.grid.holdClicks>{clicks}',timeout=15000);touch('touchCancel');mobile.evaluate('_slow=0');mobile.wait_for_function('nagi.fov===68',timeout=15000);assert (actions(),grid('turns'))==(before,turns)
   # Held press, then a long look: it eases into 45 degrees and only the eyes move; sliding up as well does not walk.
   turns,clicks,before=grid('turns'),grid('holdClicks'),actions()
   t=time.time();touch('touchStart',100,700,t);mobile.wait_for_function(f'nagi.grid.holdClicks>{clicks}',timeout=15000)

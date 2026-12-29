@@ -300,6 +300,21 @@ test('a press-in at once glances toward the pressed spot; holding on and sliding
  g.begin(touch(3,200,600),b,0);g.arm(1,.05);g.move(touch(3,260,600),.05);assert.equal(g.available(),'turnRight');assert.equal(g.glancing,false);g.end(touch(3,260,600),.1);
 });
 
+// D051: on a machine that stops for a moment, the time alone says nothing: what the finger did meanwhile is still on its way.
+test('a picture that takes longer than the hold does not press in; a finger that stays does, a few pictures later',()=>{
+ const box={left:0,right:390,top:0,height:800},touch=(id,x,y)=>({pointerId:id,pointerType:'touch',clientX:x,clientY:y,button:0,buttons:1,isPrimary:true}),asked=(g,t)=>{g.painted();return g.arm(t,0,g.rest.pictures);};
+ for(const slow of [.3,.5,1]){
+  const g=new GridGesture();g.begin(touch(1,200,600),box,0);assert.equal(asked(g,.01),false);assert.equal(asked(g,.01+slow),false);
+  assert.equal(g.end(touch(1,200,600),.1),'tap');
+  // A flick whose movement arrives after the long picture is a flick.
+  g.begin(touch(2,200,600),box,0);asked(g,.01);asked(g,.01+slow);g.move(touch(2,290,600),.1);assert.equal(g.available(),'turnRight');assert.equal(g.zooming,false);g.end(touch(2,290,600),.12);
+  // A finger that has only just come to rest is counted from there.
+  g.begin(touch(3,200,600),box,0);asked(g,.01);asked(g,.02);g.move(touch(3,205,600),.03);assert.equal(asked(g,.04),false);assert.equal(asked(g,.04+slow),false);assert.equal(asked(g,.04+2*slow),true);g.end(touch(3,205,600),5);
+ }
+ // At thirty pictures a second, and at sixty, it is the time that decides.
+ for(const rate of [30,60]){const g=new GridGesture();g.begin(touch(1,200,600),box,0);let t=0;while(!asked(g,t))t+=1/rate;assert.ok(t>=HOLD_SECONDS&&t<HOLD_SECONDS+1/rate+1e-9,rate+': '+t);}
+});
+
 // D049: the picture is magnified by a finger laid down on purpose and by nothing else.
 test('no accidental zoom: slow flicks, taps, a walking thumb, a gripping hand and a touch taken away never magnify',()=>{
  const box={left:0,right:390,top:0,height:800},touch=(id,x,y)=>({pointerId:id,pointerType:'touch',clientX:x,clientY:y,button:0,buttons:1,isPrimary:true});
@@ -309,7 +324,7 @@ test('no accidental zoom: slow flicks, taps, a walking thumb, a gripping hand an
   for(let t=t0;t<=path.at(-1)[0]+1e-9;t+=1/60){
    while(k<path.length&&path[k][0]<=t+1e-9){g.move(touch(1,path[k][1],path[k][2]),path[k][0]);k++;}
    if(k===path.length&&t>=path.at(-1)[0]-1e-9)break;
-   g.arm(t);if(g.zooming&&out.zoomed===null)out.zoomed=t-t0;const c=g.available();if(c){out.commands.push(c);if(c!=='forward'||walk)g.take(c);}
+   g.painted();g.arm(t,0,g.rest.pictures);if(g.zooming&&out.zoomed===null)out.zoomed=t-t0;const c=g.available();if(c){out.commands.push(c);if(c!=='forward'||walk)g.take(c);}
   }
   const [t,x,y]=path.at(-1);out.end=g.end(touch(1,x,y),t);return out;
  };
