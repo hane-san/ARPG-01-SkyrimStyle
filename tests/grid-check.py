@@ -439,7 +439,8 @@ with sync_playwright() as pw:
   assert abs(grid('look'))<.01;touch('touchEnd',at=t+2);settle(mobile)
   # A hand that grips the phone at its edge magnifies nothing, and a touch the system takes away does nothing.
   before,turns=actions(),grid('turns');t=time.time();touch('touchStart',4,560,t);mobile.wait_for_timeout(900);touch('touchEnd',at=t+.9)
-  touch('touchStart',195,650,t+1);touch('touchCancel',at=t+1.05);mobile.wait_for_timeout(400);assert (actions(),grid('turns'),grid('holdClicks'))==(before,turns,clicks) and mobile.evaluate('_fov')==68,mobile.evaluate('[_fov,nagi.grid]')
+  # Its time is taken as it lands: a time fixed beforehand is long past on a slow machine, and the finger would seem to have rested.
+  t=time.time();touch('touchStart',195,650,t);touch('touchCancel',at=t+.05);mobile.wait_for_timeout(400);assert (actions(),grid('turns'),grid('holdClicks'))==(before,turns,clicks) and mobile.evaluate('_fov')==68,mobile.evaluate('[_fov,nagi.grid]')
   # Held press, then a long look: it eases into 45 degrees and only the eyes move; sliding up as well does not walk.
   turns,clicks,before=grid('turns'),grid('holdClicks'),actions()
   t=time.time();touch('touchStart',100,700,t);mobile.wait_for_function(f'nagi.grid.holdClicks>{clicks}',timeout=15000)
@@ -452,7 +453,7 @@ with sync_playwright() as pw:
   # Two quick flicks up in a row: the second lands mid-step and is kept, so both step.
   before=actions()
   t=time.time();touch('touchStart',195,700,t);touch('touchMove',195,640,t+.04);touch('touchEnd',at=t+.08)
-  touch('touchStart',195,700,t+.15);touch('touchMove',195,640,t+.19);touch('touchEnd',at=t+.23)
+  t=max(time.time(),t+.15);touch('touchStart',195,700,t);touch('touchMove',195,640,t+.04);touch('touchEnd',at=t+.08)
   mobile.wait_for_function(f'nagi.grid.steps+nagi.grid.bumps>={before+2}',timeout=15000);settle(mobile);assert actions()==before+2
   # The faint corner buttons side-step: a tap is one cell, facing unchanged; holding walks on cell by cell.
   for selector,inset in [('#side-left',0),('#side-right',1)]:
