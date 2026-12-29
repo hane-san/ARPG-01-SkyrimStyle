@@ -4,6 +4,8 @@
 // Nothing found here is written down, counted or listed. A turn of the head costs one product for each thing that minds it.
 // No DOM, WebGL or audio.
 //
+// The cells are counted from `origin`, which only the first island moves.
+//
 // const crab=answers.answer({x,z,near:9,voice:'click'});   ... place:(t,draw)=>{ use crab.a }
 // x, z    where it is (y as well, where one way passes over another)
 // near    how many metres away the walker sets it off; far: how many it takes to let go again
@@ -19,7 +21,7 @@
 // struck last, and how many seconds ago).
 export const softly=a=>a<=0?0:a>=1?1:a*a*(3-2*a);
 const AT_REST={near:12,far:0,wait:0,unseen:false,up:1,down:2.5,light:false,voice:null,bye:null,tune:null,beat:.3,again:0,level:.1};
-export function createAnswers({cell=7.5,steps=14}={}){
+export function createAnswers({cell=7.5,steps=14,origin:[ox,oz]=[0,0]}={}){
  const {hypot,abs,sin,cos,max,min,round}=Math;
  const things=[],embers=[],calls=[],own=[],trail=[],who={x:1e6,y:0,z:1e6,yaw:0,i:1e6,j:1e6,still:0,reduced:false,time:0};
  const say=(what,thing)=>{if(!what||calls.length>=24)return;const [voice,note=0,level=.1]=typeof what==='string'?[what]:what;calls.push({voice,note,level,x:thing.x,z:thing.z});};
@@ -46,8 +48,8 @@ export function createAnswers({cell=7.5,steps=14}={}){
   forget(){who.x=who.z=1e6;who.i=who.j=1e6;who.still=0;trail.length=calls.length=0;for(const t of things)Object.assign(t,{a:0,on:false,go:false,since:99,k:-1,hit:99});},
   update(dt,x,y,z,yaw){
    const moved=hypot(x-who.x,z-who.z);who.time+=dt;who.still=moved>.002?0:who.still+dt;who.x=x;who.y=y;who.z=z;who.yaw=yaw;
-   const i=round(x/cell),j=round(z/cell);
-   if(i!==who.i||j!==who.j){if(abs(i-who.i)+abs(j-who.j)>2)trail.length=0;who.i=i;who.j=j;trail.unshift({i,j,x:i*cell,z:j*cell,y,at:who.time});if(trail.length>steps)trail.pop();}
+   const i=round((x-ox)/cell),j=round((z-oz)/cell);
+   if(i!==who.i||j!==who.j){if(abs(i-who.i)+abs(j-who.j)>2)trail.length=0;who.i=i;who.j=j;trail.unshift({i,j,x:ox+i*cell,z:oz+j*cell,y,at:who.time});if(trail.length>steps)trail.pop();}
    for(const t of things){
     const d=hypot(t.x-x,t.z-z),level=t.y===undefined||abs(y-1.6-t.y)<4.5,here=level&&(t.cells?t.cells.has(i+','+j):d<(t.on?t.far:t.near));
     t.since+=dt;t.hit+=dt;if(!here&&!t.on&&t.a===0)continue;

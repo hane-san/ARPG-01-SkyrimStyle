@@ -3,6 +3,8 @@ const {ISLANDS}=await import('./islands.js'+new URL(import.meta.url).search);
 const {createSight}=await import('./sight.js'+new URL(import.meta.url).search);
 const {createPace}=await import('./pace.js'+new URL(import.meta.url).search);
 const {createVoices}=await import('./voices.js'+new URL(import.meta.url).search);
+const {createAnswers}=await import('./answers.js'+new URL(import.meta.url).search);
+const {pose}=await import('./spots.js'+new URL(import.meta.url).search);
 const {useGridTerrain,START_LANDFORMS,terrainHeight,terrainStep,northGround,landBefore,onFloor,height,walkable,clamp,smooth,routes,landmarks,distanceToRoute,WORLD_BOUNDS,monuments,expeditionRoute,valleyRoute,easternRoute,saltRoute,MOON_DIRECTION}=await import('./terrain.js'+new URL(import.meta.url).search);
 const {CRUISE_SPEED,footStride,nearPlaneMargin,CollisionWorld,circleCollider,boxCollider,GestureInput,createMotionState,resetMotion,stepMotion,readMovementInput}=await import('./movement.js'+new URL(import.meta.url).search);
 const {journeyScenes,landscapeColor,readingSeconds,JourneyNotices}=await import('./journey.js'+new URL(import.meta.url).search);
@@ -10,8 +12,11 @@ const {REGIONS,HOME_REGIONS,FAR_REGIONS,FAR_ROAD,SHORE_REGION,RegionTracker,wata
 const {WATARI_BRIDGE,WATARI_DECK_ROWS,watariRoutes,onWatariBridge,watariDeckHeight}=await import('./watari.js'+new URL(import.meta.url).search);
 const {buildWatariScenery}=await import('./watari-scenery.js'+new URL(import.meta.url).search);
 const {BYWAYS,WHEEL_RATE,buildByways,cloudShade,bowlShade}=await import('./byways.js'+new URL(import.meta.url).search);
+const {NORTHLAND}=await import('./northland.js'+new URL(import.meta.url).search);
 const {NORTHWAYS,POOL_POSTS,leafShade,stillWater,buildNorthways}=await import('./northways.js'+new URL(import.meta.url).search);
-const {CLIFF,eveningAt,cliffAt,skyOver,sunAt,sunLight,eveningWater,houseAt,houseShade,buildNorthlight}=await import('./northlight.js'+new URL(import.meta.url).search);
+const {createTracks,buildHomeside}=await import('./homeside.js'+new URL(import.meta.url).search);
+const {buildFarside}=await import('./farside.js'+new URL(import.meta.url).search);
+const {CLIFF,lampsOf,eveningAt,cliffAt,skyOver,sunAt,sunLight,eveningWater,houseAt,houseShade,buildNorthlight}=await import('./northlight.js'+new URL(import.meta.url).search);
 const {RegionMusic,TRACKS}=await import('./music.js'+new URL(import.meta.url).search);
 const {createChart,cellRuns}=await import('./chart.js'+new URL(import.meta.url).search);
 const {ONE_SHOT,TURN_COMMANDS,GRID_CLEARANCE,CELL,GRID_ORIGIN,HEADING_NAMES,HEADINGS,AREA_SIZE,areaOf,areaKey,areaStart,edgeKey,planGates,carveMaze,GridWalker,GridGesture,keyCommand,automapCells,gridRoute,gridCells,createLanes}=await import('./grid.js'+new URL(import.meta.url).search);
@@ -26,7 +31,7 @@ const canvas=document.querySelector('#world'),gl=canvas.getContext('webgl',{anti
 if(!gl){document.querySelector('#error').hidden=false;document.querySelector('#begin').disabled=true;throw Error('WebGL unavailable');}
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ROOTS=NORTHWAYS.roots.map((n,k)=>GRID_ORIGIN[k]+n*CELL);
-const vs=`attribute vec3 aP,aN,aC;uniform mat4 uVP;uniform vec3 uOffset,uEye;uniform float uYaw,uRoll,uTime,uWater;varying vec3 vC,vN,vP;varying float vD;void main(){float c=cos(uYaw),s=sin(uYaw),cr=cos(uRoll),sr=sin(uRoll);mat3 r=mat3(c,0.,-s,0.,1.,0.,s,0.,c)*mat3(cr,sr,0.,-sr,cr,0.,0.,0.,1.);vec3 p=r*aP+uOffset;if(uWater>.5)p.y+=.055*sin(p.x*.35+uTime*.45)+.04*cos(p.z*.46-uTime*.38);vP=p;vN=r*aN;vC=aC;vD=length(p-uEye);gl_Position=uVP*vec4(p,1.);}`;
+const vs=`attribute vec3 aP,aN,aC;uniform mat4 uVP;uniform mat3 uPose;uniform vec3 uOffset,uEye;uniform float uYaw,uRoll,uTime,uWater;varying vec3 vC,vN,vP;varying float vD;void main(){float c=cos(uYaw),s=sin(uYaw),cr=cos(uRoll),sr=sin(uRoll);mat3 r=mat3(c,0.,-s,0.,1.,0.,s,0.,c)*mat3(cr,sr,0.,-sr,cr,0.,0.,0.,1.)*uPose;vec3 p=r*aP+uOffset;if(uWater>.5)p.y+=.055*sin(p.x*.35+uTime*.45)+.04*cos(p.z*.46-uTime*.38);vP=p;vN=r*aN;vC=aC;vD=length(p-uEye);gl_Position=uVP*vec4(p,1.);}`;
 const fs=`precision highp float;
 varying vec3 vC,vN,vP;varying float vD;
 uniform float uTime,uWater,uFogScale,uShade;uniform vec3 uFog,uEye,uMoon,uZenith;uniform vec4 uSnow;
@@ -58,6 +63,9 @@ void main(){
  }else if(vC.r>1.2){
   // Somebody's window (D040): glass by day, lamplight in the evening.
   col=mix(vec3(.62,.69,.70),vC-vec3(1.,0.,0.),uDusk);
+ }else if(vC.g>1.2){
+  // What answers somebody with light (D050) shines by itself, by day as well.
+  col=vC-vec3(0.,1.,0.);
  }else{
   col+=mix((uZenith-vec3(.42,.42,.36))*.078,vec3(.016,.012,.005),facing);
   // The far snow in the light of the hour (D041): the slopes to the west take it, the others keep a blue shade.
@@ -73,7 +81,7 @@ void main(){
 }`;
 function shader(type,source){const sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh;}
 function program(v,f){const p=gl.createProgram();gl.attachShader(p,shader(gl.VERTEX_SHADER,v));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));return p;}
-const prog=program(vs,fs),loc={};for(const n of ['uVP','uOffset','uEye','uYaw','uRoll','uTime','uWater','uFog','uFogScale','uShade','uMoon','uZenith','uDusk','uSun','uSnow'])loc[n]=gl.getUniformLocation(prog,n);
+const prog=program(vs,fs),loc={};for(const n of ['uVP','uPose','uOffset','uEye','uYaw','uRoll','uTime','uWater','uFog','uFogScale','uShade','uMoon','uZenith','uDusk','uSun','uSnow'])loc[n]=gl.getUniformLocation(prog,n);
 const attrs=['aP','aN','aC'].map(n=>gl.getAttribLocation(prog,n));
 const skyProg=program(`attribute vec2 a;varying vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,.9999,1.);}`,`precision highp float;varying vec2 v;uniform float yaw,aspect,tanHalfFov,skyStars,skyClouds,skyShift,skyZoom;uniform vec2 skyAnchor;uniform vec3 moonDirection,skyLow,skyHigh;
 ${sunLight}void main(){
@@ -118,6 +126,10 @@ function cone(x,y,z,r1,r2,h,col,seg=9){for(let i=0;i<seg;i++){const a=i/seg*Math
 function box(x,y,z,w,h,d,col){const a=[x-w/2,y,z-d/2],b=[x+w/2,y,z-d/2],c=[x+w/2,y,z+d/2],e=[x-w/2,y,z+d/2],f=a.map((v,i)=>i===1?v+h:v),g=b.map((v,i)=>i===1?v+h:v),k=c.map((v,i)=>i===1?v+h:v),l=e.map((v,i)=>i===1?v+h:v);quad(a,e,c,b,col);quad(f,g,k,l,col);quad(a,b,g,f,col);quad(b,c,k,g,col);quad(c,e,l,k,col);quad(e,a,f,l,col);}
 function branch(a,b,r,col){let axis=b.map((v,i)=>v-a[i]);const len=Math.hypot(...axis);axis=axis.map(x=>x/len);let u=Math.abs(axis[1])<.9?[0,1,0]:[1,0,0];u=[axis[1]*u[2]-axis[2]*u[1],axis[2]*u[0]-axis[0]*u[2],axis[0]*u[1]-axis[1]*u[0]];const n=Math.hypot(...u);u=u.map(x=>x/n);const v=[axis[1]*u[2]-axis[2]*u[1],axis[2]*u[0]-axis[0]*u[2],axis[0]*u[1]-axis[1]*u[0]];for(let i=0;i<6;i++){const pt=(p,i,r)=>p.map((p,j)=>p+r*(u[j]*Math.cos(i*Math.PI/3)+v[j]*Math.sin(i*Math.PI/3)));quad(pt(a,i,r),pt(a,i+1,r),pt(b,i+1,r*.65),pt(b,i,r*.65),col);}}
 function torus(x,y,z,r,t,col,vertical=false){for(let i=0;i<24;i++)for(let j=0;j<5;j++){function p(i,j){const a=i/24*Math.PI*2,b=j/5*Math.PI*2,rr=r+t*Math.cos(b);return vertical?[x+rr*Math.cos(a),y+rr*Math.sin(a),z+t*Math.sin(b)]:[x+rr*Math.cos(a),y+t*Math.sin(b),z+rr*Math.sin(a)]}quad(p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1),col);}}
+// A part that will move on its own (D050): built in its place among the others, then taken out and kept round its own middle.
+// Free walking keeps every one of them where it always stood.
+function lifted(x,y,z,build){if(!GRID_MODE){build();return null;}const rest=data;data=[];build();for(let k=0;k<data.length;k+=9){data[k]-=x;data[k+1]-=y;data[k+2]-=z;}const mesh=batch();data=rest;return [mesh,x,y,z];}
+const LIVE={poplars:[],chairs:[],figures:[],umbrellas:[],houses:[],lanterns:[]};
 function batch(){const arr=new Float32Array(data);const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,arr,gl.STATIC_DRAW);const b={buffer,count:data.length/9};data=[];return b;}
 // Grid mode lays the roads on the grid and puts every prop that blocks a step at a cell centre, so a cell is
 // either open or taken: no half-blocked edges, no posts in the middle of a road. Free walking (?grid=0) keeps the
@@ -332,7 +344,7 @@ const ty=terrainHeight(tx,toriiZ);for(const x of [tx-1.55,tx+1.55]){cone(x,ty,to
 const sy=terrainHeight(sx,sz);box(sx,sy-.2,sz,5.5,.25,4.5,pal.stone);box(sx,sy+.05,sz,4.6,.18,3.7,hex('b5aa94'));for(const x of [sx-2,sx+2])for(const z of [sz-1.5,sz+1.5]){box(x,sy+.2,z,.16,2.7,.16,pal.bark);addCircle(x,z,.06,'pillar');}box(sx,sy+2.8,sz,4.5,.18,3.8,pal.bark);
 for(const sign of [-1,1]){const a=[sx-2.9,sy+2.9,sz+sign*2.3],b=[sx+2.9,sy+2.9,sz+sign*2.3],c=[sx+2.9,sy+4,sz],d=[sx-2.9,sy+4,sz];quad(a,b,c,d,hex('889c98'));}box(sx,sy+4,sz,6,.13,.18,hex('7c8f8a'));cone(sx,sy+.2,sz,.48,.4,.6,pal.stone,8);
 // Shore lanterns and a weathered landing jetty.
-function lantern(x,z){const y=terrainHeight(x,z);cone(x,y,z,.3,.18,.2,pal.stone);box(x,y+.2,z,.19,.7,.19,pal.stone);box(x,y+.9,z,.48,.45,.48,pal.cream);cone(x,y+1.35,z,.45,0,.3,pal.stone,4);addCircle(x,z,.14,'lantern');}
+function lantern(x,z){const y=terrainHeight(x,z);cone(x,y,z,.3,.18,.2,pal.stone);box(x,y+.2,z,.19,.7,.19,pal.stone);box(x,y+.9,z,.48,.45,.48,pal.cream);cone(x,y+1.35,z,.45,0,.3,pal.stone,4);addCircle(x,z,.14,'lantern');LIVE.lanterns.push([x,y,z]);}
 lantern=gridProp(lantern,undefined,true);
 for(const p of [[-6,-8],[-1,-8],[19,12],[26,12],[-29,22]])lantern(...p);
 for(let i=0;i<18;i++)box(7.5,.35,33+i*.5,2.1,.12,.43,hex(i%2?'a6a895':'b1b09c'));for(const z of [34,37,40])for(const x of [6.4,8.6]){cone(x,-1,z,.1,.08,2,pal.bark);}
@@ -344,7 +356,7 @@ const world=batch();
 const scenery=[];
 // decal: flat paint lying on the ground (gravel, dots, water) is drawn with a depth offset, like the roads, so it never flickers.
 function sceneryBatch(x,z,r,decal=false){scenery.push({...batch(),x,z,r:r+(GRID_MODE?CELL:0),decal});}
-function umbrella(x,z,s,tint){const y=terrainHeight(x,z);branch([x,y,z],[x+.2*s,y+3.2*s,z],.14*s,pal.bark);cone(x+.2*s,y+3.05*s,z,1.55*s,.15*s,.65*s,tint,12);sphere(x+.2*s,y+3.7*s,z,.4*s,.16*s,.4*s,pal.cream,8,3);for(let i=0;i<3;i++){const a=i*2.094;branch([x,y+1.8*s,z],[x+Math.cos(a)*1.15*s,y+3.1*s,z+Math.sin(a)*1.15*s],.055*s,pal.pink);}addCircle(x,z,.12*s,'tree');}
+function umbrella(x,z,s,tint){const y=terrainHeight(x,z);branch([x,y,z],[x+.2*s,y+3.2*s,z],.14*s,pal.bark);cone(x+.2*s,y+3.05*s,z,1.55*s,.15*s,.65*s,tint,12);sphere(x+.2*s,y+3.7*s,z,.4*s,.16*s,.4*s,pal.cream,8,3);for(let i=0;i<3;i++){const a=i*2.094;branch([x,y+1.8*s,z],[x+Math.cos(a)*1.15*s,y+3.1*s,z+Math.sin(a)*1.15*s],.055*s,pal.pink);}addCircle(x,z,.12*s,'tree');LIVE.umbrellas.push([x,z,s]);}
 umbrella=gridProp(umbrella);
 function signpost(x,z){const y=terrainHeight(x,z);box(x,y,z,.12,1.25,.12,pal.bark);box(x+.28,y+1,z,.85,.2,.1,pal.cream);addCircle(x,z,.045,'signpost');}
 signpost=gridProp(signpost,undefined,true);
@@ -400,7 +412,7 @@ function shoreHouse(x,z,w=6){
  box(x,y+.5,z+w*.405,w*.22,h*.65,.06,pal.bark);
  for(const a of [-.3,.3])box(x+a*w,y+h*.56,z+w*.41,w*.15,h*.25,.08,pal.blue);
  // Walls span z -0.4w..0.4w; the door and window frames stand up to 0.41w+0.04 on the front face.
- addBox(x,z+w*.005+.02,w*.5+WALL_MARGIN,w*.405+.02+WALL_MARGIN,'house');
+ addBox(x,z+w*.005+.02,w*.5+WALL_MARGIN,w*.405+.02+WALL_MARGIN,'house');LIVE.houses.push([x,z,w,LIVE.houses.length]);
 }
 const rawShoreHouse=shoreHouse;
 shoreHouse=gridProp(shoreHouse,undefined,true);
@@ -435,20 +447,22 @@ for(const m of monuments){const {x,z,size:r,kind}=m,y=terrainHeight(x,z);
  if(kind==='ring'){
   torus(x,y+r+5,z,r,1.1,pal.cream,true);
   for(const a of [-1,1]){const px=x+a*r*.77;branch([px,terrainHeight(px,z),z],[px,y+14,z],.65,pal.stone);addCircle(px,z,.65+WALL_MARGIN,'sculpture');}
-  for(let i=0;i<5;i++){const a=i*Math.PI/2.5;sphere(x+Math.cos(a)*r,y+r+5+Math.sin(a)*r,z,1.35,1.35,1.35,pal.blue,8,5);}
+  LIVE.ring={x,y:y+r+5,z,size:r,beads:[]};
+  for(let i=0;i<5;i++){const a=i*Math.PI/2.5,at=[x+Math.cos(a)*r,y+r+5+Math.sin(a)*r,z];LIVE.ring.beads.push(lifted(...at,()=>sphere(...at,1.35,1.35,1.35,pal.blue,8,5)));}
  }else if(kind==='pyramid'){
   const apex=[x,y+46,z],corners=[[-r,-r],[r,-r],[r,r],[-r,r]];
   for(let i=0;i<4;i++){const [a,b]=corners[i],[c,d]=corners[(i+1)%4],base=[x+a,terrainHeight(x+a,z+b),z+b],next=[x+c,terrainHeight(x+c,z+d),z+d];branch(base,apex,.85,pal.cream);branch(base,next,.65,pal.stone);addCircle(x+a,z+b,.68,'sculpture');}
   // An inner floating diamond marks the middle without enclosing the player.
-  for(let i=0;i<4;i++){const a=i*Math.PI/2,b=(i+1)*Math.PI/2;tri([x,y+26,z],[x+Math.cos(a)*7,y+18,z+Math.sin(a)*7],[x+Math.cos(b)*7,y+18,z+Math.sin(b)*7],i%2?pal.blue:pal.pink);}
+  LIVE.diamond=lifted(x,y+22,z,()=>{for(let i=0;i<4;i++){const a=i*Math.PI/2,b=(i+1)*Math.PI/2;tri([x,y+26,z],[x+Math.cos(a)*7,y+18,z+Math.sin(a)*7],[x+Math.cos(b)*7,y+18,z+Math.sin(b)*7],i%2?pal.blue:pal.pink);}});
  }else if(kind==='sphere'){
-  sphere(x,y+34,z,r,r,r,pal.blue,24,14);torus(x,y+34,z,r+1,.45,pal.cream,true);torus(x,y+34,z,r+2,.4,pal.cream);
+  sphere(x,y+34,z,r,r,r,pal.blue,24,14);LIVE.hoops=[lifted(x,y+34,z,()=>torus(x,y+34,z,r+1,.45,pal.cream,true)),lifted(x,y+34,z,()=>torus(x,y+34,z,r+2,.4,pal.cream))];
   for(const sign of [-1,1]){const px=x+sign*19;branch([px,terrainHeight(px,z),z],[px,y+34,z],.65,pal.stone);branch([px,y+34,z],[x,y+34,z],.4,pal.cream);addCircle(px,z,.65+WALL_MARGIN,'sculpture');}
  }else if(kind==='cube'){
-  box(x,y+17,z,r,r,r,hex('c5b5c9'));
+  LIVE.cube=lifted(x,y+17,z,()=>box(x,y+17,z,r,r,r,hex('c5b5c9')));
   for(const a of [-1,1])for(const b of [-1,1]){const px=x+a*(r/2+1),pz=z+b*(r/2+1);branch([px,terrainHeight(px,pz),pz],[px,y+42,pz],.45,pal.stone);addCircle(px,pz,.45+WALL_MARGIN,'sculpture');}
   for(const level of [y+16,y+41]){box(x,level,z-r/2-1,r+3,.5,.5,pal.cream);box(x,level,z+r/2+1,r+3,.5,.5,pal.cream);box(x-r/2-1,level,z,.5,.5,r+3,pal.cream);box(x+r/2+1,level,z,.5,.5,r+3,pal.cream);}
  }else if(kind==='spiral'){
+  LIVE.stairs={x,y,z};
   for(const phase of [0,Math.PI]){let last=null;for(let i=0;i<=64;i++){const t=i/64,a=t*Math.PI*3+phase,p=[x+Math.cos(a)*12,y+6+t*34,z+Math.sin(a)*12];if(last)branch(last,p,.8,phase?pal.pink:pal.blue);last=p;}}
   for(const sign of [-1,1]){const px=x+sign*17;branch([px,terrainHeight(px,z),z],[px,y+40,z],.4,pal.cream);addCircle(px,z,.4+WALL_MARGIN,'sculpture');}
  }
@@ -557,7 +571,7 @@ function islander(x,z,name,lines,tint){
  for(const s of [-1,1]){sphere(s*.087,1.61,.222,.051,.014,.014,ink,7,4);sphere(s*.087,1.685,.205,.06,.009,.013,hex('92817c'),6,3);}sphere(0,1.535,.241,.027,.063,.025,pal.cream,7,5);sphere(0,1.445,.22,.04,.011,.012,hex('ab817f'),8,4);
  for(let i=0;i<4;i++)box((i-1.5)*.095,1.82,-.025,.08,.14,.24,ink);
  box(-.2,.02,.1,.19,.1,.37,ink);box(.2,.02,.1,.19,.1,.37,ink);
- npcs.push({x,z,y:terrainHeight(x,z),name,lines,mesh:batch(),last:-100,index:0,angle:0,r:2,offset:new Float32Array([x,terrainHeight(x,z),z])});addCircle(x,z,.46,'islander');
+ npcs.push({x,z,y:terrainHeight(x,z),name,lines,mesh:batch(),last:-100,index:0,angle:0,bow:null,r:2,offset:new Float32Array([x,terrainHeight(x,z),z])});addCircle(x,z,.46,'islander');
 }
 if(GRID_MODE){const place=islander;islander=(x,z,...rest)=>{const c=claimCell(x,z,true,(i,j)=>approachCell(i,j)!==null);if(!c)return;const [i,j]=cellIndex(...c),key=approachCell(i,j);if(key&&!roadCells.has(key))approachKept.add(key);return place(c[0],c[1],...rest);};}
 islander(6.3,18.2,'浜のひと',['……ようこそ。潮が、あなたを連れてきた。','この島では、どこへ急ぐこともありません。'], 'a3b4b2');
@@ -595,6 +609,7 @@ for(const scene of scenes){
  const {x,z,kind}=scene,y=terrainHeight(x,z);
  if(kind==='boat'){
   // Open ribs, a broken seat and an oar pointing to the water.
+  LIVE.boat=lifted(x,y,z,()=>{
   for(const sign of [-1,1]){
    quad([x,y+.16,z-2.3],[x+sign*1.05,y+.7,z-1.2],[x+sign*1.05,y+.7,z+1.6],[x,y+.2,z+2.4],hex(sign<0?'9a9e89':'b4ad93'));
    branch([x,y+.16,z-2.3],[x+sign*1.05,y+.7,z-1.2],.055,pal.cream);
@@ -602,9 +617,9 @@ for(const scene of scenes){
   for(let i=0;i<6;i++)box(x,y+.25,z-1.4+i*.58,1.45,.07,.16,pal.bark);
   box(x-.12,y+.5,z+.2,1.7,.08,.45,pal.cream);
   branch([x+1.3,y+.1,z-1.8],[x+1.6,y+.3,z+2.9],.045,pal.bark);
-  box(x+1.6,y+.25,z+2.6,.32,.06,.8,pal.bark);addBox(x,z,1.05,2.35,'boat');
+  box(x+1.6,y+.25,z+2.6,.32,.06,.8,pal.bark);});addBox(x,z,1.05,2.35,'boat');
  }else if(kind==='chairs'){
-  emptyChair(x-1.1,z);emptyChair(x+1.1,z-.6);
+  for(const [a,b] of [[x-1.1,z],[x+1.1,z-.6]])LIVE.chairs.push(lifted(a,y,b,()=>emptyChair(a,b)));
   box(x,y+.5,z+.8,.7,.1,.6,pal.stone);
   for(const dx of [-.15,.15])cone(x+dx,y+.6,z+.8,.08,.1,.13,pal.cream,7);
   addBox(x,z+.8,.32,.27,'table');
@@ -654,7 +669,7 @@ const SEA_PAINT=.12;
 const seaPainted=[],seaDisc=(x,z,r,col,sides=8)=>{if(seaPainted.some(([a,b,q])=>Math.hypot(a-x,b-z)<q+r+.1))return;seaPainted.push([x,z,r]);for(let k=0;k<sides;k++){const a=k/sides*Math.PI*2,b=(k+1)/sides*Math.PI*2;tri([x,SEA_PAINT,z],[x+Math.cos(a)*r,SEA_PAINT,z+Math.sin(a)*r],[x+Math.cos(b)*r,SEA_PAINT,z+Math.sin(b)*r],col);}};
 const flatDisc=(x,z,r,lift,col,sides=10)=>{for(let k=0;k<sides;k++){const a=k/sides*Math.PI*2,b=(k+1)/sides*Math.PI*2,p=(t)=>[x+Math.cos(t)*r,terrainHeight(x+Math.cos(t)*r,z+Math.sin(t)*r)+lift,z+Math.sin(t)*r];tri([x,terrainHeight(x,z)+lift,z],p(a),p(b),col);}};
 // 1. The avenue beyond: slender poplars frame the landing road and lead the eye to the bright distance.
-for(const [x,z] of avenueSpots){const y=terrainHeight(x,z);branch([x,y,z],[x,y+3.4,z],.13,pal.bark);sphere(x,y+4.4,z,.95,2.7,.95,hex('8ea58c'),8,5);sphere(x+.2,y+5.6,z-.1,.6,1.4,.6,hex('9db39a'),7,4);addCircle(x,z,.14,'tree');}
+for(const [x,z] of avenueSpots){const y=terrainHeight(x,z);LIVE.poplars.push(lifted(x,y,z,()=>{branch([x,y,z],[x,y+3.4,z],.13,pal.bark);sphere(x,y+4.4,z,.95,2.7,.95,hex('8ea58c'),8,5);sphere(x+.2,y+5.6,z-.1,.6,1.4,.6,hex('9db39a'),7,4);}));addCircle(x,z,.14,'tree');}
 sceneryBatch(3,14,16);
 // 2. The glass house: an open white frame with glass glints, geometric beds, a basin and a gravel aisle.
 // Three cells wide and two deep: the aisle row is open from either gable end, the far row holds beds and a basin.
@@ -731,9 +746,9 @@ sceneryBatch(3,14,16);
  let x=-10,z=-28.5,acrossX=true;
  if(GRID_MODE){let best=null;for(const key of roadCells){const [i,j]=key.split(',').map(Number),[cx,cz]=cellCentre(i,j),d=Math.hypot(cx-x,cz-z);if(!best||d<best.d)best={i,j,cx,cz,d};}
   x=best.cx;z=best.cz;acrossX=roadCells.has(best.i+','+(best.j-1))||roadCells.has(best.i+','+(best.j+1));}
- const y=terrainHeight(x,z),across=(d)=>acrossX?[x+d,z]:[x,z+d],leg=CELL*.43;
+ const y=terrainHeight(x,z),across=(d)=>acrossX?[x+d,z]:[x,z+d],leg=CELL*.43;LIVE.gate=[[],x,y,z];
  for(const s of [-1,1]){const [lx,lz]=across(s*leg),ly=terrainHeight(lx,lz);for(let k=0;k<4;k++)sphere(lx+(acrossX?s*.08*k:(k%2?.18:-.18)),ly+.9+k*1.3,lz+(acrossX?(k%2?.18:-.18):s*.08*k),1.25-k*.07,.9,1.1,hex(k%2?'9aa39c':'aeb3a6'),8,4);addCircle(lx,lz,1.1,'windgate');}
- for(let k=0;k<=8;k++){const a=Math.PI*k/8,[ax,az]=across(-Math.cos(a)*leg);sphere(ax,y+5.5+Math.sin(a)*1.7,az,.95,.72,1,hex(k%2?'a4aca3':'b6b9ab'),7,4);}
+ for(let k=0;k<=8;k++){const a=Math.PI*k/8,[ax,az]=across(-Math.cos(a)*leg);LIVE.gate[0].push([ax,y+5.5+Math.sin(a)*1.7,az]);sphere(ax,y+5.5+Math.sin(a)*1.7,az,.95,.72,1,hex(k%2?'a4aca3':'b6b9ab'),7,4);}
  for(const [dx,dz,h] of [[-6,-4,4.2],[6.5,2,5],[-5.5,5,3.2],[5.5,-5,3.6]]){const p=spot(x+dx,z+dz);if(!p||routeDistance(p[0],p[1])<2)continue;cone(p[0],terrainHeight(p[0],p[1]),p[1],.85,.12,h,hex('a2aaa2'),6);addCircle(p[0],p[1],.7,'wind-spire');}
  sceneryBatch(x,z,18);
 }
@@ -765,7 +780,7 @@ sceneryBatch(3,14,16);
 }
 // 11. A Sunday shore: still figures with parasols, round clipped trees, boats, and ground painted in dots.
 {
- for(const [fx,fz,c,parasol] of [[35,-60,hex('c99ba5'),true],[39.5,-60,hex('8fa2bd'),false],[44,-60,hex('d6c08e'),true],[44,-64.5,hex('a7b98f'),false]]){const p=spot(fx,fz);if(!p)continue;const [x,z]=p,y=terrainHeight(x,z);cone(x,y,z,.32,.1,1.25,c,8);sphere(x,y+1.42,z,.15,.17,.15,hex('e3d6c3'),7,4);if(parasol){branch([x+.2,y+.9,z],[x+.2,y+2.1,z],.02,pal.bark);cone(x+.2,y+1.95,z,.9,.04,.35,c,10);}addCircle(x,z,.32,'figure');}
+ for(const [fx,fz,c,parasol] of [[35,-60,hex('c99ba5'),true],[39.5,-60,hex('8fa2bd'),false],[44,-60,hex('d6c08e'),true],[44,-64.5,hex('a7b98f'),false]]){const p=spot(fx,fz);if(!p)continue;const [x,z]=p,y=terrainHeight(x,z);LIVE.figures.push(lifted(x,y,z,()=>{cone(x,y,z,.32,.1,1.25,c,8);sphere(x,y+1.42,z,.15,.17,.15,hex('e3d6c3'),7,4);if(parasol){branch([x+.2,y+.9,z],[x+.2,y+2.1,z],.02,pal.bark);cone(x+.2,y+1.95,z,.9,.04,.35,c,10);}}));addCircle(x,z,.32,'figure');}
  for(const [tx2,tz2] of [[39.5,-64.5],[30.5,-60]]){const p=spot(tx2,tz2);if(!p)continue;const y=terrainHeight(p[0],p[1]);branch([p[0],y,p[1]],[p[0],y+2.2,p[1]],.1,pal.bark);sphere(p[0],y+3,p[1],1.15,1.15,1.15,hex('8fa48a'),10,6);addCircle(p[0],p[1],.12,'tree');}
  for(const [bx,bz,c] of [[40,-50,pal.pink],[46,-48.5,pal.cream]]){box(bx,.02,bz,.9,.35,2.4,hex('a38f78'));branch([bx,.35,bz],[bx,2.6,bz],.03,pal.bark);tri([bx,.6,bz],[bx,2.5,bz],[bx,.6,bz+1.4],c);}
  const dots=[hex('d9a7a0'),hex('9fb5c9'),hex('e1cf98'),hex('a5c09a'),hex('c4a8cf')];
@@ -833,7 +848,7 @@ if(GRID_MODE)buildByways({box,cone,sphere,branch,quad,tri,height:terrainHeight,h
  fall:(x,y,z,period,speed,r)=>falls.push({...batch(),x,z,r,offset:new Float32Array([x,y,z]),top:y,period,speed})});
 if(GRID_MODE)buildNorthways({box,cone,sphere,branch,quad,tri,height:terrainHeight,hex,sceneryBatch,addBox,addCircle,cellCentre,CELL,north:northGround()});
 if(GRID_MODE)buildNorthlight({box,cone,sphere,branch,quad,tri,height:terrainHeight,hex,sceneryBatch,cellCentre,CELL,origin:GRID_ORIGIN,hang:(x,y,z,phase,yaw=0,swing=1,r=2)=>hangings.push({...batch(),x,z,r,offset:new Float32Array([x,y,z]),phase,yaw,swing})});
-buildWatariScenery({box,cone,sphere,branch,torus,quad,tri,height,hex,sceneryBatch,addBox,addCircle,WALL_MARGIN,claimCell:GRID_MODE?claimCell:null,routeDistance:watariRouteDistance});
+const watariTaken=buildWatariScenery({box,cone,sphere,branch,torus,quad,tri,height,hex,sceneryBatch,addBox,addCircle,WALL_MARGIN,claimCell:GRID_MODE?claimCell:null,routeDistance:watariRouteDistance});
 
 // Low wooden fences run along stretches of the grid roads, so a road reads as a path to follow. They stand on the cell
 // boundary beside the road and really block that side; regular gaps, junctions, plazas near named places, set pieces,
@@ -1049,7 +1064,7 @@ if(GRID_MODE){
  // A porcelain dial with one missing arc. The offset amber bead changes sides on the way back.
  {
   const [x,z]=cellCentre(-14,-24),y=height(x,z)+4.55,ivory=hex('eee8d5'),ink=hex('73959d'),amber=hex('d59a73');
-  const point=t=>[x+1.7*Math.cos(t),y+1.7*Math.sin(t),z-.19*Math.cos(t)];
+  const point=t=>[x+1.7*Math.cos(t),y+1.7*Math.sin(t),z-.19*Math.cos(t)];LIVE.dial={x,y,z,point,from:29*Math.PI/16+.07,to:2*Math.PI-.07};
   for(let k=0;k<29;k++)branch(point(k*Math.PI/16),point((k+1)*Math.PI/16),.089,k%8?ivory:ink);
   sphere(x+1.53,y-.56,z-.17,.21,.21,.21,amber,9,5);
   sphere(x,y,z,.28,.28,.28,ivory,9,5);
@@ -1079,12 +1094,44 @@ if(GRID_MODE){
  }
  // The maze's centrepiece: a carved, painted folk pillar where its four middle cells meet, ringed with flowers.
  if(maze){const {i0,j0}=maze,[ax,az]=cellCentre(i0+3,j0+3),x=ax+CELL/2,z=az+CELL/2,y=height(x,z);
+  // Where its ways end: the cells with three hedges round them, and which way the last one lies.
+  LIVE.maze={heart:{x,z},ends:[]};
+  for(let a=0;a<MAZE_W;a++)for(let b=0;b<MAZE_H;b++){const i=i0+a,j=j0+b,open=HEADINGS.map(([dx,dz],h)=>mazeWalls.has(edgeKey(i,j,i+dx,j+dz))?-1:h).filter(h=>h>=0);if(open.length===1){const [cx,cz]=cellCentre(i,j);LIVE.maze.ends.push({x:cx,z:cz,h:(open[0]+2)%4,top:2.52});}}
   const bands=[hex('c9806e'),pal.cream,hex('6f8fb3'),hex('d1aa5a'),pal.cream,hex('8f7bb0')];
   bands.forEach((c,k)=>cone(x,y+k*.62,z,.38-k*.025,.36-k*.025,.62,c,8));
   sphere(x,y+bands.length*.62+.3,z,.42,.36,.42,hex('d1aa5a'),8,4);
   for(let k=0;k<4;k++){const a=k*Math.PI/2+.4;box(x+Math.cos(a)*.5,y+2.2,z+Math.sin(a)*.5,.5,.16,.16,k%2?hex('c9806e'):hex('6f8fb3'));}
   for(let k=0;k<14;k++){const a=k/14*Math.PI*2,r=.95;sphere(x+Math.cos(a)*r,height(x+Math.cos(a)*r,z+Math.sin(a)*r)+.12,z+Math.sin(a)*r,.13,.1,.13,k%3?pal.pink:pal.cream,5,3);}
   sceneryBatch(x,z,30);}
+}
+// The calm lets go (D050): what answers whoever stands still, on the first island (homeside.js) and further out (farside.js). It
+// is added last, over a layout that is finished: nothing of it blocks a step or takes a random number.
+const homeAnswers=GRID_MODE?createAnswers({cell:CELL,origin:GRID_ORIGIN}):null,movers=[];
+if(homeAnswers){
+ homeAnswers.who.reduced=reduced;
+ const kit={answers:homeAnswers,made:build=>{const rest=data;data=[];build();const mesh=batch();data=rest;return mesh;},move:(mesh,x,y,z,r,range,place)=>movers.push({mesh,x,y,z,r,range,place}),
+  ground:height,hex,tri,box,cone,sphere,branch,quad,C:CELL,centre:cellCentre,off:besideLane};
+ const flat=([i,j])=>{const [x,z]=cellCentre(i,j);return [x,height(x,z),z];},cloisterRow=cellCentre(1,BYWAYS.columns),beam=height(1,cloisterRow[1])+4.7+1.02,lane=cellCentre(...BYWAYS.lane),bowl=cellCentre(...BYWAYS.bowl),lamps=lampsOf(GRID_ORIGIN),across=cellCentre(...NORTHWAYS.views[2]),named=name=>npcs.find(n=>n.name===name);
+ buildHomeside({...kit,spots:{...LIVE,pond:START_LANDFORMS.pond,basin:[GLASSHOUSE[0],GLASSHOUSE[1]+CELL],prism:[HAMLET[0]+CELL,HAMLET[1]+CELL],sill:[lane[0]+CELL/2+.62,height(lane[0]+CELL/2+1.64,lane[1])+2.39,lane[1]+.3],
+  strata:flat([-4.35,-10.5]),bowl:{x:bowl[0],z:bowl[1],low:3.86,rim:5.42,wide:4.3,prof:[[0,0],[.16,.004],[.34,.05],[.52,.16],[.68,.32],[.82,.54],[.93,.8],[1,1]]},mirror:POND,channel:[19,46,x=>-65.4+Math.sin(x*.25)*.45,[[36,.8],[26,.12],[39.5,.12]]],shells:[33,-55],
+  columns:{middle:[.55,cloisterRow[1]],top:beam,heads:[-2.6,-1.4,-.1,1.2,2.5,3.7].map(x=>[x,beam+.09,cloisterRow[1]])},window:flat(BYWAYS.frames[2]),roots:flat(NORTHWAYS.roots),feet:NORTHWAYS.feet.map(([i,j])=>cellCentre(i,j)),stones:NORTHLAND.stones.way,hollow:cellCentre(...NORTHLAND.hollow.at),
+  lamps:[lamps[0],lamps[2]].map(([x,y,z])=>[x+.12,y,z,...across]),basket:houseAt(GRID_ORIGIN,CELL,height),lookout:cellCentre(...NORTHWAYS.lookout)}});
+ const seat=kind=>{const s=scenes.find(v=>v.kind===kind);return [s.x,s.z];},corner=(x,z,w,d)=>Math.max(...[[-1,-1],[1,-1],[-1,1],[1,1]].map(([a,b])=>height(x+a*w/2,z+b*d/2)))+.15,taken=list=>list.filter(([x,z])=>watariTaken.has(x+','+z));
+ const listener=named('石を聴くひと');
+ buildFarside({...kit,spots:{...LIVE,listener:listener&&[listener.x,listener.z],paddies:[-224,-511],salt:[[557,-477],[589,-470],[562,-546],[604,-551],[626,-527]],reeds:[735,-403],sails:movingSails.filter(s=>!s.rate),light:[lx,ly+32.5,lz],room:[1075,-755],curtain:seat('window'),stars:seat('shells'),waiting:seat('shelter'),
+  bridge:{from:WATARI_BRIDGE.minX,to:WATARI_BRIDGE.maxX-3.75,every:7.5,z:WATARI_BRIDGE.z,wide:WATARI_BRIDGE.halfWidth,top:watariDeckHeight},quay:taken([[105.5,22.5],[120.5,30]])[0],deepwood:[[16,-5],[16,-6],[16,-7],[17,-7],[18,-7],[18,-8],[18,-9],[18,-10],[18,-11]],redcut:[[18,-12],[19,-12],[20,-12],[20,-13],[20,-14],[21,-14],[22,-14],[23,-14]],upland:[195.5,-22.5],
+  canal:taken([143,150.5,158,165.5,173].map(x=>[x,45])).map(([x,z])=>[x,corner(x,z,6,2.2)+.24,z]),shelves:taken([[195.5,37.5],[195.5,22.5],[203,22.5],[218,22.5],[218,45]]).map(([x,z])=>[x,corner(x,z,4.8,1.6)+3.32,z]),garden:[203,30],altar:[248,corner(248,0,5,5)+3.8,0],sky:[210.5,height(210.5,-105)+1.4,-112.5],cliff:[248,-60]}});
+ for(const npc of npcs)npc.bow=homeAnswers.answer({x:npc.x,z:npc.z,near:CELL+1,far:CELL+4,up:.5,down:.5});
+}
+// Whoever walks on sand leaves a row of prints behind (D050). The oldest is taken up again for the newest.
+const tracks=GRID_MODE?createTracks():null,PRINT=(()=>{const l=[],ring=(cx,cz,a,b)=>{for(let k=0;k<8;k++){const t=k/8*Math.PI*2,u=(k+1)/8*Math.PI*2;l.push([cx,cz],[cx+Math.cos(u)*a,cz+Math.sin(u)*b],[cx+Math.cos(t)*a,cz+Math.sin(t)*b]);}};ring(0,.05,.055,.10);ring(.006,-.10,.042,.05);return l;})();
+const printData=new Float32Array(PRINT.length*9),printMesh=tracks?{buffer:gl.createBuffer(),count:PRINT.length*tracks.most}:null;
+if(tracks){gl.bindBuffer(gl.ARRAY_BUFFER,printMesh.buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(printMesh.count*9),gl.DYNAMIC_DRAW);}
+const softGround=(x,z)=>height(x,z)>.16&&surfaceAt(x,z)==='sand';
+function layPrint(slot,x,z,dx,dz,foot){
+ const c=terrainColor(x,z).map(v=>v*.86);if(onRoad(x,z))ROAD_COLOUR.forEach((v,i)=>c[i]=v*.86);
+ PRINT.forEach(([u,v],k)=>{const s=u*foot,X=x-dz*s+dx*v,Z=z+dx*s+dz*v;printData.set([X,height(X,Z)+.022,Z,0,1,0,...c],k*9);});
+ gl.bindBuffer(gl.ARRAY_BUFFER,printMesh.buffer);gl.bufferSubData(gl.ARRAY_BUFFER,slot*printData.byteLength,printData);
 }
 const camera={x:player.x,y:player.y,z:player.z,yaw:player.yaw};
 let previous={...camera},accumulator=0;
@@ -1114,8 +1161,22 @@ const EYE_ASIDE=GRID_MODE?[.023,.019]:[0,0];
 function vp(){const ex=camera.x+EYE_ASIDE[0],ez=camera.z+EYE_ASIDE[1];const k=zoomScale(),f=k/Math.tan(CAMERA_FOV*Math.PI/360),aspect=pictureShape,n=CAMERA_NEAR,far=2600,proj=[f/aspect,0,0,0,0,f,0,0,-viewAnchor[0]*(1-k),-(k*portraitShift()+viewAnchor[1]*(1-k)),(far+n)/(n-far),-1,0,0,2*far*n/(n-far),0];const c=Math.cos(camera.yaw),s=Math.sin(camera.yaw),view=[c,0,s,0,0,1,0,0,-s,0,c,0,-c*ex+s*ez,-camera.y,-s*ex-c*ez,1],out=new Float32Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++){let v=0;for(let k=0;k<4;k++)v+=proj[k*4+i]*view[j*4+k];out[j*4+i]=v;}return out;}
 const DRAW_ORIGIN=[0,0,0],CLOUD_SHADE=.15,WORLD_SCENERY_BOUNDS={x:0,z:-25,r:100},CAMERA_AXES=['x','y','z','yaw'];
 let drawnVertices=0,drawCalls=0;const {face,visible}=createSight(CAMERA_FOV);
+// Things that move when somebody stands still or comes near (D050). Whatever is drawn upright and as it was built takes the
+// plain pose, which every other mesh relies upon.
+const PLAIN_POSE=new Float32Array([1,0,0,0,1,0,0,0,1]);
+function drawMovers(clock){
+ let posed=false;
+ for(const m of movers){
+  if(!visible(m,m.range))continue;let bound=false;
+  m.place(clock,(at,shape)=>{
+   if(!bound){bound=true;gl.bindBuffer(gl.ARRAY_BUFFER,m.mesh.buffer);for(let i=0;i<3;i++){gl.enableVertexAttribArray(attrs[i]);gl.vertexAttribPointer(attrs[i],3,gl.FLOAT,false,36,i*12);}gl.uniform1f(loc.uYaw,0);gl.uniform1f(loc.uRoll,0);gl.uniform1f(loc.uWater,0);}
+   posed=true;gl.uniform3fv(loc.uOffset,at);gl.uniformMatrix3fv(loc.uPose,false,shape);gl.drawArrays(gl.TRIANGLES,0,m.mesh.count);drawnVertices+=m.mesh.count;drawCalls++;
+  });
+ }
+ if(posed)gl.uniformMatrix3fv(loc.uPose,false,PLAIN_POSE);
+}
 function draw(b,offset=DRAW_ORIGIN,yaw=0,water=0,roll=0){gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);for(let i=0;i<3;i++){gl.enableVertexAttribArray(attrs[i]);gl.vertexAttribPointer(attrs[i],3,gl.FLOAT,false,36,i*12);}gl.uniform3fv(loc.uOffset,offset);gl.uniform1f(loc.uYaw,yaw);gl.uniform1f(loc.uRoll,roll);gl.uniform1f(loc.uWater,water);gl.drawArrays(gl.TRIANGLES,0,b.count);drawnVertices+=b.count;drawCalls++;}
-const sailAngle=sail=>(reduced?0:time*(sail.rate??.065))+sail.phase;
+const sailAngle=sail=>(reduced?0:time*(sail.rate??.065)+(sail.more||0))+sail.phase;
 function render(dt=0){
  // Before the picture, never after it: a canvas that changes its size is wiped clean.
  const pace=(stage?.pace||homePace).frame(dt);if(pace.scale!==stageScale){stageScale=pace.scale;resize();}
@@ -1128,7 +1189,7 @@ function render(dt=0){
  }
  drawnVertices=0;drawCalls=0;gl.disable(gl.DEPTH_TEST);gl.useProgram(skyProg);gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf);const a=gl.getAttribLocation(skyProg,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
  gl.uniform1f(skyLoc.yaw,camera.yaw);gl.uniform1f(skyLoc.aspect,pictureShape);gl.uniform1f(skyLoc.tanHalfFov,Math.tan(CAMERA_FOV*Math.PI/360));gl.uniform1f(skyLoc.skyShift,portraitShift());gl.uniform1f(skyLoc.skyZoom,zoomScale());gl.uniform2f(skyLoc.skyAnchor,viewAnchor[0],viewAnchor[1]);gl.uniform3fv(skyLoc.moonDirection,MOON_DIRECTION);gl.uniform3fv(skyLoc.skyLow,skyMood.low);gl.uniform3fv(skyLoc.skyHigh,skyMood.high);gl.uniform1f(skyLoc.skyStars,skyMood.stars);gl.uniform1f(skyLoc.uDusk,skyMood.dusk);gl.uniform3fv(skyLoc.uSun,sunAt(skyMood.sun,sunNow));gl.uniform1f(skyLoc.skyClouds,skyMood.clouds);gl.drawArrays(gl.TRIANGLES,0,3);
- gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);gl.uniformMatrix4fv(loc.uVP,false,vp());gl.uniform3f(loc.uEye,camera.x,camera.y,camera.z);gl.uniform1f(loc.uTime,reduced?0:time);gl.uniform3fv(loc.uFog,skyMood.low);gl.uniform3fv(loc.uMoon,MOON_DIRECTION);gl.uniform3fv(loc.uZenith,skyMood.high);gl.uniform1f(loc.uDusk,skyMood.dusk);gl.uniform3fv(loc.uSun,sunNow);
+ gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);gl.uniformMatrix4fv(loc.uVP,false,vp());gl.uniformMatrix3fv(loc.uPose,false,PLAIN_POSE);gl.uniform3f(loc.uEye,camera.x,camera.y,camera.z);gl.uniform1f(loc.uTime,reduced?0:time);gl.uniform3fv(loc.uFog,skyMood.low);gl.uniform3fv(loc.uMoon,MOON_DIRECTION);gl.uniform3fv(loc.uZenith,skyMood.high);gl.uniform1f(loc.uDusk,skyMood.dusk);gl.uniform3fv(loc.uSun,sunNow);
  // The far snow ridge keeps its shape through a thinner haze; everything else uses the ordinary fog.
  // Before the cliff that haze lifts as the light turns, and the snow stands out in gold and rose.
  gl.uniform1f(loc.uShade,0);gl.uniform1f(loc.uFogScale,.32-.17*skyMood.glow);gl.uniform4f(loc.uSnow,...skyMood.snow,skyMood.glow);draw(mountains);gl.uniform4f(loc.uSnow,1,1,1,0);gl.uniform1f(loc.uFogScale,skyMood.fog);
@@ -1150,7 +1211,9 @@ function render(dt=0){
  if(ferry&&visible(ferry,420)){ferry.offset[1]=reduced?.02:.02+.07*Math.sin(time*.9);draw(ferry,ferry.offset,reduced?0:.03*Math.sin(time*.31),0,reduced?0:.022*Math.sin(time*.7));}
  if(bus&&visible(bus,420))draw(bus,bus.offset);
  if(sail&&visible(sail,420)){sail.offset[1]=reduced?.02:.02+.06*Math.sin(time*.8+1);draw(sail,sail.offset,.62+(reduced?0:.035*Math.sin(time*.37)),0,reduced?0:.03*Math.sin(time*.62+2));}
- for(const npc of npcs){if(!visible(npc,420))continue;draw(npc.mesh,npc.offset,npc.angle);}
+ for(const npc of npcs){if(!visible(npc,420))continue;const bow=npc.bow&&npc.bow.go&&npc.bow.since<2.2?.26*Math.sin(npc.bow.since/2.2*Math.PI)**2:0;if(bow)gl.uniformMatrix3fv(loc.uPose,false,pose(0,bow));draw(npc.mesh,npc.offset,npc.angle);if(bow)gl.uniformMatrix3fv(loc.uPose,false,PLAIN_POSE);}
+ if(tracks?.laid){gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-2,-2);draw(printMesh);gl.disable(gl.POLYGON_OFFSET_FILL);}
+ drawMovers(reduced?0:time);
 }
 
 function showNotice(kind,key,title,words,duration){
@@ -1339,7 +1402,7 @@ async function openStage(id){
  return built[id];
 }
 function goAshore(next,to){
- const from=stage?.id;stage=next;const pace=stage?.pace||homePace;pace.arrive();stageScale=pace.scale;resize();
+ const from=stage?.id;homeAnswers?.forget();tracks?.forget();stage=next;const pace=stage?.pace||homePace;pace.arrive();stageScale=pace.scale;resize();
  document.body.classList.toggle('far-island',!!stage);
  if(stage)walker=stage.arrive(to);
  else{
@@ -1378,7 +1441,7 @@ function update(dt){
   stepMotion(player,input,dt,collisionWorld);
   updateFootsteps(player.travelled,dt);
  }
- updateRegion(dt);updateNearSounds(dt);if(stage?.answers)hearAnswers(stage.answers,dt);
+ updateRegion(dt);updateNearSounds(dt);{const answers=stage?stage.answers:homeAnswers;if(answers)hearAnswers(answers,dt);if(!stage)tracks?.walk(player.x,player.z,softGround,layPrint);}
  if(walker)watchBerths(dt);
  for(const npc of stage?stage.npcs:npcs){
   const dist=Math.hypot(player.x-npc.x,player.z-npc.z);

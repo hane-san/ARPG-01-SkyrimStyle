@@ -170,4 +170,6 @@ export function buildWatariScenery(api){
   addCircle(x,z,2.6+WALL_MARGIN,'watari-cliff-rock');
  });
  sceneryBatch(251,-64,30);
+ // Which cells were really taken: what answers the walker there asks for it (D050).
+ return occupied;
 }

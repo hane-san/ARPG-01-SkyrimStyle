@@ -39,4 +39,4 @@ export const ISLANDS=Object.freeze([
    credit:['dawn-credit','琉球の神話や歌、手わざから着想した架空の島です。実在の聖地や祭りを写したものではありません。']}}
 ].map(island=>Object.freeze(island)));
 // What the far islands share: fetched with the first of them, and put into the single file once.
-export const SHARED_FILES=Object.freeze(['spots.js','bay-mesh.js','birds.js','bay-render.js','bay-signs.js','stage.js','green-look.js','green-music.js']);
+export const SHARED_FILES=Object.freeze(['bay-mesh.js','birds.js','bay-render.js','bay-signs.js','stage.js','green-look.js','green-music.js']);
