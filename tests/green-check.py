@@ -1,8 +1,8 @@
 """The third island (D030): the bus both ways, walking, twelve regions, music, map, book, signs, leaves and roofs, direct entry, single file and a missed bus."""
-from kit import FarIsland
+from kit import ANSWERS,FarIsland
 signs="""Object.assign(_farQA,{async signs(){const at=n=>import(new URL('dist/'+n,location.origin+'/').href),[s,p,m]=await Promise.all(['green-scenery.js','bay-signs.js','green-map.js'].map(at)),built=s.buildGreenScenery(),out=p.paintBaySigns(built.signs,built.lightDirection,m.greenWorld.height,true);return [out.dropped,out.count];}});
 """
-with FarIsland('green',signs) as far:
+with FarIsland('green',ANSWERS+signs) as far:
   open_page,settled,painted,sail,look,words,part=far.open_page,far.settled,far.painted,far.sail,far.look,far.words,far.part
 
   if part=='ride':
@@ -53,6 +53,22 @@ with FarIsland('green',signs) as far:
    far.walk(page,[(39,51),(39,50),(38,50),(38,49),(38,48),(39,48),(40,48),(40,49),(41,49)]);high=page.evaluate('_farQA.eye()');assert high-low>13,(low,high);painted(page)
    assert not page._errors,page._errors;page.context.close()
 
+  elif part=='secrets':
+   # On foot to three places where a way ends (D048): the words, the sounds, what moves, and what a quiet screen leaves still.
+   page=open_page('?stage=green');page.locator('#begin').click();assert page.evaluate('nagi.stage')=='green'
+   for id,cells,heading,say,most in (('catch',[(13,22),(13,21)],0,'いい球をなげる',3),('supper',[(33,14),(33,15)],2,'よそってある',3),('kotatsu',[(52,71),(52,72)],2,'あたたかさ',2)):
+    page.evaluate('([i,j,h])=>_farQA.go(i,j,h)',[*cells[0],heading]);before=page.evaluate('_farQA.sung()');far.walk(page,cells[1:]);assert page.evaluate('[nagi.grid.i,nagi.grid.j]')==list(cells[1]),id
+    words(page,say);page.wait_for_function(f'_farQA.sung()>={before+most}',timeout=40000);first=page.evaluate('_farQA.near()');look(page,18,5000,name=id);page.wait_for_timeout(700);assert page.evaluate('_farQA.near()')!=first,id+' stands still'
+   # The cat goes ahead to the boots and is not in the way; past the stairs somebody seems to come home; then all is quiet.
+   page.evaluate('_farQA.go(18,45,2)');page.wait_for_timeout(300);before=page.evaluate('_farQA.near()');far.walk(page,[(18,j) for j in range(46,53)]);assert page.evaluate('_farQA.near()')!=before;look(page,18,5000,name='cat')
+   page.evaluate('_farQA.go(31,9,2)');before=page.evaluate('_farQA.sung()');page.wait_for_function(f'_farQA.sung()>={before+5}',timeout=40000);look(page,18,5000,name='stairs')
+   page.evaluate('_farQA.go(55,15,3)');page.wait_for_function('_farQA.quiet()',timeout=60000);painted(page)
+   assert not page._errors,page._errors;page.context.close()
+   page=open_page('?stage=green',reduced=True);page.locator('#begin').click();page.evaluate('_farQA.go(33,15,2)');page.wait_for_timeout(2500)
+   assert page.evaluate('_farQA.answers()')[:3]==[True,True,True]
+   still=page.evaluate('_farQA.near()');page.wait_for_timeout(500);assert page.evaluate('_farQA.near()')==still,'something moves although it was asked not to';painted(page)
+   assert not page._errors,page._errors;page.context.close()
+
   else:
    # 7. A phone: straight to the terrace, by flicks, over the lily leaves, nothing over the edge.
    page=open_page('?stage=green',(390,844),mobile=True);page.locator('#begin').tap();assert page.evaluate('nagi.stage')=='green'
@@ -86,4 +102,5 @@ with FarIsland('green',signs) as far:
    page.context.close()
 if part=='ride':print('third island: the bus both ways, a word with the driver, map, book and the way on to the bay passed',far.pictures)
 elif part=='regions':print('third island: signs, 12 regions with their music, the leaves and the roofs on foot passed',peaks,far.pictures)
+elif part=='secrets':print('third island: three hidden places on foot, their sounds, the cat, the stairs, and stillness for whoever asked for it passed',far.pictures)
 else:print('third island on a phone: direct entry, flicks, the lily leaves, the single file, free mode and a missed bus passed')

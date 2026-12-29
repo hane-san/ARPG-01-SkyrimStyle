@@ -240,7 +240,7 @@ export const greenResidents=Object.freeze([
  {id:'tofu',name:'とうふ屋',i:52,j:31,look:'tofu',lines:['夕飯のにおいで、\nどの階段かわかるんだよ。','ラッパはね、\n「とうふ」って鳴るように吹くんだ。']},
  {id:'latchkey',name:'かぎっ子ロボット',i:48,j:36,look:'robot',lines:['カギハ、首カラ\nサゲテイマス。','家ハ、五階。\n……ドノ夏ノ、五階デスカ？']},
  {id:'cicada',name:'虫とりの子',i:47,j:41,look:'net',lines:['セミは、七番棟が\nいちばん鳴くんだ。','すべり台、のぼるときは\nはだしがいいよ。']},
- {id:'warden',name:'管理人さん',i:31,j:15,look:'broom',lines:['春の棟の掃除は、\n花びらだけで三日かかる。','番号はね、数えた順じゃない。\n歩いた順なんだ。']},
+ {id:'warden',name:'管理人さん',i:31,j:15,look:'broom',lines:['春の棟の掃除は、\n花びらだけで三日かかる。','番号はね、数えた順じゃない。\n歩いた順なんだ。','黒いねこに会ったら、\nついていってごらん。']},
  {id:'kites',name:'大凧の世話役',i:45,j:10,look:'happi',lines:['大凧は、ひとりじゃ上がらない。\n風も、頭数に入れるんだ。','赤いほうがお日さま、\n緑のほうが大地。そう教わった。']},
  {id:'botanist',name:'温室の学者',i:39,j:32,look:'botanist',lines:['湿度、九十八パーセント。\n思い出には、ちょうどいいの。','この椰子はね、だれかが\n夏休みの宿題で植えたのよ。']},
  {id:'umbrella',name:'かさの子',i:24,j:49,look:'umbrella',lines:['この池、足あとなんだって。\nかたっぽだけ。','もうかたっぽは、\nどこに下ろしたのかな。']},
@@ -332,7 +332,7 @@ reach=greenReach();
 export const greenCorners=Object.freeze('0:17,20,22,46 1:14 3:21 6:19,58 7:14,17,37 8:19,58 9:14,37 10:21,54 12:14 13:32,38,55,57 15:38,44 16:37,39 17:38,55 18:37 19:31,38 20:37 21:38 22:14,37,51 23:29 25:37 26:38 27:37 28:38 29:25 30:15,55 31:40,42 32:19 34:41,44,46 39:25,32,47 41:58 42:37,39 43:19,38 44:36,44,58 45:37,48 46:34 47:26 50:33,35 52:46 54:37 55:35 56:22,25,29,37,51,58 58:42 59:26 61:19 62:58 63:24,50 65:19 67:19,22 68:48,51,55,58 70:52 71:58 73:23,27,42,51,54,56 74:25'.split(' ').flatMap(s=>{const [j,v]=s.split(':');return v.split(',').map(i=>{const list=TREES[seasonAt(+i,+j)];return Object.freeze({i:+i,j:+j,kind:list[(i*7+j*3)%list.length],street:[[0,0],[1,0],[0,1],[1,1]].some(([a,b])=>planAt(+i+a,+j+b)==='=')});});}));
 export const greenThickets=[];
 for(let j=0;j<76;j++)for(let i=0;i<62;i++)if(clear(i,j)&&!reach.has(key(i,j)))greenThickets.push([i,j]);
-// ---- What waits at the ends of the ways (D045): twelve of the ways that lead nowhere lead to something. `heading` is the way one
+// ---- What waits at the ends of the ways (D045, D048): twenty-four of the ways that lead nowhere lead to something. `heading` is the way one
 // faces on arriving; the thing stands in the far half of the cell, so that nobody ever walks through it ----
 const HEADS=[[0,-1],[1,0],[0,1],[-1,0]];
 export const greenSecrets=Object.freeze([
@@ -347,13 +347,27 @@ export const greenSecrets=Object.freeze([
  ['chair',16,0,0,'雲を見るいす','階段は、七つでおしまい。\nあとは、雲のしごと。'],
  ['stops',46,23,0,'どこへでも停留所','時刻表は、まっしろ。\n来たときが、発車のとき。'],
  ['jars',56,33,2,'色の棚','いちばん上の色は、\n名前を、まだもらっていない。'],
- ['moon',57,49,1,'三日月のぶらんこ','こぐと、\n夜が、すこしゆれる。']
+ ['moon',57,49,1,'三日月のぶらんこ','こぐと、\n夜が、すこしゆれる。'],
+ // Twelve more, all of them with somebody at home (D048).
+ ['catch',13,21,0,'金網ごしのキャッチボール','むこうのだれかは、\nなかなか、いい球をなげる。'],
+ ['wall',37,28,3,'うごく落書き','けすのが、もったいなくて。\nそのまま、大きくなった。'],
+ ['supper',33,15,2,'夕飯の窓','ひとつ、多めに\nよそってある。'],
+ ['dozing',53,22,2,'いねむりの車','ゆめのなかでは、\nまだ、海へむかっている。'],
+ ['closet',44,47,2,'押入れの夜','昼のあいだ、夜は、\nここに、しまっておく。'],
+ ['clouds',50,51,1,'雲の洗濯もの','よくしぼったつもりでも、\nすこし、雨がのこる。'],
+ ['boots',18,52,2,'長ぐつの列','雨の日がすきなのは、\nひとより、くつのほう。'],
+ ['kotatsu',52,72,2,'雪の日のこたつ','だれかが出ていったあとの、\nあたたかさ。'],
+ ['nest',40,27,1,'つばめの部屋','家賃は、いらない。\nそのかわり、毎朝うるさい。'],
+ ['frogs',28,50,0,'雨の楽団','しずかに、待っていると、\n指揮棒が、あがる。'],
+ ['wheel',12,28,0,'月の糸車','桑の葉を食べて、\n月の光を、はくのだという。'],
+ ['stage',34,32,2,'だれもいない紙しばい','さいごの一枚は、\nまだ、かきかけ。']
 ].map(([id,i,j,heading,name,words])=>Object.freeze({id,i,j,heading,name,words})));
 // Marks on the ground where the way to one of them turns off: a small drawing of what is there and an arrow. `seen` is the way one
 // is walking when one comes to the mark, `heading` the way to go on.
+const chalked=new Set();
 export const greenTrails=Object.freeze(greenSecrets.flatMap(s=>{
  const line=[[s.i,s.j]],marks=[];while(line.length<14){const next=reach.get(key(...line[line.length-1]));if(!next)break;line.push(next);}
- for(let n=1,last=-9;n<line.length&&marks.length<2;n++){const [i,j]=line[n],[a,b]=line[n-1],[c,d]=line[n+1]||[2*i-a,2*j-b],ways=HEADS.filter(([x,y])=>mayStep(i,j,i+x,j+y)).length;if(ways<3||n-last<4||wayAt(i,j)||hallAt(i,j)||greenPads.has(key(i,j)))continue;last=n;marks.push(Object.freeze({id:s.id,i,j,heading:HEADS.findIndex(([x,y])=>i+x===a&&j+y===b),seen:HEADS.findIndex(([x,y])=>c+x===i&&d+y===j)}));}
+ for(let n=1,last=-9;n<line.length&&marks.length<2;n++){const [i,j]=line[n],[a,b]=line[n-1],[c,d]=line[n+1]||[2*i-a,2*j-b],ways=HEADS.filter(([x,y])=>mayStep(i,j,i+x,j+y)).length;if(ways<3||n-last<4||wayAt(i,j)||hallAt(i,j)||greenPads.has(key(i,j))||chalked.has(key(i,j)))continue;last=n;chalked.add(key(i,j));marks.push(Object.freeze({id:s.id,i,j,heading:HEADS.findIndex(([x,y])=>i+x===a&&j+y===b),seen:HEADS.findIndex(([x,y])=>c+x===i&&d+y===j)}));}
  return marks;
 }));
 export const greenOpen=(i,j)=>reach.has(key(i,j));

@@ -2,20 +2,16 @@
 // keyboard, a telephone that stops ringing just as one arrives. Everything here was left running, and is glad of company.
 // Where the things stand is told by the scenery (`noted`); nothing met here is counted, listed or kept.
 const {BAY_CELL:C,BAY_GROUND:G,BAY_FLOOD,bayFloods,bayHeight,bayProps}=await import('./bay-map.js'+new URL(import.meta.url).search);
-const {hex,tone,PAINT,SHINE,PANEL}=await import('./bay-mesh.js'+new URL(import.meta.url).search);
+const {hex,PAINT,SHINE,PANEL}=await import('./bay-mesh.js'+new URL(import.meta.url).search);
 const {softly}=await import('./answers.js'+new URL(import.meta.url).search);
 const {clamp,mix,pose,both}=await import('./spots.js'+new URL(import.meta.url).search);
+const {createBirds}=await import('./birds.js'+new URL(import.meta.url).search);
 const {sin,cos,abs,min,max,hypot,floor,PI,atan2}=Math,TAU=PI*2;
 // Pigeons on the squares and gulls by the water: cell, how many, which.
 export const bayFlocks=Object.freeze([[23,62,7,0],[34,76,6,0],[60,72,7,0],[66,75,8,0],[74,47,6,0],[82,79,7,0],[42,56,6,1],[24,86,7,1],[95,61,5,0]]);
 export function buildBayRoadside(kit){
- const {answers,noted,made,move,P,WARM,ROSE}=kit,{who}=answers;
+ const {answers,noted,made,move,place,P,WARM,ROSE}=kit,{who}=answers;
  const GOLD=hex('ffd98a'),PALE=hex('fff1c4'),SKY=hex('a9dcff');
- // A thing with its own front: put(right, up, toward, turn, nod, lean, size), as for the hidden places.
- const place=(x,y,z,yaw=0)=>{const c=cos(yaw),d=sin(yaw),T={x,y,z,yaw,to:(u,v,w=0)=>[x+u*c+w*d,y+v,z-u*d+w*c],
-  act(m,r,range,draw){move(m,x,y+1,z,r,range,(t,dr)=>draw(t,(u,v,w,a=0,b=0,q=0,s=1,k=s)=>dr(T.to(u,v,w),pose(yaw+a,b,q,s,k))));return T;},
-  ember(r,range,light){answers.ember(x,z,r,(t,put)=>light(t,(u,v,w,size,col,k)=>{const [a,b,e]=T.to(u,v,w);put(a,b,e,size,col,k);}),range);return T;},
-  answer:o=>answers.answer({x,z,y,...o})};return T;};
  const prop=kind=>{const p=bayProps.find(q=>q.kind===kind);return [p.x,bayHeight(p.x,p.z),p.z];};
 
  // ---- Lamps that nobody has mended come on ahead of the walker, one after another, and go out again behind ----
@@ -112,15 +108,7 @@ export function buildBayRoadside(kit){
 
  // ---- Birds ----
  {
-  const kinds=[[hex('8f97ad'),hex('6d7590'),hex('5fa08a')],[hex('f4f1e8'),hex('b9c3cc'),hex('f4f1e8')]],bodies=kinds.map(([c,c2,neck],o)=>made(m=>{m.mat(PAINT,0,0,1).col(c).ball(0,.13,-.01,.066,.062,.125,9,6);m.col(neck).strut([0,.15,.07],[0,.235,.105],.045,.032);m.col(c2).ball(0,.250,.118,.034,.033,.040,7,5);m.col(o?P.mustard:P.ink).strut([0,.246,.15],[0,.238,.185],.010,.003);m.col(c2);m.quad([-.035,.135,-.11],[.035,.135,-.11],[.045,.125,-.225],[-.045,.125,-.225]);m.quad([-.045,.123,-.225],[.045,.123,-.225],[.035,.13,-.11],[-.035,.13,-.11]);m.col(P.coral);for(const e of [-1,1])m.strut([e*.025,.085,0],[e*.028,0,.012],.006);},1024)),folded=kinds.map(([,c2])=>made(m=>{m.mat(PAINT,0,0,1).col(c2);for(const e of [-1,1])m.ball(e*.055,.145,-.045,.018,.045,.12,6,4);},256)),
-   spread=kinds.map(([c,c2])=>made(m=>{m.mat(PAINT,0,0,1).col(c2);both(m,[[0,0,.07],[.17,.02,.055],[.34,0,-.03],[.16,0,-.075],[0,0,-.06]]);m.col(tone(c,1.05));},64));
-  bayFlocks.forEach(([i,j,n,kind],q)=>{
-   const x=i*C,z=j*C,y=bayHeight(x,z),w=answers.answer({x,z,near:10.5,far:17,up:2.1,down:6.5,voice:['wings',0,.09],bye:[kind?'squeal':'coo',0,.02]}),birds=[...Array(n)].map((_,k)=>{const a=k*2.4+q,r=.5+1.5*((k*5)%n)/n;return {x:cos(a)*r,z:sin(a)*r,face:a*1.7,k,late:((k*3)%n)/n*.35};}),H=kind?11:9.2;
-   const fly=(b,t)=>{const u=clamp((w.a-b.late*.5)/(1-b.late*.5)),s=softly(u),a=t*(.75+.05*(b.k%3))+b.k*.55,R=5.2+1.1*sin(b.k*2.1);return [mix(x+b.x,x+cos(a)*R,s),(y+b.z*0)+H*s+(s>0?.7*sin(t*1.1+b.k)*s:0),mix(z+b.z,z+sin(a)*R,s),s,a];};
-   const each=(t,run)=>{for(const b of birds){const [X,Y,Z,s,a]=fly(b,t);if(s<=0){const e=t*.9+b.k*1.9,nod=max(0,sin(e*2.3))*max(0,sin(e*.7));run(b,[X,y,Z],b.face+.5*sin(e*.21),t?.9*nod:.0,0,0);}else{const yaw=mix(b.face,-a,min(1,s*3));run(b,answers.aside([X,Y,Z]),yaw,-.35*(w.on?1-s:0),.28*s,s);}}};
-   move(bodies[kind],x,y+4,z,9,kind?130:110,(t,dr)=>each(t,(b,p,yaw,nod,lean)=>dr(p,pose(yaw,nod,lean,1.4))),true);
-   move(folded[kind],x,y+1,z,5,70,(t,dr)=>each(t,(b,p,yaw,nod,lean,s)=>{if(s<=0)dr(p,pose(yaw,nod,lean,1.4));}));
-   move(spread[kind],x,y+4,z,9,kind?130:110,(t,dr)=>each(t,(b,p,yaw,nod,lean,s)=>{if(s<=0)return;const f=(.15+.85*(w.on?1-.55*s:.5))*sin(t*(kind?9:15)+b.k*1.3)+.15,g=kind?2:1.5,c=cos(yaw),d=sin(yaw);for(const e of [1,-1])dr([p[0],p[1]+.21,p[2]],[e*c*cos(f)*g,sin(f)*g,-e*d*cos(f)*g,0,g,0,d*g,0,c*g]);}),true);});
+  const birds=createBirds({answers,move,P});bayFlocks.forEach(([i,j,n,kind],q)=>birds.flock(i*C,bayHeight(i*C,j*C),j*C,n,kind?'gull':'pigeon',q));
  }
 
  // ---- Two small sweepers in the covered street, who stop to let people pass ----

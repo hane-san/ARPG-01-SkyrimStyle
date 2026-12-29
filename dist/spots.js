@@ -46,7 +46,14 @@ export function createSpots({cell:C,ground,answers,mesh,move,places=[]}){
    away(u=0,w=0){const [a,,b]=S.to(u,0,w);return hypot(who.x-a,who.z-b);}};
   return S;
  };
+ // A thing with its own front, wherever it stands: put(right, up, toward, turn, nod, lean, size), as for the hidden places.
+ const place=(x,y,z,yaw=0)=>{const c=cos(yaw),d=sin(yaw),T={x,y,z,yaw,to:(u,v,w=0)=>[x+u*c+w*d,y+v,z-u*d+w*c],
+  act(m,r,range,draw,shy=false){move(m,x,y+1,z,r,range,(t,dr)=>draw(t,(u,v,w,a=0,b=0,q=0,s=1,k=s)=>dr(shy?answers.aside(T.to(u,v,w)):T.to(u,v,w),pose(yaw+a,b,q,s,k))));return T;},
+  ember(r,range,light){answers.ember(x,z,r,(t,put)=>light(t,(u,v,w,size,col,k)=>{const [a,b,e]=T.to(u,v,w);put(a,b,e,size,col,k);}),range);return T;},
+  answer:o=>answers.answer({x,z,y,...o})};return T;};
+ // What is heard, and when: [seconds since it was set off, a voice], over again every `period` seconds if it has one.
+ const cue=(thing,w,list,period=0)=>{let was=-1;answers.each(()=>{if(!w.go){was=-1;return;}const now=period?w.since%period:w.since,from=now<was?-1:was;for(const [at,voice] of list)if(at>from&&at<=now)answers.say(voice,thing);was=now;});};
  // One of the hidden places, by its name.
  const at=(id,f,s=0,y=null)=>{const q=places.find(v=>v.id===id);return Object.assign(spot(q.i,q.j,q.heading,f,s,y),{id});};
- return {spot,at};
+ return {spot,at,place,cue};
 }
