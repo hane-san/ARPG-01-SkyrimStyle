@@ -1,5 +1,5 @@
 """Default grid mode (root entrance): grid-aligned roads and props, gliding steps, quarter turns, crab walk, automap."""
-import asyncio,math,sys,time
+import math,sys,time
 from kit import SPARING,add_code,launch,root,serve,side_by_side,sync_playwright
 # Two walks that need nothing from one another: by keys on a desktop, by touch on a phone. And what answers on the way (D050).
 PARTS=('touch','keys','stroll','wakes')
@@ -376,15 +376,11 @@ with sync_playwright() as pw:
    event={'type':kind,'touchPoints':[] if kind in ['touchEnd','touchCancel'] else [{'x':x,'y':y,'id':1}]}
    if at is not None:event['timestamp']=at
    cdp.send('Input.dispatchTouchEvent',event)
-  # touch() waits until the page has dealt with each event, and on a slow machine several pictures go by before the next is
-  # sent. finger() sends them at their own pace, (seconds since the one before, kind, x, y), as a real finger does.
+  # touch() waits until the page has dealt with each event. While a slow machine paints that takes several pictures, and a quick
+  # touch becomes a long one; so where the pace of the finger is what counts, the painter rests (resting) and it moves in real time.
+  def resting(on):mobile.evaluate("on=>new Promise(done=>{_sparing.rest=on?1e7:1500;_sparing.now();requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(done)));})",on)
   def finger(*events):
-   async def together():
-    sent=[]
-    for wait,kind,x,y in events:
-     await asyncio.sleep(wait);sent.append(asyncio.ensure_future(cdp._impl_obj.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[] if kind in ['touchEnd','touchCancel'] else [{'x':x,'y':y,'id':1}],'timestamp':time.time()})))
-    await asyncio.gather(*sent)
-   cdp._sync(together())
+   for wait,kind,x,y in events:mobile.wait_for_timeout(wait*1000);touch(kind,x,y)
   actions=lambda:mobile.evaluate('nagi.grid.steps+nagi.grid.bumps')
   # A tap that should act: wait for its step or bump to begin before settling, since a slow renderer may run no frame for a
   # while and settle() would otherwise see an idle walker before the tap was handled. The outcome is asserted as before.
@@ -435,7 +431,7 @@ with sync_playwright() as pw:
   touch('touchEnd');mobile.wait_for_function('Math.abs(nagi.grid.look)<.01 && nagi.fov===68',timeout=15000);assert grid('heading')==heading
   # D049: a slow slide of the thumb, half a second long, is a flick and turns; the picture is not magnified on the way.
   mobile.evaluate("window._fov=68;(function watch(){_fov=Math.min(_fov,nagi.fov);requestAnimationFrame(watch);})()")
-  turns,clicks=grid('turns'),grid('holdClicks')
+  resting(True);turns,clicks=grid('turns'),grid('holdClicks')
   slide=lambda way:finger((0,'touchStart',195,650),*((.05,'touchMove',195+way*k*7,650+k*.4) for k in range(1,11)),(.02,'touchEnd',0,0))
   slide(1);mobile.wait_for_function(f'nagi.grid.turns>{turns}',timeout=15000);settle(mobile);assert grid('heading')==(heading+1)%4 and grid('turns')==turns+1
   slide(-1);mobile.wait_for_function(f'nagi.grid.turns>{turns+1}',timeout=15000);settle(mobile);assert grid('heading')==heading
@@ -446,12 +442,17 @@ with sync_playwright() as pw:
   # A hand that grips the phone at its edge magnifies nothing, and a touch the system takes away does nothing.
   before,turns=actions(),grid('turns');touch('touchStart',4,560);mobile.wait_for_timeout(900);touch('touchEnd')
   finger((0,'touchStart',195,650),(.05,'touchCancel',0,0));mobile.wait_for_timeout(400);assert (actions(),grid('turns'),grid('holdClicks'))==(before,turns,clicks) and mobile.evaluate('_fov')==68,mobile.evaluate('[_fov,nagi.grid]')
-  # Nor on a machine that takes 0.4 s over every picture (D051): when a picture falls between the two events, the time is up
-  # before the page hears that the finger has gone. Twelve touches at different moments; then a finger that stays.
-  mobile.evaluate("window._slow=400;(function drag(){const until=performance.now()+_slow;while(performance.now()<until);if(_slow)requestAnimationFrame(drag);})()")
-  for k in range(12):finger((0,'touchStart',195,650),(.12,'touchCancel',0,0));mobile.wait_for_timeout(330+37*k)
-  assert (actions(),grid('turns'),grid('holdClicks'))==(before,turns,clicks) and mobile.evaluate('_fov')==68,mobile.evaluate('[_fov,nagi.grid]')
-  touch('touchStart',195,650);mobile.wait_for_function(f'nagi.grid.holdClicks>{clicks}',timeout=15000);touch('touchCancel');mobile.evaluate('_slow=0');mobile.wait_for_function('nagi.fov===68',timeout=15000);assert (actions(),grid('turns'))==(before,turns)
+  # Nor when the picture hangs just after the finger has landed (D051): it has gone by the end of the hang, but the page paints a
+  # few pictures more before it hears of it. Only touches that did end during the hang count, by the events' own times.
+  mobile.evaluate("""()=>{const next=requestAnimationFrame;let hang=0,clicks=0,end=0;window._gone=[];
+   addEventListener('pointerdown',()=>{hang=900;clicks=nagi.grid.holdClicks;end=0;},true);addEventListener('pointercancel',e=>{if(e.timeStamp<end)_gone.push(nagi.grid.holdClicks-clicks);},true);
+   window.requestAnimationFrame=f=>next(()=>{if(hang){const until=performance.now()+hang;hang=0;while(performance.now()<until);end=performance.now();}f(performance.now());});window._unhang=()=>{window.requestAnimationFrame=next;};}""")
+  for _ in range(20):
+   touch('touchStart',195,650);time.sleep(.06);touch('touchCancel');mobile.wait_for_timeout(100);gone=mobile.evaluate('_gone')
+   if len(gone)==5:break
+  assert gone==[0]*5 and (actions(),grid('turns'))==(before,turns),(gone,mobile.evaluate('nagi.grid'))
+  # A finger that stays magnifies all the same.
+  clicks=grid('holdClicks');touch('touchStart',195,650);mobile.wait_for_function(f'nagi.grid.holdClicks>{clicks}',timeout=15000);touch('touchCancel');mobile.evaluate('_unhang()');resting(False);mobile.wait_for_function('nagi.fov===68',timeout=15000);assert (actions(),grid('turns'))==(before,turns)
   # Held press, then a long look: it eases into 45 degrees and only the eyes move; sliding up as well does not walk.
   turns,clicks,before=grid('turns'),grid('holdClicks'),actions()
   t=time.time();touch('touchStart',100,700,t);mobile.wait_for_function(f'nagi.grid.holdClicks>{clicks}',timeout=15000)

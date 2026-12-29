@@ -1552,9 +1552,10 @@ function swipeDirection(dx,dy){
  return Math.abs(dy)>=Math.abs(dx)?(dy<0?'up':'down'):(dx<0?'left':'right');
 }
 function swipeCommand(dx,dy,held=false){const d=swipeDirection(dx,dy);return d?(held?HELD:FLICK)[d]:null;}
-// A press-in also needs the finger seen at rest in this many pictures. While one picture takes longer than the hold itself, a
-// finger that has long moved on or lifted still looks at rest; at an ordinary pace the hold is many more pictures than this.
-const REST_PICTURES=3;
+// A press-in also needs the finger seen at rest in this many pictures (D051). While one picture takes longer than the hold
+// itself, a finger that has long moved on or lifted still looks at rest; and Chromium paints three pictures after such a hang
+// before it hands over what the finger did meanwhile. From twenty-two pictures a second on, the hold alone decides.
+const REST_PICTURES=6;
 class GridGesture {
  constructor(){this.contacts=new Set();this.rest={x:0,y:0,since:0,pictures:0};this.patience=0;this.pressed=false;this.walked=false;this.grip=false;this.near=false;this.id=null;this.origin=null;this.lookOrigin=0;this.x=0;this.started=0;this.command=null;this.careful=false;this.blocked=false;this.moved=false;this.segment=null;this.armed=false;this.taken=null;this.acted=false;this.looking=false;this.aim=0;}
  get held(){return this.id!==null;}
