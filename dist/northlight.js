@@ -43,7 +43,7 @@ vec3 sunGlow(vec3 ray){float a=max(0.,1.-dot(ray,uSun));return vec3(.21,.09,.0)*
 // Lamps: windows whose red goes beyond one. By day they are glass, in the evening somebody is at home. Each lays a broken road
 // of light on the water below it.
 export const LAMP=[1.99,.77,.40];
-const lampsOf=origin=>NORTHLIGHT.boathouses.flatMap(([x,z,w,d],n)=>(n===1?[-1.2,1.2]:[0]).map(o=>[origin[0]+x+w/2,1.25+1.35,origin[1]+z+o]));
+export const lampsOf=origin=>NORTHLIGHT.boathouses.flatMap(([x,z,w,d],n)=>(n===1?[-1.2,1.2]:[0]).map(o=>[origin[0]+x+w/2,1.25+1.35,origin[1]+z+o]));
 export const eveningWater=origin=>`vec3 eveningWater(vec3 col,vec3 p,vec3 ray,float wave,float ripple){
  float flat_=max(.001,length(ray.xz));vec2 d=ray.xz/flat_;
  float along=dot(d,normalize(uSun.xz)),low=1.-smoothstep(.05,.34,abs(ray.y));

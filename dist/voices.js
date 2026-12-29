@@ -20,6 +20,7 @@ export const VOICES=Object.freeze({
  horn(n,l,{tone,hiss}){const f=semitones(174.6,n);for(const [q,d] of [[1,1],[2,.34],[3,.14]]){tone(f*q*.97,f*q,0,2.4,l*d,'triangle');tone(f*q*1.004,f*q*1.004,.12,2.0,l*d*.6);}hiss(500,420,0,1.2,l*.3,1.4);},
  gecko(n,l,{tone}){for(let k=0;k<6;k++)tone(2700,2050,k*.105,.042,l*.36,'triangle');},
  frog(n,l,{tone}){const f=semitones(250,n);for(let k=0;k<4;k++)tone(f*1.1,f,k*.052,.048,l*.62,'triangle');tone(f*2.02,f*1.9,0,.2,l*.12,'triangle');},
+ pip(n,l,{tone}){const f=semitones(1760,n);tone(f*.92,f*1.12,0,.10,l*.7);tone(f*1.12,f*.98,.075,.16,l*.6);},
  trill(n,l,{tone}){for(let k=0;k<11;k++)tone(2050*.945**k,1930*.945**k,k*.105-k*k*.0024,.082,l*.42);},
  coo(n,l,{tone}){const f=semitones(430,n);tone(f,f*.94,0,.3,l*.8);tone(f*1.04,f*.88,.36,.52,l*.8);},
  mew(n,l,{tone}){const f=semitones(620,n);tone(f*.86,f*1.34,0,.17,l*.55,'triangle');tone(f*1.34,f*.84,.15,.36,l*.55,'triangle');},

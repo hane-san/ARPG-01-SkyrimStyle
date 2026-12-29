@@ -511,7 +511,7 @@ const ISLANDS=Object.freeze([
    credit:['dawn-credit','琉球の神話や歌、手わざから着想した架空の島です。実在の聖地や祭りを写したものではありません。']}}
 ].map(island=>Object.freeze(island)));
 // What the far islands share: fetched with the first of them, and put into the single file once.
-const SHARED_FILES=Object.freeze(['spots.js','bay-mesh.js','birds.js','bay-render.js','bay-signs.js','stage.js','green-look.js','green-music.js']);
+const SHARED_FILES=Object.freeze(['bay-mesh.js','birds.js','bay-render.js','bay-signs.js','stage.js','green-look.js','green-music.js']);
 
 // What the eye can see: every batch of the scenery is a circle on the ground, tested against the wedge of the view.
 // The first island draws by it, the far islands are handed `visible`, and tests/weigh.js weighs their views with it.
@@ -573,6 +573,8 @@ function createPace(){
 // Nothing found here is written down, counted or listed. A turn of the head costs one product for each thing that minds it.
 // No DOM, WebGL or audio.
 //
+// The cells are counted from `origin`, which only the first island moves.
+//
 // const crab=answers.answer({x,z,near:9,voice:'click'});   ... place:(t,draw)=>{ use crab.a }
 // x, z    where it is (y as well, where one way passes over another)
 // near    how many metres away the walker sets it off; far: how many it takes to let go again
@@ -588,7 +590,7 @@ function createPace(){
 // struck last, and how many seconds ago).
 const softly=a=>a<=0?0:a>=1?1:a*a*(3-2*a);
 const AT_REST={near:12,far:0,wait:0,unseen:false,up:1,down:2.5,light:false,voice:null,bye:null,tune:null,beat:.3,again:0,level:.1};
-function createAnswers({cell=7.5,steps=14}={}){
+function createAnswers({cell=7.5,steps=14,origin:[ox,oz]=[0,0]}={}){
  const {hypot,abs,sin,cos,max,min,round}=Math;
  const things=[],embers=[],calls=[],own=[],trail=[],who={x:1e6,y:0,z:1e6,yaw:0,i:1e6,j:1e6,still:0,reduced:false,time:0};
  const say=(what,thing)=>{if(!what||calls.length>=24)return;const [voice,note=0,level=.1]=typeof what==='string'?[what]:what;calls.push({voice,note,level,x:thing.x,z:thing.z});};
@@ -615,8 +617,8 @@ function createAnswers({cell=7.5,steps=14}={}){
   forget(){who.x=who.z=1e6;who.i=who.j=1e6;who.still=0;trail.length=calls.length=0;for(const t of things)Object.assign(t,{a:0,on:false,go:false,since:99,k:-1,hit:99});},
   update(dt,x,y,z,yaw){
    const moved=hypot(x-who.x,z-who.z);who.time+=dt;who.still=moved>.002?0:who.still+dt;who.x=x;who.y=y;who.z=z;who.yaw=yaw;
-   const i=round(x/cell),j=round(z/cell);
-   if(i!==who.i||j!==who.j){if(abs(i-who.i)+abs(j-who.j)>2)trail.length=0;who.i=i;who.j=j;trail.unshift({i,j,x:i*cell,z:j*cell,y,at:who.time});if(trail.length>steps)trail.pop();}
+   const i=round((x-ox)/cell),j=round((z-oz)/cell);
+   if(i!==who.i||j!==who.j){if(abs(i-who.i)+abs(j-who.j)>2)trail.length=0;who.i=i;who.j=j;trail.unshift({i,j,x:ox+i*cell,z:oz+j*cell,y,at:who.time});if(trail.length>steps)trail.pop();}
    for(const t of things){
     const d=hypot(t.x-x,t.z-z),level=t.y===undefined||abs(y-1.6-t.y)<4.5,here=level&&(t.cells?t.cells.has(i+','+j):d<(t.on?t.far:t.near));
     t.since+=dt;t.hit+=dt;if(!here&&!t.on&&t.a===0)continue;
@@ -652,6 +654,7 @@ const VOICES=Object.freeze({
  horn(n,l,{tone,hiss}){const f=semitones(174.6,n);for(const [q,d] of [[1,1],[2,.34],[3,.14]]){tone(f*q*.97,f*q,0,2.4,l*d,'triangle');tone(f*q*1.004,f*q*1.004,.12,2.0,l*d*.6);}hiss(500,420,0,1.2,l*.3,1.4);},
  gecko(n,l,{tone}){for(let k=0;k<6;k++)tone(2700,2050,k*.105,.042,l*.36,'triangle');},
  frog(n,l,{tone}){const f=semitones(250,n);for(let k=0;k<4;k++)tone(f*1.1,f,k*.052,.048,l*.62,'triangle');tone(f*2.02,f*1.9,0,.2,l*.12,'triangle');},
+ pip(n,l,{tone}){const f=semitones(1760,n);tone(f*.92,f*1.12,0,.10,l*.7);tone(f*1.12,f*.98,.075,.16,l*.6);},
  trill(n,l,{tone}){for(let k=0;k<11;k++)tone(2050*.945**k,1930*.945**k,k*.105-k*k*.0024,.082,l*.42);},
  coo(n,l,{tone}){const f=semitones(430,n);tone(f,f*.94,0,.3,l*.8);tone(f*1.04,f*.88,.36,.52,l*.8);},
  mew(n,l,{tone}){const f=semitones(620,n);tone(f*.86,f*1.34,0,.17,l*.55,'triangle');tone(f*1.34,f*.84,.15,.36,l*.55,'triangle');},
@@ -1281,7 +1284,9 @@ function createChart({sheet,canvas,subject,near=22}){
   here(){view.look(now.walker.i+.5,now.walker.j+.5,Math.max(view.u,view.w/near));paint();},
   drag(dx,dy){view.drag(dx,dy);paint();}
  };
- if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>{if(sheet.open)paint();}).observe(canvas);
+ // A sheet of another size is drawn at once, before it is shown: a frame later it would be seen stretched, and still measured
+ // by the old window.
+ if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>{if(sheet.open)draw();}).observe(canvas);
  return {view,...act,paint,
   // Unfolded where one stands, a good step's walk to either side.
   unfold(){now=subject();fingers.clear();span=null;const [w,h]=measure();view.frame(w,h,now.area).look(now.walker.i+.5,now.walker.j+.5,w/near);draw();},
@@ -2299,6 +2304,8 @@ function buildWatariScenery(api){
   addCircle(x,z,2.6+WALL_MARGIN,'watari-cliff-rock');
  });
  sceneryBatch(251,-64,30);
+ // Which cells were really taken: what answers the walker there asks for it (D050).
+ return occupied;
 }
 
 // Byways of the small first island (Issue #21, D036, D037): places where one step, one turn or a roof overhead changes what
@@ -2997,6 +3004,434 @@ function buildNorthlight({box,cone,sphere,branch,quad,tri,height,hex,sceneryBatc
  void hypot;
 }
 
+const farParts={"feel.js":{FEEL,FEEL_TABLE,FEEL_KNOBS,setFeel,resetFeel,feelText},"grid.js":{createLanes},"pace.js":{createPace},"answers.js":{createAnswers,softly}};
+{
+ const bay=farParts;
+ bay["spots.js"]=(()=>{
+// Small places that answer whoever comes to them (D046, D047), for all the far islands: how one is built and moved round
+// its own middle, and the marks on the ground that lead to it. No DOM, WebGL or audio; the plans of the islands read this
+// file as well as their scenery.
+const {softly}=bay["answers.js"];
+const {sin,cos,max,min,hypot,PI,atan2}=Math,TAU=PI*2;
+const HEADS=Object.freeze([[0,-1],[1,0],[0,1],[-1,0]]);
+const clamp=(v,a=0,b=1)=>max(a,min(b,v)),mix=(a,b,t)=>a+(b-a)*t,part=(v,a,b)=>softly((v-a)/(b-a));
+// A turn about the upright, then a nod, then a lean, and a size (and a height of its own, if it is squeezed).
+const pose=(yaw,nod=0,lean=0,s=1,h=s)=>{const c=cos(yaw),d=sin(yaw),cp=cos(nod),sp=sin(nod),cr=cos(lean),sr=sin(lean);return [(c*cr+d*sr*sp)*s,sr*cp*s,(-d*cr+c*sr*sp)*s,(-c*sr+d*cr*sp)*h,cr*cp*h,(d*sr+c*cr*sp)*h,d*cp*s,-sp*s,c*cp*s];};
+// A flat disc, seen from above, and a sheet with two faces.
+const disc=(m,x,y,z,a,b=a,n=20)=>{const l=[];for(let k=0;k<n;k++){const t=-k/n*TAU;l.push([x+cos(t)*a,y,z+sin(t)*b]);}m.fan(l);return m;};
+const both=(m,l)=>{m.fan(l);m.fan([...l].reverse());return m;};
+
+// Where to turn: on the way from `from` to each hidden place, the last few partings of the ways. `step(i,j,ni,nj)` says where
+// one can walk; `skip(i,j)` where no mark may lie; `prefer(i,j)` picks the cells to be marked instead of the partings.
+function waymarks(places,from,step,{skip=()=>false,prefer=null,most=2,gap=4,reach=12}={}){
+ const key=(i,j)=>i+','+j,TURNS=[[0,-1],[1,0],[0,1],[-1,0]],back=new Map([[key(from.i,from.j),null]]),queue=[[from.i,from.j]],marks=[],used=new Set();
+ // Straight on first, then the turns, as the ways were laid.
+ for(const [i,j] of queue)for(const [a,b] of TURNS){const k=key(i+a,j+b);if(!back.has(k)&&step(i,j,i+a,j+b)){back.set(k,[i,j]);queue.push([i+a,j+b]);}}
+ for(const s of places){
+  const line=[[s.i,s.j]];while(line.length<reach){const next=back.get(key(...line[line.length-1]));if(!next)break;line.push(next);}
+  for(let n=1,last=-9,made=0;n<line.length&&made<most;n++){
+   const [i,j]=line[n],[a,b]=line[n-1],[c,d]=line[n+1]||[2*i-a,2*j-b],ways=TURNS.filter(([x,y])=>step(i,j,i+x,j+y)).length;
+   if(ways<3||n-last<gap||skip(i,j)||used.has(key(i,j))||prefer&&!prefer(i,j,n))continue;
+   last=n;made++;used.add(key(i,j));marks.push(Object.freeze({id:s.id,i,j,heading:TURNS.findIndex(([x,y])=>i+x===a&&j+y===b),seen:TURNS.findIndex(([x,y])=>c+x===i&&d+y===j)}));
+  }
+ }
+ return Object.freeze(marks);
+}
+
+// spot(i,j,h,f,s,y): a place `f` metres ahead of whoever stands on cell i,j and looks along heading h, `s` to their right.
+// Everything in it is given by how far to the right, how high, and how far toward the walker.
+function createSpots({cell:C,ground,answers,mesh,move,places=[]}){
+ const {who}=answers;
+ const spot=(i,j,h,f=0,s=0,y=null)=>{
+  const [fx,fz]=HEADS[h],rx=-fz,rz=fx,X=i*C+fx*f+rx*s,Z=j*C+fz*f+rz*s,Y=y??ground(X,Z),yaw=-h*PI/2;
+  const S={i,j,h,x:X,y:Y,z:Z,yaw,to:(u,v,w=0)=>[X+rx*u-fx*w,Y+v,Z+rz*u-fz*w],floor:(u,w)=>ground(X+rx*u-fx*w,Z+rz*u-fz*w)-Y,
+   // Stands still, in with everything else that does.
+   stand(build,layer='detail'){const m=mesh(X,Z,layer);m.at(X,Y,Z,yaw);build(m);m.end();return S;},
+   // Moves: draw(time,put) with put(right,up,toward,turn,nod,lean,size).
+   act(m,r,draw,range=95,shy=false){move(m,X,Y+1,Z,r,range,(t,dr)=>draw(t,(u,v,w,a=0,b=0,c=0,s=1,k=s)=>dr(shy?answers.aside(S.to(u,v,w)):S.to(u,v,w),pose(yaw+a,b,c,s,k))));return S;},
+   ember(r,light,range=95){answers.ember(X,Z,r,(t,put)=>light(t,(u,v,w,size,c,k)=>{const [a,b,d]=S.to(u,v,w);put(a,b,d,size,c,k);}),range);return S;},
+   answer:o=>answers.answer({x:X,z:Z,y:Y,place:S.id,...o}),
+   // Which way the walker is, seen from a point of the place, as a turn of something that faces the walker's cell.
+   toward(u=0,w=0){const [a,,b]=S.to(u,0,w);return who.x>1e5?0:((atan2(who.x-a,who.z-b)-yaw+PI*3)%TAU+TAU)%TAU-PI;},
+   away(u=0,w=0){const [a,,b]=S.to(u,0,w);return hypot(who.x-a,who.z-b);}};
+  return S;
+ };
+ // A thing with its own front, wherever it stands: put(right, up, toward, turn, nod, lean, size), as for the hidden places.
+ const place=(x,y,z,yaw=0)=>{const c=cos(yaw),d=sin(yaw),T={x,y,z,yaw,to:(u,v,w=0)=>[x+u*c+w*d,y+v,z-u*d+w*c],
+  act(m,r,range,draw,shy=false){move(m,x,y+1,z,r,range,(t,dr)=>draw(t,(u,v,w,a=0,b=0,q=0,s=1,k=s)=>dr(shy?answers.aside(T.to(u,v,w)):T.to(u,v,w),pose(yaw+a,b,q,s,k))));return T;},
+  ember(r,range,light){answers.ember(x,z,r,(t,put)=>light(t,(u,v,w,size,col,k)=>{const [a,b,e]=T.to(u,v,w);put(a,b,e,size,col,k);}),range);return T;},
+  answer:o=>answers.answer({x,z,y,...o})};return T;};
+ // What is heard, and when: [seconds since it was set off, a voice], over again every `period` seconds if it has one.
+ const cue=(thing,w,list,period=0)=>{let was=-1;answers.each(()=>{if(!w.go){was=-1;return;}const now=period?w.since%period:w.since,from=now<was?-1:was;for(const [at,voice] of list)if(at>from&&at<=now)answers.say(voice,thing);was=now;});};
+ // One of the hidden places, by its name.
+ const at=(id,f,s=0,y=null)=>{const q=places.find(v=>v.id===id);return Object.assign(spot(q.i,q.j,q.heading,f,s,y),{id});};
+ return {spot,at,place,cue};
+}
+
+return {HEADS,clamp,mix,part,pose,disc,both,waymarks,createSpots};
+ })();
+ bay["homeside.js"]=(()=>{
+// The calm lets go (D050): what answers on the first island. Whoever walks finds it as quiet as ever; whoever stands still
+// finds that a gate sings, that the fish of the pond come to look, that it rains under one umbrella only. Nothing here is
+// solid, nothing stands in anybody's way, and what was met is not written down. Grid travel only. The numbers and the
+// layout of the island are untouched: everything is put beside the lines the eye walks along, or overhead.
+// farside.js does the same for the wide island and for Watari. Geometry goes through the kit, so Node can build it too.
+const {softly}=bay["answers.js"];
+const {clamp,mix,part,pose,createSpots}=bay["spots.js"];
+const {sin,cos,max,min,hypot,PI,atan2,abs,floor,round}=Math,TAU=PI*2;
+const ONE=Object.freeze([1,0,0,0,1,0,0,0,1]);
+// A colour that shines by itself, whatever the light is: the shader reads a green above one as that.
+const shining=c=>[c[0],c[1]+1,c[2]];
+// The same with its facets left on: a ball of light that is all one colour is only a hole in the picture.
+const lampOf=(quad,c,rx,ry,rz,seg=7,rings=4)=>{for(let j=0;j<rings;j++)for(let i=0;i<seg;i++){const p=(j,i)=>{const a=j/rings*PI,b=i/seg*TAU;return [sin(a)*cos(b)*rx,cos(a)*ry,sin(a)*sin(b)*rz];},k=.80+.13*cos((j+.5)/rings*PI)+.07*sin(i*2.4+j);quad(p(j,i),p(j+1,i),p(j+1,i+1),p(j,i+1),shining(c.map(v=>min(1,v*(k+.12)))));}};
+// Footprints in the sand. They are laid into one row that goes round: the oldest gives its place to the newest.
+function createTracks({most=72,stride=.76,wide=.13}={}){
+ let gone=0,left=1,next=0,last=null;
+ return {most,get laid(){return next;},forget(){last=null;gone=0;},
+  // lay(slot, x, z, heading as a unit vector, which foot) for every print that falls due on the way to x, z.
+  walk(x,z,soft,lay){
+   if(!last){last=[x,z];return;}const dx=x-last[0],dz=z-last[1],d=hypot(dx,dz);if(d<1e-5)return;if(d>3){last=[x,z];gone=0;return;}
+   for(let at=stride-gone;at<=d;at+=stride){const X=last[0]+dx*at/d,Z=last[1]+dz*at/d;left=-left;const px=X-dz/d*wide*left,pz=Z+dx/d*wide*left;if(soft(px,pz)){lay(next%most,px,pz,dx/d,dz/d,left);next++;}}
+   gone=(gone+d)%stride;last=[x,z];
+  }};
+}
+// What both files make their things with.
+function homeKit(kit){
+ const {answers,made,move,ground,hex,tri,box,cone,sphere,branch,quad,C,centre}=kit,{who}=answers;
+ const {place,cue}=createSpots({cell:C,ground,answers,mesh:null,move});
+ const P={cream:hex('f4efe1'),white:hex('fbf8ee'),gold:hex('ffdf9a'),rose:hex('e9a9b4'),sky:hex('a9d3e4'),lilac:hex('c6b2dd'),leaf:hex('8fae7f'),moss:hex('6d8c6a'),ink:hex('4b5a63'),red:hex('d5604c'),brass:hex('c9a566'),wood:hex('9a8468')};
+ const ball=c=>made(()=>sphere(0,0,0,1,1,1,c,8,5));
+ const spark={gold:ball(shining(P.gold)),white:ball(shining(P.white)),rose:ball(shining(P.rose)),sky:ball(shining(P.sky)),lilac:ball(shining(P.lilac))};
+ // A ring of one metre that lies flat, and a bird of folded paper: its body, and one wing for both sides.
+ const hoop=(c,w=.05,n=26)=>made(()=>{for(let k=0;k<n;k++){const a=k/n*TAU,b=(k+1)/n*TAU,i=1-w,p=(t,r)=>[cos(t)*r,0,sin(t)*r];quad(p(a,i),p(b,i),p(b,1),p(a,1),c);}});
+ const paperBird=(c=P.white,shade=P.cream)=>({
+  body:made(()=>{tri([0,-.02,.30],[-.075,.05,0],[0,-.09,0],c);tri([0,-.02,.30],[.075,.05,0],[0,-.09,0],shade);tri([0,-.02,.30],[-.075,.05,0],[.075,.05,0],c);tri([0,.03,-.34],[-.075,.05,0],[0,-.09,0],shade);tri([0,.03,-.34],[.075,.05,0],[0,-.09,0],c);tri([0,.03,-.34],[-.075,.05,0],[.075,.05,0],shade);}),
+  wing:made(()=>{tri([0,.04,.13],[0,.04,-.15],[.42,.04,-.05],c);tri([.42,.04,-.05],[0,.04,-.15],[.5,.04,-.2],shade);}),
+  rest:made(()=>{for(const s of [-1,1])tri([s*.05,.06,.12],[s*.07,.0,-.10],[s*.03,.10,-.40],shade);})});
+ // Birds that sit here and there, go up together and round, and come back when the walker has gone. perch(k) is where the
+ // k-th of them sits.
+ const flock=(x,y,z,n,shape,{perch,near=9,high=7,round:far=5,size=1,up=2,beat=11,range=80,voice=['wings',5,.05],bye=null,wait=0}={})=>{
+  const w=answers.answer({x,z,near,far:near+6,up,down:6,voice,bye,wait}),r=max(far+4,...Array.from({length:n},(_,k)=>{const [a,,c]=perch(k);return hypot(a-x,c-z)+1.6;}));
+  const at=(k,t)=>{const late=k%4*.09,s=softly(clamp((w.a-late)/(1-late))),[a,b,c]=perch(k),q=t*(.62+.04*(k%3))+k*1.7,R=far+1.2*sin(k*2.3);return [mix(a,x+cos(q)*R,s),b+high*s+.5*sin(t+k)*s,mix(c,z+sin(q)*R,s),s,q];};
+  const each=(t,run)=>{for(let k=0;k<n;k++){const [a,b,c,s,q]=at(k,t),sits=k*2.1+.5*sin(t*.4+k*3),yaw=s>.02?-q+(s<1?(1-s)*sits*.0:0):sits;run([a,b,c],yaw,s,k);}};
+  move(shape.body,x,y+high/2,z,r,range,(t,put)=>each(t,(p,yaw,s)=>put(answers.aside(p),pose(yaw,s?0:.12,0,size))));
+  move(shape.rest,x,y+high/2,z,r,min(range,60),(t,put)=>each(t,(p,yaw,s)=>{if(s<=.02)put(answers.aside(p),pose(yaw,.12,0,size));}));
+  move(shape.wing,x,y+high/2,z,r,range,(t,put)=>each(t,(p,yaw,s,k)=>{if(s<=.02)return;const f=.15+.75*sin(t*beat+k*1.9),c=cos(yaw),d=sin(yaw);for(const e of [1,-1])put(answers.aside(p),[e*c*cos(f)*size,sin(f)*size,-e*d*cos(f)*size,0,size,0,d*size,0,c*size]);}));
+  return w;
+ };
+ // A butterfly is one wing, drawn twice.
+ const wingOf=c=>made(()=>{tri([0,0,.05],[.17,0,.15],[.2,0,.01],c);tri([0,0,.02],[.2,0,.01],[.13,0,-.13],c);tri([0,0,.02],[.13,0,-.13],[0,0,-.08],c);});
+ const flutter=(put,p,yaw,beat,size=1)=>{const f=.2+1.05*abs(sin(beat)),c=cos(yaw),d=sin(yaw);for(const e of [1,-1])put(answers.aside(p,.9),[e*c*cos(f)*size,sin(f)*size,-e*d*cos(f)*size,0,size,0,d*size,0,c*size]);};
+ // Something that has turned round while nobody looked: how often it has done so by now. Only for whoever had seen it before.
+ // `wide` is half the width of something large: no edge of it may be in sight either.
+ const behind=(x,z,range=17,wide=0)=>{const s={at:0},corners=wide?[[0,0],[1,1],[1,-1],[-1,1],[-1,-1]].map(([a,b])=>[x+a*wide,z+b*wide]):[[x,z]];let known=false;answers.each(()=>{const d=hypot(who.x-x,who.z-z);if(d>range*2)known=false;else if(corners.some(([a,b])=>answers.seen(a,b))){if(d<range)known=true;}else if(known&&d>2&&!who.reduced){known=false;s.at++;}});return s;};
+ // A thread from one point to another, whichever way it runs: made of a rod one metre long and one metre thick.
+ const rod=c=>made(()=>branch([0,0,0],[0,1,0],1,c)),along=([a,b,c],r)=>{const l=hypot(a,b,c)||1,x=a/l,y=b/l,z=c/l,k=1/(1+abs(y)),e=y<0?-1:1;return [(1-x*x*k)*r,-x*e*r,-x*z*k*r,a,b,c,-x*z*k*r,-z*e*r,(1-z*z*k)*r];};
+ return {...kit,place,cue,P,rod,along,ball,spark,hoop,paperBird,flock,wingOf,flutter,behind,who,ONE};
+}
+// Everything below is one place after another, from the landing to the last lamp across the northern water. `seen` holds the
+// spots island.js chose while it was laying the island out: umbrellas, the arch, the maze and so on.
+function buildHomeside(kit){
+ const K=homeKit(kit),{answers,made,move,ground,hex,tri,box,cone,sphere,branch,quad,C,centre,off,spots:S,place,cue,P,spark,hoop,paperBird,flock,wingOf,flutter,behind,who,rod,along}=K;
+ const bird=paperBird(),at=(i,j,di=0,dj=0)=>{const [x,z]=centre(i,j);return [x+di,z+dj];};
+
+ // Whoever asked for less movement sees a light go on and off where it is; it does not grow.
+ answers.each(()=>{if(who.reduced)for(const t of answers.things)t.a=t.light&&t.on?1:0;});
+
+ // The landing. Small waders follow every wave down the wet sand and run up again before the next; whoever comes too near sees
+ // them fly low along the shore.
+ {
+  const line=z=>{for(let x=11;x<34;x+=.2)if(ground(x,z)<.34)return x;return null;},shore=[];for(let z=24;z<=36;z+=.5){const x=line(z);if(x!==null)shore.push([x,z]);}
+  const wader=made(()=>{sphere(0,.15,0,.055,.05,.10,hex('b7a58c'),7,4);sphere(0,.13,.01,.045,.04,.08,P.white,6,3);sphere(0,.215,.075,.036,.036,.04,hex('b7a58c'),6,4);branch([0,.21,.10],[0,.19,.17],.007,P.ink);}),leg=made(()=>branch([0,.12,0],[0,0,.01],.007,P.ink)),wing=wingOf(hex('d9cdb8'));
+  if(shore.length>9){
+   const [mx,mz]=shore[shore.length>>1],w=answers.answer({x:mx,z:mz,near:8,far:16,up:1.7,down:7,voice:['pip',0,.05]});
+   const each=(t,run)=>{for(let k=0;k<6;k++){
+    const tide=.5+.5*sin(t*.8+k*.16),go=cos(t*.8+k*.16),n=1+k*2.5+.5*sin(t*.23+k),i=clamp(floor(n),0,shore.length-2),u=n-i,[ax,az]=shore[i],[bx,bz]=shore[i+1],x=mix(ax,bx,u)-1.5+1.3*tide,z=mix(az,bz,u),s=softly(clamp(w.a*1.4-k*.07)),fx=x+3*s,fz=z+15*s;
+    run([fx,max(.03,ground(fx,fz))+.8*sin(s*PI),fz],s>0?mix(PI/2,0,min(1,s*4)):go>0?PI/2:-PI/2,s,abs(go)>.25?t*17+k:0,k);}};
+   move(wader,mx,1,mz+5,14,48,(t,put)=>each(t,(p,yaw,s,q)=>put([p[0],p[1]+(s?0:.018*abs(sin(q))),p[2]],pose(yaw,0,0,1.5))));
+   move(leg,mx,1,mz+5,14,30,(t,put)=>each(t,(p,yaw,s,q)=>{if(!s)for(const e of [-1,1])put([p[0]+cos(yaw)*.03*e,p[1]+.19,p[2]-sin(yaw)*.03*e],pose(yaw,.6*sin(q)*e+PI,0,1.5));}));
+   move(wing,mx,1,mz+5,14,48,(t,put)=>each(t,(p,yaw,s,q,k)=>{if(s>0&&s<1)flutter(put,[p[0],p[1]+.24,p[2]],yaw,t*13+k,2);}));
+  }
+ }
+ // The pond by the landing: four fish, painted on the water like the lily pads. They come to whoever stays.
+ {
+  const [px,pz,rx,rz]=S.pond,w=answers.answer({x:px,z:pz,near:11,wait:1.1,up:3.4,down:4.5,voice:['drop',-5,.035]}),koi=[[P.white,P.red],[P.red,P.gold],[P.gold,P.white],[hex('5c6d78'),P.white]].map(([a,b])=>({
+   body:made(()=>{const l=[[0,.34],[.08,.26],[.11,.10],[.09,-.08],[.035,-.26]];for(let k=1;k<l.length;k++){const [w0,z0]=l[k-1],[w1,z1]=l[k],c=k===2||k===4?b:a;quad([-w0,0,z0],[w0,0,z0],[w1,0,z1],[-w1,0,z1],c);}for(const e of [-1,1])tri([e*.09,0,.12],[e*.24,0,.0],[e*.09,0,.02],a);}),
+   tail:made(()=>{tri([0,0,.02],[-.13,0,-.24],[0,0,-.15],a);tri([0,0,.02],[.13,0,-.24],[0,0,-.15],b);})})),ring=hoop(hex('cfe0de'),.12,18);
+  const swim=(k,t)=>{const q=t*(.17+.02*k)*(k%2?1:-1)+k*1.6,near=atan2((who.z-pz)/rz,(who.x-px)/rx),s=softly(w.a),x=cos(q)*.55*(1-.1*k),z=sin(q)*.55,g=near+(k-1.5)*.3,X=mix(x,cos(g)*.72,s),Z=mix(z,sin(g)*.72,s),yaw=s>.5?atan2(cos(g)*rx,sin(g)*rz):atan2(-sin(q)*(k%2?1:-1)*rx,cos(q)*(k%2?1:-1)*rz);return [px+X*rx,.135+.004*k,pz+Z*rz,yaw+.12*sin(t*2.6+k),s];};
+  koi.forEach((f,k)=>{move(f.body,px,.2,pz,6,46,(t,put)=>{const [x,y,z,yaw]=swim(k,t);put([x,y,z],pose(yaw,0,0,1.35));});move(f.tail,px,.2,pz,6,46,(t,put)=>{const [x,y,z,yaw]=swim(k,t);put([x-sin(yaw)*.32,y,z-cos(yaw)*.32],pose(yaw+.5*sin(t*4.2+k),0,0,1.35));});});
+  move(ring,px,.2,pz,6,30,(t,put)=>{if(w.a>.9)for(let k=0;k<4;k++){const [x,,z,yaw]=swim(k,t),u=(t*.55+k*.27)%1;if(u<.7)put([x+sin(yaw)*.5,.15,z+cos(yaw)*.5],pose(0,0,0,.08+.42*u));}});
+ }
+ // The poplars of the avenue bow to whoever passes, one after another.
+ for(const [mesh,x,y,z] of S.poplars){const w=answers.answer({x,z,near:9.5,far:12,up:.9,down:1.9,voice:['rustle',0,.05]}),side=()=>atan2(who.x-x,who.z-z);let from=0;answers.each(()=>{if(w.a<.02)from=side();});move(mesh,x,y+4,z,8,300,(t,put)=>{const b=.10*softly(w.a),q=from;put([x,y,z],b?pose(0,b*cos(q),-b*sin(q)):ONE);});}
+ // The boat that waits on the grass still feels the sea under it.
+ if(S.boat){const [mesh,x,y,z]=S.boat,w=answers.answer({x,z,near:12,wait:.9,up:2.2,down:2});cue(w,w,[[.6,['wood',-9,.05]],[2.7,['wood',-7,.035]]],4.2);move(mesh,x,y+1,z,4,300,(t,put)=>put([x,y+.03*w.a,z],pose(0,.035*w.a*sin(t*1.1+1),.075*w.a*sin(t*1.5))));}
+
+ // The glass house. In the basin three lotus flowers open for whoever stops, and something like glass flies out of them.
+ {
+  const [gx,gz]=S.basin,y=ground(gx,gz)+.54,w=answers.answer({x:gx,z:gz,near:11,wait:.7,up:3.2,down:3,tune:[0,4,7,11,12],with:'glass',beat:.62,again:7,level:.032}),petal=made(()=>{tri([0,0,0],[-.09,.10,.13],[0,.05,.30],P.rose);tri([0,0,0],[0,.05,.30],[.09,.10,.13],hex('f1c3c9'));}),heart=made(()=>sphere(0,.05,0,.06,.05,.06,shining(P.gold),6,4)),wing=wingOf(shining(hex('d8f0f2')));
+  const flowers=[[-1.35,.75,0],[1.3,.95,1],[.75,-1.35,2]];
+  move(petal,gx,y,gz,3,45,(t,put)=>{for(const [u,v,k] of flowers){const s=part(w.a,k*.16,.62+k*.16);for(let q=0;q<9;q++)put([gx+u,y,gz+v],pose(q/9*TAU+k,mix(-1.22,q%2?-.18:-.52,s),0,1.25));}});
+  move(heart,gx,y,gz,3,30,(t,put)=>{for(const [u,v,k] of flowers){const s=part(w.a,.4+k*.12,.9);if(s>0)put([gx+u,y,gz+v],pose(0,0,0,s));}});
+  move(wing,gx,y+1.5,gz,5,40,(t,put)=>{for(const [u,v,k] of flowers){const s=part(w.a,.6+k*.1,1);if(s<=0)continue;const q=t*.55+k*2.1;flutter(put,[gx+mix(u,2.6*cos(q),s),y+.1+s*(1.35+.3*sin(t*1.1+k)),gz+mix(v,1.5*sin(q*1.3),s)],-q,t*8+k*2,s*1.7);}});
+ }
+ // The little pyramid of glass in the hamlet spreads the light on the grass, and turns it slowly.
+ {
+  const [x,z]=S.prism,w=answers.answer({x,z,near:12.5,wait:.6,up:2.6,down:2.2,light:true,voice:['shimmer',0,.03]});
+  [['f0a7a0',0],['f3cf9c',1],['e9e7a8',2],['a9d9b4',3],['a4c9e8',4],['c5b1e4',5]].forEach(([c,k])=>{const col=shining(hex(c));
+   const ray=made(()=>{const a=.13*k-.36,b=a+.115,n=6;for(let q=0;q<n;q++){const r=1.9+q*.55,s=r+.55,p=(g,l)=>[sin(g)*l,0,cos(g)*l];quad(p(a,r),p(b,r),p(b,s),p(a,s),col);}});
+   move(ray,x,ground(x,z),z,6,40,(t,put)=>{if(w.a<=0)return;const s=softly(w.a);for(const e of [0,1]){const yaw=e*PI+2.4+.22*sin(t*.21);const d=3.4*s,X=x+sin(yaw)*d,Z=z+cos(yaw)*d,nod=-atan2(ground(X,Z)-ground(x,z),d);put([x,ground(x,z)+.07,z],pose(yaw,nod,0,s));}});});
+ }
+ // On the sill in the back lane sits a bird. It knows one song.
+ {
+  const [x,y,z]=S.sill,w=answers.answer({x,z,near:8.6,wait:.8,up:.5,down:.4,tune:[0,2,0,5,4,null,2],with:'pip',beat:.24,again:2.8,level:.045}),tiny=made(()=>{sphere(0,.09,0,.06,.062,.085,hex('7f9fc4'),8,5);sphere(0,.075,.03,.048,.045,.06,hex('f0d9b8'),7,4);sphere(0,.17,.05,.045,.043,.047,hex('7f9fc4'),7,5);cone(0,.165,.095,.012,.002,.02,P.brass,5);tri([-.02,.09,-.07],[.02,.09,-.07],[0,.12,-.19],hex('5d7ba4'));for(const e of [-1,1])sphere(e*.032,.182,.08,.008,.008,.008,P.ink,5,3);});
+  move(tiny,x,y,z,1,26,(t,put)=>{const hop=w.go&&w.hit<.2?.05*sin(w.hit/.2*PI):0,look=w.go?.4*sin(t*2.1):.5*floor(sin(t*.5)*2)/2;put([x,y+hop,z],pose(-PI/2+look,w.go&&w.hit<.2?-.25:0,0,1.35));});
+ }
+
+ // Toy windmills stand by the road under the pinwheel hill. Each catches the air as somebody goes by.
+ {
+  const colours=['d98c8c','8fb0cc','e3c07a','a8c79a','b8a2d2'].map(hex),stick=made(()=>{branch([0,-.1,0],[0,.86,0],.018,P.wood);sphere(0,.86,.05,.03,.03,.03,P.cream,6,4);}),sails=colours.map((c,q)=>made(()=>{for(let k=0;k<4;k++){const a=k*PI/2,p=(r,g)=>[cos(a+g)*r,sin(a+g)*r,0];tri([0,0,0],p(.3,0),p(.21,.75),c);tri([0,0,.03],p(.21,.75),[p(.3,0)[0]*.35,p(.3,0)[1]*.35,.07],K.P.cream);}})),toys=[];
+  for(const [i,j] of [[-2,-5],[-2,-6],[-2,-7]])for(const q of [-.27,.27])for(const side of [-1,1]){const [cx,cz]=centre(i,j),[x,z]=off(cx+side*2.75,cz+q*C,.7);toys.push([x,ground(x,z),z,toys.length]);}
+  for(const toy of toys){const [x,y,z,k]=toy,w=answers.answer({x,z,near:6.8,far:9,up:.5,down:2.6,voice:k%3===0?['breath',0,.035]:null}),spin={a:k,v:.4};answers.each(dt=>{if(who.reduced)return;spin.v+=((w.on?11:.45)-spin.v)*(1-Math.exp(-dt*(w.on?2.6:.7)));spin.a=(spin.a+spin.v*dt)%TAU;});
+   move(stick,x,y,z,1.4,55,(t,put)=>put([x,y,z],ONE));move(sails[k%5],x,y+.86,z,1,55,(t,put)=>put([x,y+.86,z+.07],pose(0,0,who.reduced?k:spin.a)));}
+ }
+ // The singing gate sings, one stone after another, and every stone is bright as long as its note lasts.
+ {
+  const [stones,x,y,z]=S.gate,tune=[0,4,7,9,12,9,7,4,2],w=answers.answer({x,z,near:13.5,wait:.5,up:.8,down:1,light:true,tune:tune.concat(null,null),with:'bell',beat:.52,again:5,level:.05});
+  const lit=made(()=>lampOf(quad,hex('ffe7b0'),.95,.72,1));let when=stones.map(()=>99);answers.each(dt=>{for(let k=0;k<when.length;k++)when[k]+=dt;if(w.on&&w.hit<dt*1.5&&w.k>=0&&w.k<stones.length)when[w.k]=0;});
+  move(lit,x,y+6,z,6,70,(t,put)=>{stones.forEach((p,k)=>{const u=when[k];if(u<1.35)put(p,pose(0,0,0,1.08*(who.reduced?1:u<.08?.9+u*1.25:1-.14*part(u,.5,1.35))));});});
+ }
+ // In the cut through the hill the old fish of the rock begin to swim.
+ {
+  const [x,y,z]=S.strata,w=answers.answer({x,z,near:8.6,wait:1.1,up:1.6,down:1.6,voice:['drop',-12,.03]}),bone=hex('f0e7d2'),fish=made(()=>{branch([0,0,.42],[0,0,-.42],.022,bone);for(let k=0;k<7;k++){const u=.24-k*.1,l=.19-.018*abs(k-1.5);for(const e of [-1,1])branch([0,0,u],[0,e*l,u-.07],.012,bone);}sphere(0,.02,.46,.05,.13,.15,bone,7,4);for(const e of [-1,1])branch([0,0,-.42],[0,e*.17,-.6],.02,bone);sphere(.05,.05,.5,.02,.028,.028,P.ink,5,3);sphere(-.05,.05,.5,.02,.028,.028,P.ink,5,3);});
+  move(fish,x,y+2,z,6,40,(t,put)=>{if(w.a<=0)return;for(let k=0;k<5;k++){const u=((t*(.045+.006*k)+k*.41)%1),e=min(1,min(u,1-u)*7)*softly(clamp(w.a*1.6-k*.12));if(e>0)put([x-3.4+6.8*u,y+.85+(k*2%5)*.62+.12*sin(t*.9+k*2),z+.34],pose(PI/2,.09*sin(t*1.7+k),0,e*(1.45-.2*(k%3))));}});
+ }
+ // Under the great bowl a note goes round, and rings of light run up the glaze to the rim.
+ {
+  const {x,z,low,rim,wide,prof}=S.bowl,w=answers.answer({x,z,near:10,wait:.8,up:1.2,down:2.2,light:true,tune:[-12,null,-5,null,-12,null,0,null],with:'bell',beat:.75,again:1.5,level:.05}),ring=hoop(shining(hex('dff4ff')),.035,30);
+  move(ring,x,low+1,z,5,50,(t,put)=>{if(w.a<=0)return;for(let k=0;k<3;k++){const u=who.reduced?.3+k*.25:(w.since*.3+k/3)%1,n=u*(prof.length-1),i=min(prof.length-2,floor(n)),r=mix(prof[i][0],prof[i+1][0],n-i),h=mix(prof[i][1],prof[i+1][1],n-i);put([x,low+(rim-low)*h-.05,z],pose(0,0,0,max(.05,wide*r*softly(w.a)*1.005),1));}});
+ }
+ // It rains under an umbrella of the lilac grove, if somebody waits there. Nowhere else.
+ {
+  const drop=made(()=>branch([0,0,0],[0,.24,0],.011,hex('d6ecf2'))),splash=hoop(hex('d6e8ea'),.2,10);
+  for(const [x,z,s] of S.umbrellas){const w=answers.answer({x,z,near:9.6,wait:1,up:1.3,down:1.1}),y=ground(x,z),n=20;cue(w,w,[[.3,['rustle',0,.028]],[.55,['drop',2,.022]],[1.15,['drop',7,.018]],[1.5,['drop',-3,.022]]],2.1);
+   const each=(t,run)=>{if(w.a<=0)return;for(let k=0;k<n;k++){if(k/n>w.a)break;const g=k*2.399,u=(t*1.05+k*.377)%1;run(x+.2*s+cos(g)*1.52*s,z+sin(g)*1.52*s,u);}};
+   move(drop,x,y+1.6*s,z,3*s,38,(t,put)=>each(t,(X,Z,u)=>{const g=ground(X,Z);put([X,g+(y+3.05*s-g)*(1-u*u),Z],ONE);}));
+   move(splash,x,y,z,3*s,24,(t,put)=>each(t,(X,Z,u)=>{if(u<.4)put([X,ground(X,Z)+.05,Z],pose(0,0,0,.04+.45*u));}));}
+ }
+ // By day a moon lies in the pond of the far meadow, for whoever bends over it long enough. The pond is not quite level, so
+ // the moon is laid on it; it grows from the middle, and so it never leaves the water.
+ {
+  const [x,z]=S.mirror,y=ground(x,z),R=2.4,w=answers.answer({x,z,near:11.5,wait:1.2,up:3.4,down:1.8,light:true,voice:['shimmer',-12,.03]}),rim=Array.from({length:15},(_,k)=>ground(x+cos(k/14*TAU)*R,z+sin(k/14*TAU)*R)-y);
+  // The water is fourteen flat wedges, each between two points of its rim: the height of the very same wedge.
+  const lie=(u,v,up=.03)=>{const a=((Math.atan2(v,u)/TAU+1)%1)*14,k=Math.floor(a),q=k/14*TAU,o=TAU/14,s=(u*sin(q+o)-v*cos(q+o))/(R*sin(o)),t=(v*cos(q)-u*sin(q))/(R*sin(o));return [u,s*rim[k]+t*rim[k+1]+up,v];};
+  const patch=(u,v,r,c,up,n)=>{for(let k=0;k<n;k++){const p=t=>lie(u+cos(t)*r,v+sin(t)*r,up);tri(lie(u,v,up),p(k/n*TAU),p((k+1)/n*TAU),c);}},disc=made(()=>{patch(0,0,1,shining(hex('f6efd4')),.03,28);for(const [u,v,r] of [[.3,.2,.2],[-.35,-.1,.15],[.05,-.45,.12]])patch(u,v,r,shining(hex('e3d8ba')),.045,9);}),ring=made(()=>{for(let k=0;k<28;k++){const p=(t,r)=>lie(cos(t)*r,sin(t)*r,.02),a=k/28*TAU,b=(k+1)/28*TAU;quad(p(a,.95),p(b,.95),p(b,1),p(a,1),hex('dcebec'));}});
+  move(disc,x,y,z,3,60,(t,put)=>{if(w.a>0)put([x,y+.11,z],pose(0,0,0,1.15*softly(w.a)*(1+.012*sin(t*1.4))));});
+  move(ring,x,y,z,3,30,(t,put)=>{if(w.go&&w.since<3.6)for(let k=0;k<2;k++){const u=w.since/3.6-k*.2;if(u>0&&u<1)put([x,y+.07,z],pose(0,0,0,.2+2*u));}});
+ }
+ // Paper boats go down the channel of the terraces while somebody walks beside them, and wait when nobody does. Under the
+ // plank and the two sluices they fold themselves flat.
+ {
+  const [x0,x1,line,low]=S.channel,boat=made(()=>{const c=P.white,d=hex('dfe6ea');for(const e of [-1,1]){tri([0,.02,.02],[.34,.17,.0],[.0,.17,e*.13],e>0?c:d);tri([0,.02,.02],[-.34,.17,.0],[.0,.17,e*.13],e>0?d:c);tri([-.13,.12,0],[.13,.12,0],[0,.36,e*.02],e>0?c:d);}}),going=[.08,.36,.7];
+  going.forEach((u,k)=>{const s={u};answers.each(dt=>{if(who.reduced)return;const x=mix(x0,x1,s.u),d=hypot(who.x-x,who.z-line(x));if(d<17)s.u=(s.u+dt*(.9+.15*k)*(1-d/22)/(x1-x0))%1;});
+   move(boat,(x0+x1)/2,ground(x0,line(x0))+.3,line(x0),(x1-x0)/2+2,75,(t,put)=>{const x=mix(x0,x1,s.u),z=line(x),e=min(1,min(s.u,1-s.u)*22),fold=min(...low.map(([at,half])=>clamp((abs(x-at)-half)/.7)));if(e>0)put([x,ground(x,z)+.085+.008*sin(t*2+k),z],pose(.12*sin(t*.9+k*2),0,.05*sin(t*1.6+k)*fold,e*1.15,e*mix(.2,1.15,fold)));});});
+ }
+ // The spiral of shells on the cove: they jump one after another, from the middle outward, and ring.
+ {
+  const [cx,cz]=S.shells,w=answers.answer({x:cx,z:cz,near:14,wait:.8,up:.4,down:.6,tune:[0,2,4,7,9,12,14,16],with:'glass',beat:.26,again:4.5,level:.028}),shell=made(()=>{sphere(0,.0,0,.12,.075,.10,P.white,8,4);for(let k=-2;k<=2;k++)branch([0,.05,-.03],[k*.05,.04,.10],.009,P.rose);}),list=[...Array(26)].map((_,i)=>{const a=i*.49,r=.08+i*.035,x=cx+cos(a)*r*1.25,z=cz+sin(a)*r*1.25;return [x,ground(x,z)+.05,z,a];});
+  move(shell,cx,ground(cx,cz)+.3,cz,2,34,(t,put)=>list.forEach(([x,y,z,a],i)=>{const u=w.go?(w.since-i*.08)%6.6:9,h=u>0&&u<.5?.42*sin(u*TAU):0;put([x,y+max(0,h),z],pose(-a,0,h?u*TAU*2:0));}));
+ }
+ // Two chairs before the far snow. They have moved, though nobody saw it: to face each other, to look the other way, or close
+ // side by side.
+ S.chairs.forEach(([mesh,x,y,z],k)=>{const s=behind(x,z),ways=[[0,0,0],[k?-PI/2:PI/2,0,0],[PI,0,0],[k?-.12:.12,k?-.5:.5,k?.6:0]];move(mesh,x,y+.6,z,1.6,300,(t,put)=>{const [q,a,b]=ways[s.at%4];put([x+a,y,z+b],pose(q));});});
+ // The glass of a stone lantern warms as somebody comes near, and cools long after.
+ {const lit=made(()=>box(0,0,0,.50,.43,.50,shining(hex('ffdf9f'))));for(const [k,[x,y,z]] of S.lanterns.entries()){const w=answers.answer({x,z,near:11.4,far:15,up:1.1,down:5,light:true,voice:k%3===0?['glass',[-5,0,2,-3][k%4],.012]:null});move(lit,x,y+1,z,1,150,(t,put)=>{if(w.a>0)put([x,y+.91,z],pose(0,0,0,1,softly(w.a)));});}}
+ // The people of the Sunday shore stand as they were painted, and look at you, if you turn away for a moment.
+ S.figures.forEach(([mesh,x,y,z],k)=>{const s=behind(x,z,26);let yaw=0,was=0;answers.each(()=>{if(s.at===was)return;was=s.at;yaw=(was+k)%3===2?k*1.7:atan2(who.x-x,who.z-z);});move(mesh,x,y+1,z,2.4,300,(t,put)=>put([x,y,z],pose(yaw)));});
+ // Birds of paper sit on the columns before the headland, and go up all at once.
+ {const [x,z]=S.columns.middle;flock(x,S.columns.top,z,6,bird,{near:13,high:3.2,round:6.4,size:1.25,range:120,perch:k=>S.columns.heads[k%S.columns.heads.length].map((v,q)=>v+(q===0?(k>3?.28:-.12):0)),voice:['wings',7,.05]});}
+ // Through the last window on the sandbar one sees a fish leap, from edge to edge of the frame.
+ {
+  const [x,y,z]=S.window,w=answers.answer({x:x+C*.6,z,near:9.5,wait:1,up:.3,down:.3}),silver=hex('c7dbe4'),fish=made(()=>{sphere(0,0,0,.09,.16,.42,silver,9,6);sphere(0,-.05,.02,.075,.11,.36,P.white,8,5);tri([0,0,-.36],[0,.22,-.66],[0,-.2,-.62],silver);for(const e of [-1,1])tri([e*.07,.02,.15],[e*.62,.14,-.16],[e*.06,.0,-.08],hex('e6f1f3'));sphere(.07,.05,.29,.02,.025,.025,P.ink,5,3);sphere(-.07,.05,.29,.02,.025,.025,P.ink,5,3);}),ring=hoop(P.white,.14,18),T=5.4;
+  cue(w,w,[[.5,['splash',0,.03]],[2.35,['splash',-3,.05]]],T);
+  move(fish,x-7,3,z,6,60,(t,put)=>{if(!w.go)return;const u=(w.since%T-.5)/1.85;if(u<0||u>1)return;const s=floor(w.since/T)%2?-1:1;put([x-7,.1+3.3*4*u*(1-u),z+s*(-2.5+5*u)],pose(s>0?0:PI,-1.05*(1-2*u),0,2.1));});
+  move(ring,x-7,.3,z,6,60,(t,put)=>{if(!w.go)return;const q=w.since%T,s=floor(w.since/T)%2?-1:1;for(const [b,e] of [[.5,-1],[2.35,1]]){const u=(q-b)/1.5;if(u>0&&u<1)for(const g of [1,.6])put([x-7,.14,z+s*2.5*e],pose(0,0,0,(.2+1.8*u)*g));}});
+ }
+
+ // The maze. Where a way ends a beast is cut from the hedge, and another looks over it. They never move, that is: never while
+ // one looks.
+ if(S.maze){
+  const green=[hex('93ad7c'),hex('a5bb8a')],bush=(...l)=>made(()=>l.forEach(([x,y,z,a,b,c],k)=>sphere(x,y,z,a,b,c,green[k%2],8,5))),beasts=[
+   bush([0,.42,0,.34,.38,.46],[0,.86,.34,.24,.24,.26],[-.1,1.22,.28,.07,.26,.07],[.1,1.22,.28,.07,.26,.07],[0,.42,-.46,.12,.12,.12]),
+   bush([0,.34,0,.36,.30,.52],[0,.72,.44,.20,.20,.22],[0,.70,.66,.08,.07,.12],[-.12,.95,.40,.05,.13,.04],[.12,.95,.40,.05,.13,.04],[0,.52,-.62,.13,.22,.26],[0,.72,-.82,.10,.24,.12]),
+   bush([0,.40,-.06,.46,.44,.46],[0,.40,-.06,.26,.52,.30],[0,.2,.52,.17,.17,.34],[-.08,.52,.78,.035,.2,.035],[.08,.52,.78,.035,.2,.035]),
+   bush([0,.36,0,.42,.34,.68],[0,.36,-.78,.12,.11,.26],[-.2,.44,-1.0,.2,.07,.13],[.2,.44,-1.0,.2,.07,.13],[0,.78,.1,.05,.14,.05]),
+   bush([0,.42,0,.28,.38,.34],[0,.84,.12,.22,.21,.23],[-.13,1.05,.1,.06,.11,.05],[.13,1.05,.1,.06,.11,.05],[.16,.24,-.42,.07,.07,.24])],
+   bell=made(()=>{branch([0,0,0],[0,.32,.04],.012,P.leaf);cone(0,.2,.1,.10,.03,.14,P.lilac,7);}),shut=made(()=>{branch([0,0,0],[0,.24,.0],.012,P.leaf);sphere(0,.27,.0,.035,.06,.035,P.lilac,6,4);});
+  S.maze.ends.forEach(({x,z,h,top},k)=>{
+   const yaw=-h*PI/2,fx=sin(yaw),fz=cos(yaw),X=x-fx*C/2,Z=z-fz*C/2,y=ground(X,Z)+top,s=behind(X,Z,14),ax=x-fx*(C/2-1.05),az=z-fz*(C/2-1.05),ay=ground(ax,az);
+   const turned=n=>yaw+(n===0?PI*.5*(k%2?1:-1):n%3===1?0:n%3===2?.7:-.6);
+   move(beasts[k%5],ax,ay+.6,az,1.6,60,(t,put)=>put([ax,ay-.04,az],pose(turned(s.at),0,0,1.25)));
+   move(beasts[(k+2)%5],X,y+.6,Z,1.6,90,(t,put)=>put([X,y,Z],pose(turned(s.at+1),s.at%3===2?.16:0,0,1.12)));
+   // At its foot small bells open, and ring once each.
+   const w=answers.answer({x,z,near:3.4,wait:.7,up:1.1,down:1.6,tune:[[0,7,4],[4,9,12],[2,7,11]][k%3],with:'glass',beat:.34,level:.03}),five=[-1.6,-1.25,-.92,.95,1.42];
+   const each=run=>five.forEach((u,q)=>{const d=C/2-.62-.12*(q%2),bx=x-fx*d+fz*u,bz=z-fz*d-fx*u;run([bx,ground(bx,bz),bz],q);});
+   move(shut,X,y-1.8,Z,2.4,26,(t,put)=>each((p,q)=>{if(w.a<=.15*q)put(p,pose(yaw+q));}));move(bell,X,y-1.8,Z,2.4,26,(t,put)=>each((p,q)=>{const a=clamp((w.a-.15*q)*3);if(a>0)put(p,pose(yaw+.3*sin(q*2),w.go?.10*sin(t*3+q):0,0,.7+.6*softly(a)));}));});
+  // The pillar in the middle: its ring of flowers rises and goes round, and the hedges hold their breath.
+  const {x,z}=S.maze.heart,y=ground(x,z),w=answers.answer({x,z,near:21,wait:.8,up:3,down:2.4,tune:[0,7,12,16,14,12,9,7],with:'glass',beat:.42,again:3.5,level:.04});
+  const bloom=[P.rose,P.white,P.gold,P.sky].map(c=>made(()=>{for(let k=0;k<5;k++){const a=k/5*TAU;sphere(cos(a)*.085,0,sin(a)*.085,.075,.03,.075,c,6,3);}sphere(0,.02,0,.04,.035,.04,P.brass,5,3);}));
+  bloom.forEach((m,c)=>move(m,x,y+3,z,4,60,(t,put)=>{if(w.a<=0)return;for(let k=c;k<20;k+=4){const s=part(w.a,k%5*.08,.6+k%5*.08),q=k/20*TAU+t*.35*(k%2?1:-1);put([x+cos(q)*(.95+.35*s),y+.12+s*(1.5+k%5*.95+.1*sin(t*1.3+k)),z+sin(q)*(.95+.35*s)],pose(-q,.5*s,0,s*1.8));}}));
+ }
+ // The dial of porcelain lacks a piece of its arc. While somebody stands at the lookout, light takes its place.
+ if(S.dial){
+  const {x,y,z,point,from,to}=S.dial,w=answers.answer({x,z,near:9.5,wait:.8,up:2.2,down:1.2,light:true,tune:[0,5,7,12],with:'glass',beat:.55,again:6,level:.035});
+  move(spark.gold,x,y,z,3,60,(t,put)=>{for(let k=0;k<=9;k++){const s=clamp(w.a*1.5-k*.05);if(s>0){const p=point(mix(from,to,k/9));put(p,pose(0,0,0,.085*softly(s)*(1+.15*sin(t*2+k))));}}});
+ }
+
+ // North of the hedge. Under the arch of the roots small lights climb, as if the tree were drinking them.
+ {
+  const [x,y,z]=S.roots,w=answers.answer({x,z,near:13,wait:.9,up:2.6,down:2.4,light:true,voice:['shimmer',-5,.03]});
+  move(spark.gold,x,y+3,z,9,60,(t,put)=>{if(w.a<=0)return;for(let k=0;k<22;k++){const [ax,az]=S.feet[k%6],s=clamp(w.a*1.6-(k%7)*.09);if(s<=0)continue;const u=who.reduced?(k*.37)%1:(t*.085+k*.137)%1,e=1-u*u*.86,g=k*2.4+u*3.4,X=x+(ax-x)*e+cos(g)*.42,Z=z+(az-z)*e+sin(g)*.42;put(answers.aside([X,ground(X,Z)*(1-u)+(y+6.6)*u+.25,Z],1),pose(0,0,0,.095*softly(s)*min(1,min(u,1-u)*8)*(1+.3*sin(t*3+k))));}});
+ }
+ // Every stone across the still water has its own note, and rings go out from it.
+ {
+  const notes=[0,2,4,7,9,12],ring=hoop(shining(hex('e8eef0')),.05,30),rose=hoop(shining(hex('f3d3c4')),.03,30);
+  S.stones.forEach(([i,j],k)=>{const [x,z]=centre(i,j),w=answers.answer({x,z,cells:[i+','+j],up:.2,down:1.6,voice:['drop',notes[k%6],.05]});for(const [m,late] of [[ring,0],[rose,.5]])move(m,x,.2,z,6,60,(t,put)=>{if(!w.go)return;const q=w.since-late;for(let n=0;n<2;n++){const u=(q-n*1.1)/3.4;if(u>0&&u<1)put([x,.13+.004*n+(late?.002:0),z],pose(0,0,0,.7+4.4*u,1));}});});
+ }
+ // The hollow of white flowers: petals rise and go round whoever sits it out.
+ {
+  const [x,z]=S.hollow,y=ground(x,z),w=answers.answer({x,z,near:12,wait:1.2,up:4,down:3.4,voice:['breath',0,.05]}),petal=made(()=>{tri([0,0,.09],[-.05,.015,0],[.05,.015,0],P.white);tri([-.05,.015,0],[.05,.015,0],[0,0,-.06],P.cream);});
+  move(petal,x,y+2,z,10,60,(t,put)=>{if(w.a<=0)return;for(let k=0;k<54;k++){const s=clamp(w.a*1.7-(k%9)*.08);if(s<=0)continue;const u=(t*.05+k*.0813)%1,R=2.2+6*((k*.618)%1),q=k*2.399+t*(.16+.02*(k%4))+u*1.6;put(answers.aside([x+cos(q)*R,y+.15+u*5.2*softly(s),z+sin(q)*R],1.1),pose(q*2+t,t*1.1+k,t*.8+k*2,min(1,min(u,1-u)*7)*s*1.5));}});
+ }
+ // Somebody across the evening water answers a silent traveller: a lamp goes on and off, three times.
+ S.lamps.forEach(([x,y,z,fx,fz],k)=>{const w=answers.answer({x:fx,z:fz,near:15,wait:1.4+k*.5,up:.1,down:.1,light:true}),on=[[.3,.75],[1.05,1.5],[1.8,2.7]];cue(w,w,[[1.8,['bell',k?-5:0,.022]]],9);move(spark.gold,x,y,z,1,170,(t,put)=>{if(!w.on)return;const u=w.since%9,s=who.reduced?1:on.some(([a,b])=>u>a&&u<b)?1:0;if(s)put([x,y,z],pose(0,0,0,.42));});});
+ // From the house in the air a basket comes down on its line. There is a flower in it, and it goes up again untouched.
+ {
+  const [x,y,z]=S.basket,floorY=ground(x,z),w=answers.answer({x,z,near:19,wait:1.3,up:6.5,down:5.5,voice:['bell',7,.03],bye:['wood',5,.03]}),basket=made(()=>{cone(0,-.34,0,.17,.24,.3,P.brass,10);branch([-.23,-.05,0],[0,.24,0],.014,P.wood);branch([.23,-.05,0],[0,.24,0],.014,P.wood);branch([0,-.1,0],[.04,.16,.03],.012,P.leaf);for(let k=0;k<6;k++){const a=k/6*TAU;sphere(.04+cos(a)*.055,.18,.03+sin(a)*.055,.05,.025,.05,P.red,6,3);}sphere(.04,.19,.03,.032,.03,.032,P.gold,5,3);}),line=rod(hex('b9ab8c'));
+  const down=()=>mix(y-.5,floorY+1.25,softly(w.a)),sway=t=>.10*sin(t*.9)*w.a;
+  move(basket,x,(y+floorY)/2,z,8,130,(t,put)=>put(answers.aside([x+sway(t),down(),z+.6*sway(t+1)],1.1),pose(.4*sin(t*.5),0,0,1.7)));move(line,x,(y+floorY)/2,z,8,90,(t,put)=>{const d=down()+.3;put([x+sway(t),d,z+.6*sway(t+1)],along([-sway(t),y-d,-.6*sway(t+1)],.01));});
+ }
+ // The gorge gives the last three steps back to whoever stops on its planks.
+ {const [x,z]=S.lookout,w=answers.answer({x,z,near:11,wait:.35,up:.2,down:.2});let was=-1;answers.each(()=>{if(!w.on){was=-1;return;}for(const [k,at] of [.55,1.0,1.45].entries())if(was<at&&w.since>=at)answers.say(['step',-3-k*2,.07*.62**k],{x:x-6-k*4,z});was=w.since;});}
+ return K;
+}
+
+return {shining,createTracks,homeKit,buildHomeside};
+ })();
+ bay["farside.js"]=(()=>{
+// The calm lets go, further out (D050): the wide island beyond the hedges and Watari beyond its bridge. The same rules as in
+// homeside.js: nothing solid, nothing in the way, nothing written down. The large things answer slowly.
+const {softly}=bay["answers.js"];
+const {clamp,mix,part,pose}=bay["spots.js"];
+const {homeKit,shining}=bay["homeside.js"];
+const {sin,cos,max,min,hypot,PI,atan2,floor}=Math,TAU=PI*2;
+function buildFarside(kit){
+ const K=homeKit(kit),{answers,made,move,ground,hex,tri,box,cone,sphere,branch,quad,C,centre,off,spots:S,cue,P,spark,hoop,paperBird,flock,wingOf,flutter,behind,who,rod,along,ONE}=K;
+ // A turn that gathers way while it is answered and loses it again; under reduced motion it never begins.
+ const turning=(w,full,slow=0)=>{const s={a:0,v:slow};answers.each(dt=>{if(who.reduced)return;s.v+=(slow+(full-slow)*w.a-s.v)*(1-Math.exp(-dt*.9));s.a=(s.a+s.v*dt)%TAU;});return s;};
+
+ // The great ring: its five beads run round it. The empty pyramid: the stone that floats in it begins to turn. The sphere: its
+ // two hoops change places. The cube is another way round, if nobody looked. And light climbs the two stairs of the spiral.
+ {
+  const {beads,x,y,z,size}=S.ring,w=answers.answer({x,z,near:44,far:60,wait:.9,up:3,down:4,tune:[0,4,7,11,14],with:'bell',beat:.7,again:6,level:.05}),s=turning(w,.62);
+  beads.forEach(([mesh],k)=>move(mesh,x,y,z,size+3,900,(t,put)=>{const a=k*TAU/5+s.a;put([x+cos(a)*size,y+sin(a)*size,z],ONE);}));
+ }
+ {const [mesh,x,y,z]=S.diamond,w=answers.answer({x,z,near:42,far:56,wait:.9,up:3,down:4,voice:['bell',-12,.05]}),s=turning(w,.8);move(mesh,x,y,z,10,800,(t,put)=>put([x,y+.7*softly(w.a)*sin(t*.7),z],pose(s.a)));}
+ {const [[up,x,y,z],[flat]]=S.hoops,w=answers.answer({x,z,near:46,far:62,wait:.9,up:4,down:4,voice:['bell',-7,.05]}),s=turning(w,.5);move(up,x,y,z,18,1100,(t,put)=>put([x,y,z],pose(s.a)));move(flat,x,y,z,18,1100,(t,put)=>put([x,y,z],pose(0,s.a*2,0)));}
+ {const [mesh,x,y,z]=S.cube,s=behind(x,z,78,16);move(mesh,x,y,z,20,900,(t,put)=>put([x,y,z],pose(s.at*.42)));}
+ {
+  const {x,y,z}=S.stairs,w=answers.answer({x,z,near:44,far:58,wait:.8,up:3,down:3,light:true,voice:['shimmer',-12,.04]});
+  move(spark.gold,x,y+20,z,30,260,(t,put)=>{if(w.a<=0)return;for(let k=0;k<26;k++){const u=who.reduced?(k+.5)/26:(t*.035+k/26)%1,a=u*PI*3+(k%2)*PI,e=min(1,min(u,1-u)*9)*softly(clamp(w.a*1.5-u*.4));if(e>0)put([x+cos(a)*13.1,y+6.4+u*34,z+sin(a)*13.1],pose(0,0,0,.26*e));}});
+ }
+ // Somebody is at home after all: the windows of a house by the sea light up while one waits before it, one after the other.
+ {
+  const pane=made(()=>quad([-.5,0,0],[.5,0,0],[.5,1,0],[-.5,1,0],shining(hex('ffd58c'))));
+  for(const [x,z,w,k] of S.houses){const y=ground(x,z),h=w*.65,a=answers.answer({x,z:z+w*.5,near:21,wait:1.2+.35*(k%4),up:1.2,down:.8,light:true,voice:k%3===0?['wood',3,.03]:null});move(pane,x,y+h*.6,z,w*.6,90,(t,put)=>{for(const [e,late] of [[-.3,0],[.3,.45]])if(a.a>late)put([x+e*w,y+h*.575,z+w*.412+.05],pose(0,0,0,w*.13,h*.215*min(1,(a.a-late)*6)));});}
+ }
+ // Stones that are listened to lift themselves off the ground.
+ if(S.listener){
+  const [nx,nz]=S.listener,w=answers.answer({x:nx,z:nz,near:15,wait:1,up:3.6,down:2.4,tune:[-12,null,-7,null,-10,null,-5,null],with:'bell',beat:.8,again:3,level:.04}),stone=made(()=>sphere(0,0,0,.30,.17,.24,hex('a7a99d'),7,4)),list=[...Array(9)].map((_,k)=>{const a=k*2.4,[x,z]=off(nx+cos(a)*(2+k*.22),nz+sin(a)*(2+k*.22),.8);return [x,ground(x,z)+.10,z,k];});
+  move(stone,nx,ground(nx,nz)+1,nz,5,55,(t,put)=>{for(const [x,y,z,k] of list){const s=part(w.a,k*.05,.55+k*.05);put([x,y+s*(.5+.28*(k%4)+.09*sin(t*1.2+k)),z],pose(k+s*t*.0+s*sin(t*.4+k)*.7,.1*k*s,.2*s*sin(t*.6+k),.7+.08*(k%5)));}});
+ }
+ // The terraces: herons stand in the water and leave; when all is still the frogs begin again.
+ {const [x,z]=S.paddies,white=paperBird(P.white,hex('dfe7ec'));flock(x,ground(x,z),z,5,white,{near:15,high:9,round:9,size:2.1,up:3,beat:6,range:150,voice:['wings',-5,.06],perch:k=>{const a=k*2.4,[px,pz]=off(x+cos(a)*6,z+sin(a)*5,1);return [px,ground(px,pz)+.3,pz];}});for(const [k,b] of [0,.37].entries())answers.answer({x:x+(k?-9:7),z:z+5,near:24,wait:1.6+b,tune:[0,0,3,null,0,k?5:-2,null,null],with:'frog',beat:.36+.05*k,again:1.3+b,level:.03});}
+ // Salt grows while one waits for it.
+ {
+  const salt=made(()=>{for(const [x,z,h,r] of [[0,0,1,.13],[.16,.05,.62,.09],[-.12,.11,.5,.08],[.02,-.15,.42,.09]])cone(x,0,z,r,.02,h,P.white,5);}),glint=spark.white;
+  for(const [cx,cz] of S.salt){const w=answers.answer({x:cx,z:cz,near:24,wait:1.1,up:6,down:5,tune:[12,null,19,null,16,null,null],with:'glass',beat:.7,again:2,level:.02}),list=[...Array(16)].map((_,k)=>{const [x,z]=off(cx+7.4*sin(k*2.1),cz+5.2*cos(k*3.3),.9);return [x,ground(x,z)+.03,z,k];});
+   move(salt,cx,ground(cx,cz)+.5,cz,10,90,(t,put)=>{if(w.a>0)for(const [x,y,z,k] of list){const s=part(w.a,k*.03,.5+k*.03);if(s>0)put([x,y,z],pose(k*1.3,0,0,.6+.5*s,s*(.8+.25*(k%4))));}});
+   move(glint,cx,ground(cx,cz)+.5,cz,10,60,(t,put)=>{if(w.a>.5)for(const [x,y,z,k] of list){const s=max(0,sin(t*1.6+k*2.7))**9;if(s>.02)put([x,y+.8+.25*(k%4),z],pose(0,0,0,.07*s));}});}
+ }
+ // Small lights leave the reeds.
+ {const [cx,cz]=S.reeds,w=answers.answer({x:cx,z:cz,near:26,wait:1.2,up:3,down:3,voice:['trill',0,.02]});move(spark.gold,cx,ground(cx,cz)+2,cz,14,80,(t,put)=>{if(w.a<=0)return;for(let k=0;k<26;k++){const s=clamp(w.a*1.6-(k%8)*.07),a=k*2.4,r=2+9*((k*.618)%1);if(s>0)put(answers.aside([cx+cos(a)*r+.8*sin(t*.5+k),ground(cx+cos(a)*r,cz+sin(a)*r)+.7+1.3*((k*.37)%1)+.5*sin(t*.7+k*2),cz+sin(a)*r+.8*cos(t*.43+k*1.3)],1.1),pose(0,0,0,.05*s*(.55+.45*sin(t*2.2+k*1.9))));}});}
+ // There is no wind on this island. The mills turn for whoever stands and watches them.
+ for(const sail of S.sails){const big=sail.r>20,w=answers.answer({x:sail.x,z:sail.z,near:big?52:19,far:big?64:24,wait:.8,up:3,down:4});sail.more=0;let v=0;answers.each(dt=>{if(who.reduced)return;v+=((big?.62:1.25)*w.a-v)*(1-Math.exp(-dt*.8));sail.more=(sail.more+v*dt)%TAU;});}
+ // The lighthouse burns, and far out somebody answers it.
+ {const [x,y,z]=S.light,w=answers.answer({x,z,near:52,far:66,wait:1.2,up:1.6,down:1.4,light:true});cue(w,w,[[2.2,['horn',-5,.10]]],15);move(spark.gold,x,y,z,4,600,(t,put)=>{if(w.a>0)put([x,y,z],pose(0,0,0,2.62*softly(w.a),1.25*softly(w.a)));});move(spark.white,x+260,3,z+90,3,900,(t,put)=>{const u=w.since%15;if(w.on&&(who.reduced||u>2.2&&u<5))put([x+260,4,z+90],pose(0,0,0,1.5));});}
+ // The reading room: the pages fly up from both rows of books and settle again.
+ {const page=paperBird(P.white,hex('d9d3e6')),[x,z]=S.room;for(const e of [-1,1])flock(x+e*25,ground(x+e*25,z),z,8,page,{near:28,high:8,round:8,size:1.5,up:2.6,beat:8,range:150,voice:['rustle',0,.09],perch:k=>{const i=k%9,bz=-779+i*6;return [x+e*25,ground(x+e*25,bz)+2.8+(i%3)*.5+.08,bz];}});}
+ // In the window that has lost its walls a curtain comes down, and the sea fills it.
+ {
+  const [x,z]=S.curtain,y=ground(x,z),w=answers.answer({x,z,near:15,wait:1,up:2.8,down:2,voice:['rustle',-3,.06]}),strip=made(()=>{for(let k=0;k<5;k++){const a=-k*.56,b=a-.56,f=q=>.10*sin(q*2.1);quad([-.25,a,f(a)],[.25,a,f(a)],[.25,b,f(b)],[-.25,b,f(b)],k%2?P.white:P.cream);}});
+  move(strip,x,y+2.5,z,3,70,(t,put)=>{if(w.a<=0)return;for(let k=0;k<7;k++)put([x-1.44+k*.48,y+3.76,z+.05],pose(.12*sin(t+k),-w.a*(.30+.20*sin(t*1.15+k*.75)),0,1,max(.04,softly(w.a))));});
+ }
+ // Stars lie in the sand round the shells.
+ {const [x,z]=S.stars,w=answers.answer({x,z,near:13,wait:1,up:2.6,down:2,light:true,voice:['shimmer',5,.03]}),star=made(()=>{const c=shining(hex('fff3cf'));for(let k=0;k<5;k++){const a=k/5*TAU,p=(g,r)=>[cos(g)*r,0,sin(g)*r];tri(p(a,1),p(a+TAU/10,.4),p(a-TAU/10,.4),c);tri([0,0,0],p(a-TAU/10,.4),p(a+TAU/10,.4),c);}});move(star,x,ground(x,z),z,8,45,(t,put)=>{if(w.a<=0)return;for(let k=0;k<44;k++){const a=k*2.4,r=1.4+6*Math.sqrt((k*.618)%1),X=x+cos(a)*r,Z=z+sin(a)*r,s=clamp(w.a*1.7-r*.09);if(s>0)put([X,ground(X,Z)+.05,Z],pose(k,0,0,.10*s*(who.reduced?1:.65+.35*sin(t*2+k*1.7)),1));}});}
+ // The waiting room by the sea: whoever really waits hears that something is on its way.
+ {const [x,z]=S.waiting,y=ground(x,z),w=answers.answer({x,z,near:12,wait:2.6,up:.9,down:.6,light:true});cue(w,w,[[1.2,['horn',0,.06]]],12);move(spark.gold,x,y+3.4,z,1,90,(t,put)=>{if(w.a>0)put([x+1.7,y+3.42,z+.6],pose(0,0,0,.14*w.a));});}
+
+ // Watari. The posts of the long bridge light up two by two, always a little ahead.
+ {const {from,to,every,z,wide,top}=S.bridge;for(let x=from;x<to;x+=every){const w=answers.answer({x,z,near:20,far:27,up:.7,down:2.2,light:true,voice:['glass',[0,2,4,7,9,12][Math.round((x-from)/every)%6],.014]});move(spark.gold,x,top(x,z)+1.3,z,wide+1,110,(t,put)=>{if(w.a>0)for(const e of [-1,1])put([x,top(x,z+e*wide)+1.27,z+e*wide],pose(0,0,0,.13*softly(w.a)));});}}
+ // The quay of the chalk landing has its gulls.
+ {const gull=paperBird(P.white,hex('b9c6cf')),[x,z]=S.quay;flock(x,ground(x,z),z,6,gull,{near:9,high:6.5,round:6,size:1.6,range:130,voice:['wings',0,.05],bye:['squeal',0,.02],perch:k=>{const a=k*2.1+.6,[px,pz]=off(x+cos(a)*(1.9+.3*k),z+sin(a)*(1.9+.3*k),1);return [px,ground(px,pz)+.1,pz];}});}
+ // The deepwood shows the way with small lamps that grow.
+ {
+  const stem=made(()=>cone(0,0,0,.05,.035,.26,P.cream,6)),caps=['a9e4d2','ffd9a0','c9c2f2'].map(c=>made(()=>cone(0,.22,0,.17,.02,.14,shining(hex(c)),9)));let n=0;
+  for(const [i,j] of S.deepwood){const [cx,cz]=centre(i,j),k=n++,q=k%4,[x,z]=off(cx+[2.6,-2.5,2.4,-2.7][q],cz+[2.3,-2.6,-2.4,2.5][q],1.1),w=answers.answer({x,z,near:12.6,far:16,up:1.3,down:4,light:true,voice:k%3===0?['drop',[0,3,7,10][q],.016]:null}),three=[[0,0,1],[.34,.12,.7],[-.22,.27,.52]].map(([a,b,s])=>[x+a,ground(x+a,z+b)-.02,z+b,s]);
+   move(stem,x,ground(x,z),z,1,34,(t,put)=>{if(w.a>0)for(const [X,Y,Z,s] of three)put([X,Y,Z],pose(0,0,0,s*(.7+1.3*softly(w.a))));});move(caps[k%3],x,ground(x,z),z,1,44,(t,put)=>{if(w.a>0)for(const [X,Y,Z,s] of three)put([X,Y,Z],pose(0,0,0,s*(.7+1.3*softly(w.a))));});}
+ }
+ // In the red cut every step is a key of wood, and the pebbles one is walking toward jump.
+ {
+  const pebble=made(()=>sphere(0,0,0,.13,.09,.11,hex('d79a6e'),7,4)),keys=S.redcut.map(([i,j],k)=>{const [x,z]=centre(i,j);return answers.answer({x,z,cells:[i+','+j],up:.1,down:.4,voice:['wood',[0,2,4,7,9,12,14,16][k%8],.09]});});
+  S.redcut.forEach(([i,j],k)=>{const [cx,cz]=centre(i,j),e=k%2?1:-1,[x,z]=off(cx+e*1.8,cz+1.8,.8),by=[keys[k-1],keys[k+1]].filter(Boolean);move(pebble,x,ground(x,z)+.3,z,1.4,40,(t,put)=>{const since=min(...by.map(w=>w.go?w.since:9));for(let q=0;q<4;q++){const u=(since-.1-q*.07)/.45,X=x+.3*(q-1.5),h=u>0&&u<1?.7*sin(u*PI):0;put([X,ground(X,z)+.06+h,z+.12*(q%2)],pose(q+h*4,h*3,0,1+.2*q));}});});
+ }
+ // On the upland the butterflies draw a wheel in the air, as long as nobody moves.
+ {const [x,z]=S.upland,y=ground(x,z),w=answers.answer({x,z,near:15,wait:1.1,up:4,down:3.5,voice:['shimmer',0,.025]});[P.rose,P.lilac,P.gold].forEach((c,m)=>move(wingOf(c),x,y+2,z,10,60,(t,put)=>{for(let k=m;k<30;k+=3){const a=k*2.4+t*.21*(k%2?1:-1),r=2.8+5*((k*.618)%1),s=softly(clamp(w.a*1.4-(k%6)*.06)),g=floor(k/6)*TAU/5+t*.5,l=.5+(k%6)*.42,p=[mix(x+cos(a)*r,x+cos(g)*l,s),mix(y+.7+.5*((k*.37)%1)+.4*sin(t*1.3+k),y+3.4+sin(g)*l,s),mix(z+sin(a)*r,z-4.5,s)];flutter(put,p,mix(-a,g,s),t*(8-4*s)+k,1.25);}}));}
+ // Paper lanterns go down the old channels, and are lit one after another.
+ {
+  const list=S.canal,[x0,,z]=list[0],x1=list[list.length-1][0],w=answers.answer({x:(x0+x1)/2,z,near:24,wait:.8,up:3.4,down:3,light:true,voice:['drop',0,.02]}),frame=made(()=>{box(0,0,0,.44,.05,.44,P.wood);for(const a of [-1,1])for(const b of [-1,1])branch([a*.17,.04,b*.17],[a*.17,.46,b*.17],.016,P.wood);}),paper=made(()=>box(0,.05,0,.31,.36,.31,hex('efe6cf'))),lit=made(()=>box(0,.05,0,.33,.37,.33,shining(hex('ffcf8a'))));
+  const at=(k,t)=>{const q=k%list.length,[x,y]=list[q],u=who.reduced?.5:((t*.045+k*.41)%1);return [x-2.5+5*u,y,z+(k<list.length?-.36:.36),min(1,min(u,1-u)*9)];};
+  for(const [m,what] of [[frame,0],[paper,1],[lit,2]])move(m,(x0+x1)/2,ground(x0,z)+.6,z,(x1-x0)/2+4,90,(t,put)=>{for(let k=0;k<list.length*2;k++){const [x,y,Z,e]=at(k,t),on=w.a>k*.09;if(e<=0||what===1&&on||what===2&&!on)continue;put([x,y,Z],pose(.2*sin(t*.4+k),0,.03*sin(t*1.7+k),e*1.45));}});
+ }
+ // The library garden: a few books open their covers and fly once round the tower.
+ {const book=paperBird(hex('e8dfc9'),hex('9e8a98')),shelves=S.shelves,[x,z]=S.garden;flock(x,ground(x,z),z,shelves.length*2,book,{near:13,wait:.6,high:6,round:7,size:1.7,up:3,beat:7,range:110,voice:['rustle',2,.07],perch:k=>{const [a,top,b]=shelves[k%shelves.length];return [a+(k<shelves.length?-.8:1.1),top+.1,b];}});}
+ // The altar has lost its sun. Whoever stays sees where it hung.
+ {const [x,y,z]=S.altar,w=answers.answer({x,z,near:17,wait:1.1,up:4,down:3,light:true,voice:['bell',-12,.045]});move(spark.gold,x,y,z,2,120,(t,put)=>{if(w.a>0){const s=softly(w.a);put([x,y-1.1*(1-s),z],pose(0,0,0,1.02*s*(1+.01*sin(t*1.5))));}});move(spark.rose,x,y,z,3,60,(t,put)=>{if(w.a>.6)for(let k=0;k<12;k++){const a=k/12*TAU+t*.12;put([x+cos(a)*1.85,y+sin(a)*1.85,z],pose(0,0,0,.055*clamp((w.a-.6)*2.5)));}});}
+ // The star garden, by day: the stars that belong over it come down as far as one could reach.
+ {
+  const [x,y,z]=S.sky,stars=[[-3.1,2.1,.4],[-2.2,3.2,-.3],[-1.0,3.0,.2],[-.2,3.9,-.4],[1.1,3.5,.3],[1.9,2.5,-.2],[3.0,2.9,.4],[.6,2.2,.1],[-1.4,1.6,-.3]],lines=[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[5,7],[7,8],[8,2]],w=answers.answer({x,z,near:21,wait:1,up:4,down:2.4,light:true,tune:[0,7,12,16,14,19,12],with:'glass',beat:.6,again:4,level:.03});
+  const thread=rod(shining(hex('b9c6ee')));
+  move(spark.white,x,y+3,z,5,120,(t,put)=>{if(w.a<=0)return;stars.forEach(([a,b,c],k)=>{const s=softly(clamp(w.a*2-k*.1));if(s>0)put([x+a*.9,y+b*1.3,z-2+c],pose(0,0,0,(k%3?.11:.17)*s*(1+.2*sin(t*2+k*2))));});});
+  move(thread,x,y+3,z,5,70,(t,put)=>{lines.forEach(([m,n],k)=>{const s=clamp(w.a*4.4-1.4-k*.2);if(s<=0)return;const [a,b,c]=stars[m],[d,e,f]=stars[n],v=[(d-a)*.9*s,(e-b)*1.3*s,(f-c)*s];put([x+a*.9,y+b*1.3,z-2+c],along(v,.014));});});
+ }
+ // Three kites stand over the wind cliff. The longer one stays, the more line somebody gives them.
+ {
+  const [x,z]=S.cliff,y=ground(x,z),w=answers.answer({x,z,near:24,wait:.8,up:7,down:6,voice:['breath',0,.06]});
+  [[P.red,-4,0],[P.sky,0,1],[P.gold,4,2]].forEach(([c,u,k])=>{const [ax,az]=off(x+5.2,z+u,1),kite=made(()=>{tri([0,.75,0],[-.5,.15,.05],[0,.15,-.05],c);tri([0,.75,0],[.5,.15,.05],[0,.15,-.05],P.white);tri([0,-.65,0],[-.5,.15,.05],[0,.15,-.05],P.white);tri([0,-.65,0],[.5,.15,.05],[0,.15,-.05],c);}),bow=made(()=>{tri([0,0,0],[-.13,.07,0],[-.13,-.07,0],c);tri([0,0,0],[.13,.07,0],[.13,-.07,0],c);}),line=rod(hex('c8c3b2')),peg=[ax,ground(ax,az)+.15,az];
+   const at=t=>{const s=softly(w.a);return [ax+7+5*s+1.2*sin(t*.4+k*2),y+4.2+k*1.1+3.4*s+.5*sin(t*.7+k),z+(az-z)*.55+.9*sin(t*.31+k*1.7)*(1+.5*s)];};
+   move(kite,ax+8,y+6,az,12,180,(t,put)=>put(at(t),pose(-PI/2,-.25,.12*sin(t*1.3+k),1.7)));
+   move(bow,ax+8,y+6,az,12,110,(t,put)=>{const p=at(t);for(let q=1;q<=4;q++)put([p[0]-.12*q,p[1]-1.15-q*.62,p[2]+.22*sin(t*2.2-q*.9+k)],pose(-PI/2,0,.5*sin(t*2.4-q),1.3));});
+   move(line,ax+2,y+5,az,10,60,(t,put)=>{const p=at(t);put(peg,along([p[0]-peg[0],p[1]-peg[1],p[2]-peg[2]],.012));});});
+ }
+ return K;
+}
+
+return {buildFarside};
+ })();
+}
+const {pose}=farParts["spots.js"];
+const {createTracks,buildHomeside}=farParts["homeside.js"];
+const {buildFarside}=farParts["farside.js"];
 // Dungeon-crawler travel is the default (producer decision 2026-11-04): the same island, one grid cell at a time.
 // ?grid=0 keeps the earlier free walking for comparison and its regression checks.
 const GRID_MODE=new URLSearchParams(location.search).get('grid')!=='0';
@@ -3008,7 +3443,7 @@ const canvas=document.querySelector('#world'),gl=canvas.getContext('webgl',{anti
 if(!gl){document.querySelector('#error').hidden=false;document.querySelector('#begin').disabled=true;throw Error('WebGL unavailable');}
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ROOTS=NORTHWAYS.roots.map((n,k)=>GRID_ORIGIN[k]+n*CELL);
-const vs=`attribute vec3 aP,aN,aC;uniform mat4 uVP;uniform vec3 uOffset,uEye;uniform float uYaw,uRoll,uTime,uWater;varying vec3 vC,vN,vP;varying float vD;void main(){float c=cos(uYaw),s=sin(uYaw),cr=cos(uRoll),sr=sin(uRoll);mat3 r=mat3(c,0.,-s,0.,1.,0.,s,0.,c)*mat3(cr,sr,0.,-sr,cr,0.,0.,0.,1.);vec3 p=r*aP+uOffset;if(uWater>.5)p.y+=.055*sin(p.x*.35+uTime*.45)+.04*cos(p.z*.46-uTime*.38);vP=p;vN=r*aN;vC=aC;vD=length(p-uEye);gl_Position=uVP*vec4(p,1.);}`;
+const vs=`attribute vec3 aP,aN,aC;uniform mat4 uVP;uniform mat3 uPose;uniform vec3 uOffset,uEye;uniform float uYaw,uRoll,uTime,uWater;varying vec3 vC,vN,vP;varying float vD;void main(){float c=cos(uYaw),s=sin(uYaw),cr=cos(uRoll),sr=sin(uRoll);mat3 r=mat3(c,0.,-s,0.,1.,0.,s,0.,c)*mat3(cr,sr,0.,-sr,cr,0.,0.,0.,1.)*uPose;vec3 p=r*aP+uOffset;if(uWater>.5)p.y+=.055*sin(p.x*.35+uTime*.45)+.04*cos(p.z*.46-uTime*.38);vP=p;vN=r*aN;vC=aC;vD=length(p-uEye);gl_Position=uVP*vec4(p,1.);}`;
 const fs=`precision highp float;
 varying vec3 vC,vN,vP;varying float vD;
 uniform float uTime,uWater,uFogScale,uShade;uniform vec3 uFog,uEye,uMoon,uZenith;uniform vec4 uSnow;
@@ -3040,6 +3475,9 @@ void main(){
  }else if(vC.r>1.2){
   // Somebody's window (D040): glass by day, lamplight in the evening.
   col=mix(vec3(.62,.69,.70),vC-vec3(1.,0.,0.),uDusk);
+ }else if(vC.g>1.2){
+  // What answers somebody with light (D050) shines by itself, by day as well.
+  col=vC-vec3(0.,1.,0.);
  }else{
   col+=mix((uZenith-vec3(.42,.42,.36))*.078,vec3(.016,.012,.005),facing);
   // The far snow in the light of the hour (D041): the slopes to the west take it, the others keep a blue shade.
@@ -3055,7 +3493,7 @@ void main(){
 }`;
 function shader(type,source){const sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh;}
 function program(v,f){const p=gl.createProgram();gl.attachShader(p,shader(gl.VERTEX_SHADER,v));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));return p;}
-const prog=program(vs,fs),loc={};for(const n of ['uVP','uOffset','uEye','uYaw','uRoll','uTime','uWater','uFog','uFogScale','uShade','uMoon','uZenith','uDusk','uSun','uSnow'])loc[n]=gl.getUniformLocation(prog,n);
+const prog=program(vs,fs),loc={};for(const n of ['uVP','uPose','uOffset','uEye','uYaw','uRoll','uTime','uWater','uFog','uFogScale','uShade','uMoon','uZenith','uDusk','uSun','uSnow'])loc[n]=gl.getUniformLocation(prog,n);
 const attrs=['aP','aN','aC'].map(n=>gl.getAttribLocation(prog,n));
 const skyProg=program(`attribute vec2 a;varying vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,.9999,1.);}`,`precision highp float;varying vec2 v;uniform float yaw,aspect,tanHalfFov,skyStars,skyClouds,skyShift,skyZoom;uniform vec2 skyAnchor;uniform vec3 moonDirection,skyLow,skyHigh;
 ${sunLight}void main(){
@@ -3100,6 +3538,10 @@ function cone(x,y,z,r1,r2,h,col,seg=9){for(let i=0;i<seg;i++){const a=i/seg*Math
 function box(x,y,z,w,h,d,col){const a=[x-w/2,y,z-d/2],b=[x+w/2,y,z-d/2],c=[x+w/2,y,z+d/2],e=[x-w/2,y,z+d/2],f=a.map((v,i)=>i===1?v+h:v),g=b.map((v,i)=>i===1?v+h:v),k=c.map((v,i)=>i===1?v+h:v),l=e.map((v,i)=>i===1?v+h:v);quad(a,e,c,b,col);quad(f,g,k,l,col);quad(a,b,g,f,col);quad(b,c,k,g,col);quad(c,e,l,k,col);quad(e,a,f,l,col);}
 function branch(a,b,r,col){let axis=b.map((v,i)=>v-a[i]);const len=Math.hypot(...axis);axis=axis.map(x=>x/len);let u=Math.abs(axis[1])<.9?[0,1,0]:[1,0,0];u=[axis[1]*u[2]-axis[2]*u[1],axis[2]*u[0]-axis[0]*u[2],axis[0]*u[1]-axis[1]*u[0]];const n=Math.hypot(...u);u=u.map(x=>x/n);const v=[axis[1]*u[2]-axis[2]*u[1],axis[2]*u[0]-axis[0]*u[2],axis[0]*u[1]-axis[1]*u[0]];for(let i=0;i<6;i++){const pt=(p,i,r)=>p.map((p,j)=>p+r*(u[j]*Math.cos(i*Math.PI/3)+v[j]*Math.sin(i*Math.PI/3)));quad(pt(a,i,r),pt(a,i+1,r),pt(b,i+1,r*.65),pt(b,i,r*.65),col);}}
 function torus(x,y,z,r,t,col,vertical=false){for(let i=0;i<24;i++)for(let j=0;j<5;j++){function p(i,j){const a=i/24*Math.PI*2,b=j/5*Math.PI*2,rr=r+t*Math.cos(b);return vertical?[x+rr*Math.cos(a),y+rr*Math.sin(a),z+t*Math.sin(b)]:[x+rr*Math.cos(a),y+t*Math.sin(b),z+rr*Math.sin(a)]}quad(p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1),col);}}
+// A part that will move on its own (D050): built in its place among the others, then taken out and kept round its own middle.
+// Free walking keeps every one of them where it always stood.
+function lifted(x,y,z,build){if(!GRID_MODE){build();return null;}const rest=data;data=[];build();for(let k=0;k<data.length;k+=9){data[k]-=x;data[k+1]-=y;data[k+2]-=z;}const mesh=batch();data=rest;return [mesh,x,y,z];}
+const LIVE={poplars:[],chairs:[],figures:[],umbrellas:[],houses:[],lanterns:[]};
 function batch(){const arr=new Float32Array(data);const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,arr,gl.STATIC_DRAW);const b={buffer,count:data.length/9};data=[];return b;}
 // Grid mode lays the roads on the grid and puts every prop that blocks a step at a cell centre, so a cell is
 // either open or taken: no half-blocked edges, no posts in the middle of a road. Free walking (?grid=0) keeps the
@@ -3314,7 +3756,7 @@ const ty=terrainHeight(tx,toriiZ);for(const x of [tx-1.55,tx+1.55]){cone(x,ty,to
 const sy=terrainHeight(sx,sz);box(sx,sy-.2,sz,5.5,.25,4.5,pal.stone);box(sx,sy+.05,sz,4.6,.18,3.7,hex('b5aa94'));for(const x of [sx-2,sx+2])for(const z of [sz-1.5,sz+1.5]){box(x,sy+.2,z,.16,2.7,.16,pal.bark);addCircle(x,z,.06,'pillar');}box(sx,sy+2.8,sz,4.5,.18,3.8,pal.bark);
 for(const sign of [-1,1]){const a=[sx-2.9,sy+2.9,sz+sign*2.3],b=[sx+2.9,sy+2.9,sz+sign*2.3],c=[sx+2.9,sy+4,sz],d=[sx-2.9,sy+4,sz];quad(a,b,c,d,hex('889c98'));}box(sx,sy+4,sz,6,.13,.18,hex('7c8f8a'));cone(sx,sy+.2,sz,.48,.4,.6,pal.stone,8);
 // Shore lanterns and a weathered landing jetty.
-function lantern(x,z){const y=terrainHeight(x,z);cone(x,y,z,.3,.18,.2,pal.stone);box(x,y+.2,z,.19,.7,.19,pal.stone);box(x,y+.9,z,.48,.45,.48,pal.cream);cone(x,y+1.35,z,.45,0,.3,pal.stone,4);addCircle(x,z,.14,'lantern');}
+function lantern(x,z){const y=terrainHeight(x,z);cone(x,y,z,.3,.18,.2,pal.stone);box(x,y+.2,z,.19,.7,.19,pal.stone);box(x,y+.9,z,.48,.45,.48,pal.cream);cone(x,y+1.35,z,.45,0,.3,pal.stone,4);addCircle(x,z,.14,'lantern');LIVE.lanterns.push([x,y,z]);}
 lantern=gridProp(lantern,undefined,true);
 for(const p of [[-6,-8],[-1,-8],[19,12],[26,12],[-29,22]])lantern(...p);
 for(let i=0;i<18;i++)box(7.5,.35,33+i*.5,2.1,.12,.43,hex(i%2?'a6a895':'b1b09c'));for(const z of [34,37,40])for(const x of [6.4,8.6]){cone(x,-1,z,.1,.08,2,pal.bark);}
@@ -3326,7 +3768,7 @@ const world=batch();
 const scenery=[];
 // decal: flat paint lying on the ground (gravel, dots, water) is drawn with a depth offset, like the roads, so it never flickers.
 function sceneryBatch(x,z,r,decal=false){scenery.push({...batch(),x,z,r:r+(GRID_MODE?CELL:0),decal});}
-function umbrella(x,z,s,tint){const y=terrainHeight(x,z);branch([x,y,z],[x+.2*s,y+3.2*s,z],.14*s,pal.bark);cone(x+.2*s,y+3.05*s,z,1.55*s,.15*s,.65*s,tint,12);sphere(x+.2*s,y+3.7*s,z,.4*s,.16*s,.4*s,pal.cream,8,3);for(let i=0;i<3;i++){const a=i*2.094;branch([x,y+1.8*s,z],[x+Math.cos(a)*1.15*s,y+3.1*s,z+Math.sin(a)*1.15*s],.055*s,pal.pink);}addCircle(x,z,.12*s,'tree');}
+function umbrella(x,z,s,tint){const y=terrainHeight(x,z);branch([x,y,z],[x+.2*s,y+3.2*s,z],.14*s,pal.bark);cone(x+.2*s,y+3.05*s,z,1.55*s,.15*s,.65*s,tint,12);sphere(x+.2*s,y+3.7*s,z,.4*s,.16*s,.4*s,pal.cream,8,3);for(let i=0;i<3;i++){const a=i*2.094;branch([x,y+1.8*s,z],[x+Math.cos(a)*1.15*s,y+3.1*s,z+Math.sin(a)*1.15*s],.055*s,pal.pink);}addCircle(x,z,.12*s,'tree');LIVE.umbrellas.push([x,z,s]);}
 umbrella=gridProp(umbrella);
 function signpost(x,z){const y=terrainHeight(x,z);box(x,y,z,.12,1.25,.12,pal.bark);box(x+.28,y+1,z,.85,.2,.1,pal.cream);addCircle(x,z,.045,'signpost');}
 signpost=gridProp(signpost,undefined,true);
@@ -3382,7 +3824,7 @@ function shoreHouse(x,z,w=6){
  box(x,y+.5,z+w*.405,w*.22,h*.65,.06,pal.bark);
  for(const a of [-.3,.3])box(x+a*w,y+h*.56,z+w*.41,w*.15,h*.25,.08,pal.blue);
  // Walls span z -0.4w..0.4w; the door and window frames stand up to 0.41w+0.04 on the front face.
- addBox(x,z+w*.005+.02,w*.5+WALL_MARGIN,w*.405+.02+WALL_MARGIN,'house');
+ addBox(x,z+w*.005+.02,w*.5+WALL_MARGIN,w*.405+.02+WALL_MARGIN,'house');LIVE.houses.push([x,z,w,LIVE.houses.length]);
 }
 const rawShoreHouse=shoreHouse;
 shoreHouse=gridProp(shoreHouse,undefined,true);
@@ -3417,20 +3859,22 @@ for(const m of monuments){const {x,z,size:r,kind}=m,y=terrainHeight(x,z);
  if(kind==='ring'){
   torus(x,y+r+5,z,r,1.1,pal.cream,true);
   for(const a of [-1,1]){const px=x+a*r*.77;branch([px,terrainHeight(px,z),z],[px,y+14,z],.65,pal.stone);addCircle(px,z,.65+WALL_MARGIN,'sculpture');}
-  for(let i=0;i<5;i++){const a=i*Math.PI/2.5;sphere(x+Math.cos(a)*r,y+r+5+Math.sin(a)*r,z,1.35,1.35,1.35,pal.blue,8,5);}
+  LIVE.ring={x,y:y+r+5,z,size:r,beads:[]};
+  for(let i=0;i<5;i++){const a=i*Math.PI/2.5,at=[x+Math.cos(a)*r,y+r+5+Math.sin(a)*r,z];LIVE.ring.beads.push(lifted(...at,()=>sphere(...at,1.35,1.35,1.35,pal.blue,8,5)));}
  }else if(kind==='pyramid'){
   const apex=[x,y+46,z],corners=[[-r,-r],[r,-r],[r,r],[-r,r]];
   for(let i=0;i<4;i++){const [a,b]=corners[i],[c,d]=corners[(i+1)%4],base=[x+a,terrainHeight(x+a,z+b),z+b],next=[x+c,terrainHeight(x+c,z+d),z+d];branch(base,apex,.85,pal.cream);branch(base,next,.65,pal.stone);addCircle(x+a,z+b,.68,'sculpture');}
   // An inner floating diamond marks the middle without enclosing the player.
-  for(let i=0;i<4;i++){const a=i*Math.PI/2,b=(i+1)*Math.PI/2;tri([x,y+26,z],[x+Math.cos(a)*7,y+18,z+Math.sin(a)*7],[x+Math.cos(b)*7,y+18,z+Math.sin(b)*7],i%2?pal.blue:pal.pink);}
+  LIVE.diamond=lifted(x,y+22,z,()=>{for(let i=0;i<4;i++){const a=i*Math.PI/2,b=(i+1)*Math.PI/2;tri([x,y+26,z],[x+Math.cos(a)*7,y+18,z+Math.sin(a)*7],[x+Math.cos(b)*7,y+18,z+Math.sin(b)*7],i%2?pal.blue:pal.pink);}});
  }else if(kind==='sphere'){
-  sphere(x,y+34,z,r,r,r,pal.blue,24,14);torus(x,y+34,z,r+1,.45,pal.cream,true);torus(x,y+34,z,r+2,.4,pal.cream);
+  sphere(x,y+34,z,r,r,r,pal.blue,24,14);LIVE.hoops=[lifted(x,y+34,z,()=>torus(x,y+34,z,r+1,.45,pal.cream,true)),lifted(x,y+34,z,()=>torus(x,y+34,z,r+2,.4,pal.cream))];
   for(const sign of [-1,1]){const px=x+sign*19;branch([px,terrainHeight(px,z),z],[px,y+34,z],.65,pal.stone);branch([px,y+34,z],[x,y+34,z],.4,pal.cream);addCircle(px,z,.65+WALL_MARGIN,'sculpture');}
  }else if(kind==='cube'){
-  box(x,y+17,z,r,r,r,hex('c5b5c9'));
+  LIVE.cube=lifted(x,y+17,z,()=>box(x,y+17,z,r,r,r,hex('c5b5c9')));
   for(const a of [-1,1])for(const b of [-1,1]){const px=x+a*(r/2+1),pz=z+b*(r/2+1);branch([px,terrainHeight(px,pz),pz],[px,y+42,pz],.45,pal.stone);addCircle(px,pz,.45+WALL_MARGIN,'sculpture');}
   for(const level of [y+16,y+41]){box(x,level,z-r/2-1,r+3,.5,.5,pal.cream);box(x,level,z+r/2+1,r+3,.5,.5,pal.cream);box(x-r/2-1,level,z,.5,.5,r+3,pal.cream);box(x+r/2+1,level,z,.5,.5,r+3,pal.cream);}
  }else if(kind==='spiral'){
+  LIVE.stairs={x,y,z};
   for(const phase of [0,Math.PI]){let last=null;for(let i=0;i<=64;i++){const t=i/64,a=t*Math.PI*3+phase,p=[x+Math.cos(a)*12,y+6+t*34,z+Math.sin(a)*12];if(last)branch(last,p,.8,phase?pal.pink:pal.blue);last=p;}}
   for(const sign of [-1,1]){const px=x+sign*17;branch([px,terrainHeight(px,z),z],[px,y+40,z],.4,pal.cream);addCircle(px,z,.4+WALL_MARGIN,'sculpture');}
  }
@@ -3539,7 +3983,7 @@ function islander(x,z,name,lines,tint){
  for(const s of [-1,1]){sphere(s*.087,1.61,.222,.051,.014,.014,ink,7,4);sphere(s*.087,1.685,.205,.06,.009,.013,hex('92817c'),6,3);}sphere(0,1.535,.241,.027,.063,.025,pal.cream,7,5);sphere(0,1.445,.22,.04,.011,.012,hex('ab817f'),8,4);
  for(let i=0;i<4;i++)box((i-1.5)*.095,1.82,-.025,.08,.14,.24,ink);
  box(-.2,.02,.1,.19,.1,.37,ink);box(.2,.02,.1,.19,.1,.37,ink);
- npcs.push({x,z,y:terrainHeight(x,z),name,lines,mesh:batch(),last:-100,index:0,angle:0,r:2,offset:new Float32Array([x,terrainHeight(x,z),z])});addCircle(x,z,.46,'islander');
+ npcs.push({x,z,y:terrainHeight(x,z),name,lines,mesh:batch(),last:-100,index:0,angle:0,bow:null,r:2,offset:new Float32Array([x,terrainHeight(x,z),z])});addCircle(x,z,.46,'islander');
 }
 if(GRID_MODE){const place=islander;islander=(x,z,...rest)=>{const c=claimCell(x,z,true,(i,j)=>approachCell(i,j)!==null);if(!c)return;const [i,j]=cellIndex(...c),key=approachCell(i,j);if(key&&!roadCells.has(key))approachKept.add(key);return place(c[0],c[1],...rest);};}
 islander(6.3,18.2,'浜のひと',['……ようこそ。潮が、あなたを連れてきた。','この島では、どこへ急ぐこともありません。'], 'a3b4b2');
@@ -3577,6 +4021,7 @@ for(const scene of scenes){
  const {x,z,kind}=scene,y=terrainHeight(x,z);
  if(kind==='boat'){
   // Open ribs, a broken seat and an oar pointing to the water.
+  LIVE.boat=lifted(x,y,z,()=>{
   for(const sign of [-1,1]){
    quad([x,y+.16,z-2.3],[x+sign*1.05,y+.7,z-1.2],[x+sign*1.05,y+.7,z+1.6],[x,y+.2,z+2.4],hex(sign<0?'9a9e89':'b4ad93'));
    branch([x,y+.16,z-2.3],[x+sign*1.05,y+.7,z-1.2],.055,pal.cream);
@@ -3584,9 +4029,9 @@ for(const scene of scenes){
   for(let i=0;i<6;i++)box(x,y+.25,z-1.4+i*.58,1.45,.07,.16,pal.bark);
   box(x-.12,y+.5,z+.2,1.7,.08,.45,pal.cream);
   branch([x+1.3,y+.1,z-1.8],[x+1.6,y+.3,z+2.9],.045,pal.bark);
-  box(x+1.6,y+.25,z+2.6,.32,.06,.8,pal.bark);addBox(x,z,1.05,2.35,'boat');
+  box(x+1.6,y+.25,z+2.6,.32,.06,.8,pal.bark);});addBox(x,z,1.05,2.35,'boat');
  }else if(kind==='chairs'){
-  emptyChair(x-1.1,z);emptyChair(x+1.1,z-.6);
+  for(const [a,b] of [[x-1.1,z],[x+1.1,z-.6]])LIVE.chairs.push(lifted(a,y,b,()=>emptyChair(a,b)));
   box(x,y+.5,z+.8,.7,.1,.6,pal.stone);
   for(const dx of [-.15,.15])cone(x+dx,y+.6,z+.8,.08,.1,.13,pal.cream,7);
   addBox(x,z+.8,.32,.27,'table');
@@ -3636,7 +4081,7 @@ const SEA_PAINT=.12;
 const seaPainted=[],seaDisc=(x,z,r,col,sides=8)=>{if(seaPainted.some(([a,b,q])=>Math.hypot(a-x,b-z)<q+r+.1))return;seaPainted.push([x,z,r]);for(let k=0;k<sides;k++){const a=k/sides*Math.PI*2,b=(k+1)/sides*Math.PI*2;tri([x,SEA_PAINT,z],[x+Math.cos(a)*r,SEA_PAINT,z+Math.sin(a)*r],[x+Math.cos(b)*r,SEA_PAINT,z+Math.sin(b)*r],col);}};
 const flatDisc=(x,z,r,lift,col,sides=10)=>{for(let k=0;k<sides;k++){const a=k/sides*Math.PI*2,b=(k+1)/sides*Math.PI*2,p=(t)=>[x+Math.cos(t)*r,terrainHeight(x+Math.cos(t)*r,z+Math.sin(t)*r)+lift,z+Math.sin(t)*r];tri([x,terrainHeight(x,z)+lift,z],p(a),p(b),col);}};
 // 1. The avenue beyond: slender poplars frame the landing road and lead the eye to the bright distance.
-for(const [x,z] of avenueSpots){const y=terrainHeight(x,z);branch([x,y,z],[x,y+3.4,z],.13,pal.bark);sphere(x,y+4.4,z,.95,2.7,.95,hex('8ea58c'),8,5);sphere(x+.2,y+5.6,z-.1,.6,1.4,.6,hex('9db39a'),7,4);addCircle(x,z,.14,'tree');}
+for(const [x,z] of avenueSpots){const y=terrainHeight(x,z);LIVE.poplars.push(lifted(x,y,z,()=>{branch([x,y,z],[x,y+3.4,z],.13,pal.bark);sphere(x,y+4.4,z,.95,2.7,.95,hex('8ea58c'),8,5);sphere(x+.2,y+5.6,z-.1,.6,1.4,.6,hex('9db39a'),7,4);}));addCircle(x,z,.14,'tree');}
 sceneryBatch(3,14,16);
 // 2. The glass house: an open white frame with glass glints, geometric beds, a basin and a gravel aisle.
 // Three cells wide and two deep: the aisle row is open from either gable end, the far row holds beds and a basin.
@@ -3713,9 +4158,9 @@ sceneryBatch(3,14,16);
  let x=-10,z=-28.5,acrossX=true;
  if(GRID_MODE){let best=null;for(const key of roadCells){const [i,j]=key.split(',').map(Number),[cx,cz]=cellCentre(i,j),d=Math.hypot(cx-x,cz-z);if(!best||d<best.d)best={i,j,cx,cz,d};}
   x=best.cx;z=best.cz;acrossX=roadCells.has(best.i+','+(best.j-1))||roadCells.has(best.i+','+(best.j+1));}
- const y=terrainHeight(x,z),across=(d)=>acrossX?[x+d,z]:[x,z+d],leg=CELL*.43;
+ const y=terrainHeight(x,z),across=(d)=>acrossX?[x+d,z]:[x,z+d],leg=CELL*.43;LIVE.gate=[[],x,y,z];
  for(const s of [-1,1]){const [lx,lz]=across(s*leg),ly=terrainHeight(lx,lz);for(let k=0;k<4;k++)sphere(lx+(acrossX?s*.08*k:(k%2?.18:-.18)),ly+.9+k*1.3,lz+(acrossX?(k%2?.18:-.18):s*.08*k),1.25-k*.07,.9,1.1,hex(k%2?'9aa39c':'aeb3a6'),8,4);addCircle(lx,lz,1.1,'windgate');}
- for(let k=0;k<=8;k++){const a=Math.PI*k/8,[ax,az]=across(-Math.cos(a)*leg);sphere(ax,y+5.5+Math.sin(a)*1.7,az,.95,.72,1,hex(k%2?'a4aca3':'b6b9ab'),7,4);}
+ for(let k=0;k<=8;k++){const a=Math.PI*k/8,[ax,az]=across(-Math.cos(a)*leg);LIVE.gate[0].push([ax,y+5.5+Math.sin(a)*1.7,az]);sphere(ax,y+5.5+Math.sin(a)*1.7,az,.95,.72,1,hex(k%2?'a4aca3':'b6b9ab'),7,4);}
  for(const [dx,dz,h] of [[-6,-4,4.2],[6.5,2,5],[-5.5,5,3.2],[5.5,-5,3.6]]){const p=spot(x+dx,z+dz);if(!p||routeDistance(p[0],p[1])<2)continue;cone(p[0],terrainHeight(p[0],p[1]),p[1],.85,.12,h,hex('a2aaa2'),6);addCircle(p[0],p[1],.7,'wind-spire');}
  sceneryBatch(x,z,18);
 }
@@ -3747,7 +4192,7 @@ sceneryBatch(3,14,16);
 }
 // 11. A Sunday shore: still figures with parasols, round clipped trees, boats, and ground painted in dots.
 {
- for(const [fx,fz,c,parasol] of [[35,-60,hex('c99ba5'),true],[39.5,-60,hex('8fa2bd'),false],[44,-60,hex('d6c08e'),true],[44,-64.5,hex('a7b98f'),false]]){const p=spot(fx,fz);if(!p)continue;const [x,z]=p,y=terrainHeight(x,z);cone(x,y,z,.32,.1,1.25,c,8);sphere(x,y+1.42,z,.15,.17,.15,hex('e3d6c3'),7,4);if(parasol){branch([x+.2,y+.9,z],[x+.2,y+2.1,z],.02,pal.bark);cone(x+.2,y+1.95,z,.9,.04,.35,c,10);}addCircle(x,z,.32,'figure');}
+ for(const [fx,fz,c,parasol] of [[35,-60,hex('c99ba5'),true],[39.5,-60,hex('8fa2bd'),false],[44,-60,hex('d6c08e'),true],[44,-64.5,hex('a7b98f'),false]]){const p=spot(fx,fz);if(!p)continue;const [x,z]=p,y=terrainHeight(x,z);LIVE.figures.push(lifted(x,y,z,()=>{cone(x,y,z,.32,.1,1.25,c,8);sphere(x,y+1.42,z,.15,.17,.15,hex('e3d6c3'),7,4);if(parasol){branch([x+.2,y+.9,z],[x+.2,y+2.1,z],.02,pal.bark);cone(x+.2,y+1.95,z,.9,.04,.35,c,10);}}));addCircle(x,z,.32,'figure');}
  for(const [tx2,tz2] of [[39.5,-64.5],[30.5,-60]]){const p=spot(tx2,tz2);if(!p)continue;const y=terrainHeight(p[0],p[1]);branch([p[0],y,p[1]],[p[0],y+2.2,p[1]],.1,pal.bark);sphere(p[0],y+3,p[1],1.15,1.15,1.15,hex('8fa48a'),10,6);addCircle(p[0],p[1],.12,'tree');}
  for(const [bx,bz,c] of [[40,-50,pal.pink],[46,-48.5,pal.cream]]){box(bx,.02,bz,.9,.35,2.4,hex('a38f78'));branch([bx,.35,bz],[bx,2.6,bz],.03,pal.bark);tri([bx,.6,bz],[bx,2.5,bz],[bx,.6,bz+1.4],c);}
  const dots=[hex('d9a7a0'),hex('9fb5c9'),hex('e1cf98'),hex('a5c09a'),hex('c4a8cf')];
@@ -3815,7 +4260,7 @@ if(GRID_MODE)buildByways({box,cone,sphere,branch,quad,tri,height:terrainHeight,h
  fall:(x,y,z,period,speed,r)=>falls.push({...batch(),x,z,r,offset:new Float32Array([x,y,z]),top:y,period,speed})});
 if(GRID_MODE)buildNorthways({box,cone,sphere,branch,quad,tri,height:terrainHeight,hex,sceneryBatch,addBox,addCircle,cellCentre,CELL,north:northGround()});
 if(GRID_MODE)buildNorthlight({box,cone,sphere,branch,quad,tri,height:terrainHeight,hex,sceneryBatch,cellCentre,CELL,origin:GRID_ORIGIN,hang:(x,y,z,phase,yaw=0,swing=1,r=2)=>hangings.push({...batch(),x,z,r,offset:new Float32Array([x,y,z]),phase,yaw,swing})});
-buildWatariScenery({box,cone,sphere,branch,torus,quad,tri,height,hex,sceneryBatch,addBox,addCircle,WALL_MARGIN,claimCell:GRID_MODE?claimCell:null,routeDistance:watariRouteDistance});
+const watariTaken=buildWatariScenery({box,cone,sphere,branch,torus,quad,tri,height,hex,sceneryBatch,addBox,addCircle,WALL_MARGIN,claimCell:GRID_MODE?claimCell:null,routeDistance:watariRouteDistance});
 
 // Low wooden fences run along stretches of the grid roads, so a road reads as a path to follow. They stand on the cell
 // boundary beside the road and really block that side; regular gaps, junctions, plazas near named places, set pieces,
@@ -4031,7 +4476,7 @@ if(GRID_MODE){
  // A porcelain dial with one missing arc. The offset amber bead changes sides on the way back.
  {
   const [x,z]=cellCentre(-14,-24),y=height(x,z)+4.55,ivory=hex('eee8d5'),ink=hex('73959d'),amber=hex('d59a73');
-  const point=t=>[x+1.7*Math.cos(t),y+1.7*Math.sin(t),z-.19*Math.cos(t)];
+  const point=t=>[x+1.7*Math.cos(t),y+1.7*Math.sin(t),z-.19*Math.cos(t)];LIVE.dial={x,y,z,point,from:29*Math.PI/16+.07,to:2*Math.PI-.07};
   for(let k=0;k<29;k++)branch(point(k*Math.PI/16),point((k+1)*Math.PI/16),.089,k%8?ivory:ink);
   sphere(x+1.53,y-.56,z-.17,.21,.21,.21,amber,9,5);
   sphere(x,y,z,.28,.28,.28,ivory,9,5);
@@ -4061,12 +4506,44 @@ if(GRID_MODE){
  }
  // The maze's centrepiece: a carved, painted folk pillar where its four middle cells meet, ringed with flowers.
  if(maze){const {i0,j0}=maze,[ax,az]=cellCentre(i0+3,j0+3),x=ax+CELL/2,z=az+CELL/2,y=height(x,z);
+  // Where its ways end: the cells with three hedges round them, and which way the last one lies.
+  LIVE.maze={heart:{x,z},ends:[]};
+  for(let a=0;a<MAZE_W;a++)for(let b=0;b<MAZE_H;b++){const i=i0+a,j=j0+b,open=HEADINGS.map(([dx,dz],h)=>mazeWalls.has(edgeKey(i,j,i+dx,j+dz))?-1:h).filter(h=>h>=0);if(open.length===1){const [cx,cz]=cellCentre(i,j);LIVE.maze.ends.push({x:cx,z:cz,h:(open[0]+2)%4,top:2.52});}}
   const bands=[hex('c9806e'),pal.cream,hex('6f8fb3'),hex('d1aa5a'),pal.cream,hex('8f7bb0')];
   bands.forEach((c,k)=>cone(x,y+k*.62,z,.38-k*.025,.36-k*.025,.62,c,8));
   sphere(x,y+bands.length*.62+.3,z,.42,.36,.42,hex('d1aa5a'),8,4);
   for(let k=0;k<4;k++){const a=k*Math.PI/2+.4;box(x+Math.cos(a)*.5,y+2.2,z+Math.sin(a)*.5,.5,.16,.16,k%2?hex('c9806e'):hex('6f8fb3'));}
   for(let k=0;k<14;k++){const a=k/14*Math.PI*2,r=.95;sphere(x+Math.cos(a)*r,height(x+Math.cos(a)*r,z+Math.sin(a)*r)+.12,z+Math.sin(a)*r,.13,.1,.13,k%3?pal.pink:pal.cream,5,3);}
   sceneryBatch(x,z,30);}
+}
+// The calm lets go (D050): what answers whoever stands still, on the first island (homeside.js) and further out (farside.js). It
+// is added last, over a layout that is finished: nothing of it blocks a step or takes a random number.
+const homeAnswers=GRID_MODE?createAnswers({cell:CELL,origin:GRID_ORIGIN}):null,movers=[];
+if(homeAnswers){
+ homeAnswers.who.reduced=reduced;
+ const kit={answers:homeAnswers,made:build=>{const rest=data;data=[];build();const mesh=batch();data=rest;return mesh;},move:(mesh,x,y,z,r,range,place)=>movers.push({mesh,x,y,z,r,range,place}),
+  ground:height,hex,tri,box,cone,sphere,branch,quad,C:CELL,centre:cellCentre,off:besideLane};
+ const flat=([i,j])=>{const [x,z]=cellCentre(i,j);return [x,height(x,z),z];},cloisterRow=cellCentre(1,BYWAYS.columns),beam=height(1,cloisterRow[1])+4.7+1.02,lane=cellCentre(...BYWAYS.lane),bowl=cellCentre(...BYWAYS.bowl),lamps=lampsOf(GRID_ORIGIN),across=cellCentre(...NORTHWAYS.views[2]),named=name=>npcs.find(n=>n.name===name);
+ buildHomeside({...kit,spots:{...LIVE,pond:START_LANDFORMS.pond,basin:[GLASSHOUSE[0],GLASSHOUSE[1]+CELL],prism:[HAMLET[0]+CELL,HAMLET[1]+CELL],sill:[lane[0]+CELL/2+.62,height(lane[0]+CELL/2+1.64,lane[1])+2.39,lane[1]+.3],
+  strata:flat([-4.35,-10.5]),bowl:{x:bowl[0],z:bowl[1],low:3.86,rim:5.42,wide:4.3,prof:[[0,0],[.16,.004],[.34,.05],[.52,.16],[.68,.32],[.82,.54],[.93,.8],[1,1]]},mirror:POND,channel:[19,46,x=>-65.4+Math.sin(x*.25)*.45,[[36,.8],[26,.12],[39.5,.12]]],shells:[33,-55],
+  columns:{middle:[.55,cloisterRow[1]],top:beam,heads:[-2.6,-1.4,-.1,1.2,2.5,3.7].map(x=>[x,beam+.09,cloisterRow[1]])},window:flat(BYWAYS.frames[2]),roots:flat(NORTHWAYS.roots),feet:NORTHWAYS.feet.map(([i,j])=>cellCentre(i,j)),stones:NORTHLAND.stones.way,hollow:cellCentre(...NORTHLAND.hollow.at),
+  lamps:[lamps[0],lamps[2]].map(([x,y,z])=>[x+.12,y,z,...across]),basket:houseAt(GRID_ORIGIN,CELL,height),lookout:cellCentre(...NORTHWAYS.lookout)}});
+ const seat=kind=>{const s=scenes.find(v=>v.kind===kind);return [s.x,s.z];},corner=(x,z,w,d)=>Math.max(...[[-1,-1],[1,-1],[-1,1],[1,1]].map(([a,b])=>height(x+a*w/2,z+b*d/2)))+.15,taken=list=>list.filter(([x,z])=>watariTaken.has(x+','+z));
+ const listener=named('石を聴くひと');
+ buildFarside({...kit,spots:{...LIVE,listener:listener&&[listener.x,listener.z],paddies:[-224,-511],salt:[[557,-477],[589,-470],[562,-546],[604,-551],[626,-527]],reeds:[735,-403],sails:movingSails.filter(s=>!s.rate),light:[lx,ly+32.5,lz],room:[1075,-755],curtain:seat('window'),stars:seat('shells'),waiting:seat('shelter'),
+  bridge:{from:WATARI_BRIDGE.minX,to:WATARI_BRIDGE.maxX-3.75,every:7.5,z:WATARI_BRIDGE.z,wide:WATARI_BRIDGE.halfWidth,top:watariDeckHeight},quay:taken([[105.5,22.5],[120.5,30]])[0],deepwood:[[16,-5],[16,-6],[16,-7],[17,-7],[18,-7],[18,-8],[18,-9],[18,-10],[18,-11]],redcut:[[18,-12],[19,-12],[20,-12],[20,-13],[20,-14],[21,-14],[22,-14],[23,-14]],upland:[195.5,-22.5],
+  canal:taken([143,150.5,158,165.5,173].map(x=>[x,45])).map(([x,z])=>[x,corner(x,z,6,2.2)+.24,z]),shelves:taken([[195.5,37.5],[195.5,22.5],[203,22.5],[218,22.5],[218,45]]).map(([x,z])=>[x,corner(x,z,4.8,1.6)+3.32,z]),garden:[203,30],altar:[248,corner(248,0,5,5)+3.8,0],sky:[210.5,height(210.5,-105)+1.4,-112.5],cliff:[248,-60]}});
+ for(const npc of npcs)npc.bow=homeAnswers.answer({x:npc.x,z:npc.z,near:CELL+1,far:CELL+4,up:.5,down:.5});
+}
+// Whoever walks on sand leaves a row of prints behind (D050). The oldest is taken up again for the newest.
+const tracks=GRID_MODE?createTracks():null,PRINT=(()=>{const l=[],ring=(cx,cz,a,b)=>{for(let k=0;k<8;k++){const t=k/8*Math.PI*2,u=(k+1)/8*Math.PI*2;l.push([cx,cz],[cx+Math.cos(u)*a,cz+Math.sin(u)*b],[cx+Math.cos(t)*a,cz+Math.sin(t)*b]);}};ring(0,.05,.055,.10);ring(.006,-.10,.042,.05);return l;})();
+const printData=new Float32Array(PRINT.length*9),printMesh=tracks?{buffer:gl.createBuffer(),count:PRINT.length*tracks.most}:null;
+if(tracks){gl.bindBuffer(gl.ARRAY_BUFFER,printMesh.buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(printMesh.count*9),gl.DYNAMIC_DRAW);}
+const softGround=(x,z)=>height(x,z)>.16&&surfaceAt(x,z)==='sand';
+function layPrint(slot,x,z,dx,dz,foot){
+ const c=terrainColor(x,z).map(v=>v*.86);if(onRoad(x,z))ROAD_COLOUR.forEach((v,i)=>c[i]=v*.86);
+ PRINT.forEach(([u,v],k)=>{const s=u*foot,X=x-dz*s+dx*v,Z=z+dx*s+dz*v;printData.set([X,height(X,Z)+.022,Z,0,1,0,...c],k*9);});
+ gl.bindBuffer(gl.ARRAY_BUFFER,printMesh.buffer);gl.bufferSubData(gl.ARRAY_BUFFER,slot*printData.byteLength,printData);
 }
 const camera={x:player.x,y:player.y,z:player.z,yaw:player.yaw};
 let previous={...camera},accumulator=0;
@@ -4096,8 +4573,22 @@ const EYE_ASIDE=GRID_MODE?[.023,.019]:[0,0];
 function vp(){const ex=camera.x+EYE_ASIDE[0],ez=camera.z+EYE_ASIDE[1];const k=zoomScale(),f=k/Math.tan(CAMERA_FOV*Math.PI/360),aspect=pictureShape,n=CAMERA_NEAR,far=2600,proj=[f/aspect,0,0,0,0,f,0,0,-viewAnchor[0]*(1-k),-(k*portraitShift()+viewAnchor[1]*(1-k)),(far+n)/(n-far),-1,0,0,2*far*n/(n-far),0];const c=Math.cos(camera.yaw),s=Math.sin(camera.yaw),view=[c,0,s,0,0,1,0,0,-s,0,c,0,-c*ex+s*ez,-camera.y,-s*ex-c*ez,1],out=new Float32Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++){let v=0;for(let k=0;k<4;k++)v+=proj[k*4+i]*view[j*4+k];out[j*4+i]=v;}return out;}
 const DRAW_ORIGIN=[0,0,0],CLOUD_SHADE=.15,WORLD_SCENERY_BOUNDS={x:0,z:-25,r:100},CAMERA_AXES=['x','y','z','yaw'];
 let drawnVertices=0,drawCalls=0;const {face,visible}=createSight(CAMERA_FOV);
+// Things that move when somebody stands still or comes near (D050). Whatever is drawn upright and as it was built takes the
+// plain pose, which every other mesh relies upon.
+const PLAIN_POSE=new Float32Array([1,0,0,0,1,0,0,0,1]);
+function drawMovers(clock){
+ let posed=false;
+ for(const m of movers){
+  if(!visible(m,m.range))continue;let bound=false;
+  m.place(clock,(at,shape)=>{
+   if(!bound){bound=true;gl.bindBuffer(gl.ARRAY_BUFFER,m.mesh.buffer);for(let i=0;i<3;i++){gl.enableVertexAttribArray(attrs[i]);gl.vertexAttribPointer(attrs[i],3,gl.FLOAT,false,36,i*12);}gl.uniform1f(loc.uYaw,0);gl.uniform1f(loc.uRoll,0);gl.uniform1f(loc.uWater,0);}
+   posed=true;gl.uniform3fv(loc.uOffset,at);gl.uniformMatrix3fv(loc.uPose,false,shape);gl.drawArrays(gl.TRIANGLES,0,m.mesh.count);drawnVertices+=m.mesh.count;drawCalls++;
+  });
+ }
+ if(posed)gl.uniformMatrix3fv(loc.uPose,false,PLAIN_POSE);
+}
 function draw(b,offset=DRAW_ORIGIN,yaw=0,water=0,roll=0){gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);for(let i=0;i<3;i++){gl.enableVertexAttribArray(attrs[i]);gl.vertexAttribPointer(attrs[i],3,gl.FLOAT,false,36,i*12);}gl.uniform3fv(loc.uOffset,offset);gl.uniform1f(loc.uYaw,yaw);gl.uniform1f(loc.uRoll,roll);gl.uniform1f(loc.uWater,water);gl.drawArrays(gl.TRIANGLES,0,b.count);drawnVertices+=b.count;drawCalls++;}
-const sailAngle=sail=>(reduced?0:time*(sail.rate??.065))+sail.phase;
+const sailAngle=sail=>(reduced?0:time*(sail.rate??.065)+(sail.more||0))+sail.phase;
 function render(dt=0){
  // Before the picture, never after it: a canvas that changes its size is wiped clean.
  const pace=(stage?.pace||homePace).frame(dt);if(pace.scale!==stageScale){stageScale=pace.scale;resize();}
@@ -4110,7 +4601,7 @@ function render(dt=0){
  }
  drawnVertices=0;drawCalls=0;gl.disable(gl.DEPTH_TEST);gl.useProgram(skyProg);gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf);const a=gl.getAttribLocation(skyProg,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
  gl.uniform1f(skyLoc.yaw,camera.yaw);gl.uniform1f(skyLoc.aspect,pictureShape);gl.uniform1f(skyLoc.tanHalfFov,Math.tan(CAMERA_FOV*Math.PI/360));gl.uniform1f(skyLoc.skyShift,portraitShift());gl.uniform1f(skyLoc.skyZoom,zoomScale());gl.uniform2f(skyLoc.skyAnchor,viewAnchor[0],viewAnchor[1]);gl.uniform3fv(skyLoc.moonDirection,MOON_DIRECTION);gl.uniform3fv(skyLoc.skyLow,skyMood.low);gl.uniform3fv(skyLoc.skyHigh,skyMood.high);gl.uniform1f(skyLoc.skyStars,skyMood.stars);gl.uniform1f(skyLoc.uDusk,skyMood.dusk);gl.uniform3fv(skyLoc.uSun,sunAt(skyMood.sun,sunNow));gl.uniform1f(skyLoc.skyClouds,skyMood.clouds);gl.drawArrays(gl.TRIANGLES,0,3);
- gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);gl.uniformMatrix4fv(loc.uVP,false,vp());gl.uniform3f(loc.uEye,camera.x,camera.y,camera.z);gl.uniform1f(loc.uTime,reduced?0:time);gl.uniform3fv(loc.uFog,skyMood.low);gl.uniform3fv(loc.uMoon,MOON_DIRECTION);gl.uniform3fv(loc.uZenith,skyMood.high);gl.uniform1f(loc.uDusk,skyMood.dusk);gl.uniform3fv(loc.uSun,sunNow);
+ gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);gl.uniformMatrix4fv(loc.uVP,false,vp());gl.uniformMatrix3fv(loc.uPose,false,PLAIN_POSE);gl.uniform3f(loc.uEye,camera.x,camera.y,camera.z);gl.uniform1f(loc.uTime,reduced?0:time);gl.uniform3fv(loc.uFog,skyMood.low);gl.uniform3fv(loc.uMoon,MOON_DIRECTION);gl.uniform3fv(loc.uZenith,skyMood.high);gl.uniform1f(loc.uDusk,skyMood.dusk);gl.uniform3fv(loc.uSun,sunNow);
  // The far snow ridge keeps its shape through a thinner haze; everything else uses the ordinary fog.
  // Before the cliff that haze lifts as the light turns, and the snow stands out in gold and rose.
  gl.uniform1f(loc.uShade,0);gl.uniform1f(loc.uFogScale,.32-.17*skyMood.glow);gl.uniform4f(loc.uSnow,...skyMood.snow,skyMood.glow);draw(mountains);gl.uniform4f(loc.uSnow,1,1,1,0);gl.uniform1f(loc.uFogScale,skyMood.fog);
@@ -4132,7 +4623,9 @@ function render(dt=0){
  if(ferry&&visible(ferry,420)){ferry.offset[1]=reduced?.02:.02+.07*Math.sin(time*.9);draw(ferry,ferry.offset,reduced?0:.03*Math.sin(time*.31),0,reduced?0:.022*Math.sin(time*.7));}
  if(bus&&visible(bus,420))draw(bus,bus.offset);
  if(sail&&visible(sail,420)){sail.offset[1]=reduced?.02:.02+.06*Math.sin(time*.8+1);draw(sail,sail.offset,.62+(reduced?0:.035*Math.sin(time*.37)),0,reduced?0:.03*Math.sin(time*.62+2));}
- for(const npc of npcs){if(!visible(npc,420))continue;draw(npc.mesh,npc.offset,npc.angle);}
+ for(const npc of npcs){if(!visible(npc,420))continue;const bow=npc.bow&&npc.bow.go&&npc.bow.since<2.2?.26*Math.sin(npc.bow.since/2.2*Math.PI)**2:0;if(bow)gl.uniformMatrix3fv(loc.uPose,false,pose(0,bow));draw(npc.mesh,npc.offset,npc.angle);if(bow)gl.uniformMatrix3fv(loc.uPose,false,PLAIN_POSE);}
+ if(tracks?.laid){gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-2,-2);draw(printMesh);gl.disable(gl.POLYGON_OFFSET_FILL);}
+ drawMovers(reduced?0:time);
 }
 
 function showNotice(kind,key,title,words,duration){
@@ -4295,72 +4788,8 @@ function hintShut(command){
 // D029, D030: the far islands. Facing a ferry or the old bus shows where it goes; one more step forward boards it. Their
 // scenery, music and shaders are fetched and built only then, behind a bank of mist, so the first island starts as before.
 // Each island's words and files are in the register (islands.js); what stands here is only where its ride waits.
-const farParts={"feel.js":{FEEL,FEEL_TABLE,FEEL_KNOBS,setFeel,resetFeel,feelText},"grid.js":{createLanes},"pace.js":{createPace},"answers.js":{createAnswers,softly}};
 function sharedParts(){
  const bay=farParts;if(bay["stage.js"])return bay;
- bay["spots.js"]=(()=>{
-// Small places that answer whoever comes to them (D046, D047), for all the far islands: how one is built and moved round
-// its own middle, and the marks on the ground that lead to it. No DOM, WebGL or audio; the plans of the islands read this
-// file as well as their scenery.
-const {softly}=bay["answers.js"];
-const {sin,cos,max,min,hypot,PI,atan2}=Math,TAU=PI*2;
-const HEADS=Object.freeze([[0,-1],[1,0],[0,1],[-1,0]]);
-const clamp=(v,a=0,b=1)=>max(a,min(b,v)),mix=(a,b,t)=>a+(b-a)*t,part=(v,a,b)=>softly((v-a)/(b-a));
-// A turn about the upright, then a nod, then a lean, and a size (and a height of its own, if it is squeezed).
-const pose=(yaw,nod=0,lean=0,s=1,h=s)=>{const c=cos(yaw),d=sin(yaw),cp=cos(nod),sp=sin(nod),cr=cos(lean),sr=sin(lean);return [(c*cr+d*sr*sp)*s,sr*cp*s,(-d*cr+c*sr*sp)*s,(-c*sr+d*cr*sp)*h,cr*cp*h,(d*sr+c*cr*sp)*h,d*cp*s,-sp*s,c*cp*s];};
-// A flat disc, seen from above, and a sheet with two faces.
-const disc=(m,x,y,z,a,b=a,n=20)=>{const l=[];for(let k=0;k<n;k++){const t=-k/n*TAU;l.push([x+cos(t)*a,y,z+sin(t)*b]);}m.fan(l);return m;};
-const both=(m,l)=>{m.fan(l);m.fan([...l].reverse());return m;};
-
-// Where to turn: on the way from `from` to each hidden place, the last few partings of the ways. `step(i,j,ni,nj)` says where
-// one can walk; `skip(i,j)` where no mark may lie; `prefer(i,j)` picks the cells to be marked instead of the partings.
-function waymarks(places,from,step,{skip=()=>false,prefer=null,most=2,gap=4,reach=12}={}){
- const key=(i,j)=>i+','+j,TURNS=[[0,-1],[1,0],[0,1],[-1,0]],back=new Map([[key(from.i,from.j),null]]),queue=[[from.i,from.j]],marks=[],used=new Set();
- // Straight on first, then the turns, as the ways were laid.
- for(const [i,j] of queue)for(const [a,b] of TURNS){const k=key(i+a,j+b);if(!back.has(k)&&step(i,j,i+a,j+b)){back.set(k,[i,j]);queue.push([i+a,j+b]);}}
- for(const s of places){
-  const line=[[s.i,s.j]];while(line.length<reach){const next=back.get(key(...line[line.length-1]));if(!next)break;line.push(next);}
-  for(let n=1,last=-9,made=0;n<line.length&&made<most;n++){
-   const [i,j]=line[n],[a,b]=line[n-1],[c,d]=line[n+1]||[2*i-a,2*j-b],ways=TURNS.filter(([x,y])=>step(i,j,i+x,j+y)).length;
-   if(ways<3||n-last<gap||skip(i,j)||used.has(key(i,j))||prefer&&!prefer(i,j,n))continue;
-   last=n;made++;used.add(key(i,j));marks.push(Object.freeze({id:s.id,i,j,heading:TURNS.findIndex(([x,y])=>i+x===a&&j+y===b),seen:TURNS.findIndex(([x,y])=>c+x===i&&d+y===j)}));
-  }
- }
- return Object.freeze(marks);
-}
-
-// spot(i,j,h,f,s,y): a place `f` metres ahead of whoever stands on cell i,j and looks along heading h, `s` to their right.
-// Everything in it is given by how far to the right, how high, and how far toward the walker.
-function createSpots({cell:C,ground,answers,mesh,move,places=[]}){
- const {who}=answers;
- const spot=(i,j,h,f=0,s=0,y=null)=>{
-  const [fx,fz]=HEADS[h],rx=-fz,rz=fx,X=i*C+fx*f+rx*s,Z=j*C+fz*f+rz*s,Y=y??ground(X,Z),yaw=-h*PI/2;
-  const S={i,j,h,x:X,y:Y,z:Z,yaw,to:(u,v,w=0)=>[X+rx*u-fx*w,Y+v,Z+rz*u-fz*w],floor:(u,w)=>ground(X+rx*u-fx*w,Z+rz*u-fz*w)-Y,
-   // Stands still, in with everything else that does.
-   stand(build,layer='detail'){const m=mesh(X,Z,layer);m.at(X,Y,Z,yaw);build(m);m.end();return S;},
-   // Moves: draw(time,put) with put(right,up,toward,turn,nod,lean,size).
-   act(m,r,draw,range=95,shy=false){move(m,X,Y+1,Z,r,range,(t,dr)=>draw(t,(u,v,w,a=0,b=0,c=0,s=1,k=s)=>dr(shy?answers.aside(S.to(u,v,w)):S.to(u,v,w),pose(yaw+a,b,c,s,k))));return S;},
-   ember(r,light,range=95){answers.ember(X,Z,r,(t,put)=>light(t,(u,v,w,size,c,k)=>{const [a,b,d]=S.to(u,v,w);put(a,b,d,size,c,k);}),range);return S;},
-   answer:o=>answers.answer({x:X,z:Z,y:Y,place:S.id,...o}),
-   // Which way the walker is, seen from a point of the place, as a turn of something that faces the walker's cell.
-   toward(u=0,w=0){const [a,,b]=S.to(u,0,w);return who.x>1e5?0:((atan2(who.x-a,who.z-b)-yaw+PI*3)%TAU+TAU)%TAU-PI;},
-   away(u=0,w=0){const [a,,b]=S.to(u,0,w);return hypot(who.x-a,who.z-b);}};
-  return S;
- };
- // A thing with its own front, wherever it stands: put(right, up, toward, turn, nod, lean, size), as for the hidden places.
- const place=(x,y,z,yaw=0)=>{const c=cos(yaw),d=sin(yaw),T={x,y,z,yaw,to:(u,v,w=0)=>[x+u*c+w*d,y+v,z-u*d+w*c],
-  act(m,r,range,draw,shy=false){move(m,x,y+1,z,r,range,(t,dr)=>draw(t,(u,v,w,a=0,b=0,q=0,s=1,k=s)=>dr(shy?answers.aside(T.to(u,v,w)):T.to(u,v,w),pose(yaw+a,b,q,s,k))));return T;},
-  ember(r,range,light){answers.ember(x,z,r,(t,put)=>light(t,(u,v,w,size,col,k)=>{const [a,b,e]=T.to(u,v,w);put(a,b,e,size,col,k);}),range);return T;},
-  answer:o=>answers.answer({x,z,y,...o})};return T;};
- // What is heard, and when: [seconds since it was set off, a voice], over again every `period` seconds if it has one.
- const cue=(thing,w,list,period=0)=>{let was=-1;answers.each(()=>{if(!w.go){was=-1;return;}const now=period?w.since%period:w.since,from=now<was?-1:was;for(const [at,voice] of list)if(at>from&&at<=now)answers.say(voice,thing);was=now;});};
- // One of the hidden places, by its name.
- const at=(id,f,s=0,y=null)=>{const q=places.find(v=>v.id===id);return Object.assign(spot(q.i,q.j,q.heading,f,s,y),{id});};
- return {spot,at,place,cue};
-}
-
-return {HEADS,clamp,mix,part,pose,disc,both,waymarks,createSpots};
- })();
  bay["bay-mesh.js"]=(()=>{
 // A small modelling kit for the bay: packed vertices (24 bytes), a transform stack and a few honest primitives.
 // Pure arithmetic, no DOM or WebGL, so the whole island can also be built and measured in Node.
@@ -11299,7 +11728,7 @@ async function openStage(id){
  return built[id];
 }
 function goAshore(next,to){
- const from=stage?.id;stage=next;const pace=stage?.pace||homePace;pace.arrive();stageScale=pace.scale;resize();
+ const from=stage?.id;homeAnswers?.forget();tracks?.forget();stage=next;const pace=stage?.pace||homePace;pace.arrive();stageScale=pace.scale;resize();
  document.body.classList.toggle('far-island',!!stage);
  if(stage)walker=stage.arrive(to);
  else{
@@ -11338,7 +11767,7 @@ function update(dt){
   stepMotion(player,input,dt,collisionWorld);
   updateFootsteps(player.travelled,dt);
  }
- updateRegion(dt);updateNearSounds(dt);if(stage?.answers)hearAnswers(stage.answers,dt);
+ updateRegion(dt);updateNearSounds(dt);{const answers=stage?stage.answers:homeAnswers;if(answers)hearAnswers(answers,dt);if(!stage)tracks?.walk(player.x,player.z,softGround,layPrint);}
  if(walker)watchBerths(dt);
  for(const npc of stage?stage.npcs:npcs){
   const dist=Math.hypot(player.x-npc.x,player.z-npc.z);

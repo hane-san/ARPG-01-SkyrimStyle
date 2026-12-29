@@ -1,8 +1,8 @@
 """Default grid mode (root entrance): grid-aligned roads and props, gliding steps, quarter turns, crab walk, automap."""
 import math,sys,time
 from kit import SPARING,add_code,launch,root,serve,side_by_side,sync_playwright
-# Two walks that need nothing from one another: by keys on a desktop, by touch on a phone.
-PARTS=('touch','keys')
+# Two walks that need nothing from one another: by keys on a desktop, by touch on a phone. And what answers on the way (D050).
+PARTS=('touch','keys','stroll','wakes')
 if len(sys.argv)<2:sys.exit(side_by_side([('grid '+name,['grid-check.py',name]) for name in PARTS]))
 part=sys.argv[1];assert part in PARTS,part
 # What the first island uploads to the graphics card, kept so that the walk through every cell can look at it (#18).
@@ -10,6 +10,9 @@ KEEP='''window._uploads=new Map();{const P=WebGLRenderingContext.prototype,bind=
 P.bindBuffer=function(t,b){if(t===this.ARRAY_BUFFER)bound=b;return bind.call(this,t,b);};
 P.bufferData=function(t,d,u){if(t===this.ARRAY_BUFFER&&bound&&d instanceof Float32Array)_uploads.set(bound,d);return upload.call(this,t,d,u);};}'''
 base=serve()
+if part in('stroll','wakes'):
+ import alive_home
+ alive_home.check(part,base,KEEP);print('what answers whoever stands still on the first island:',{'stroll':'nothing passes the eye on any way','wakes':'everything comes and lies down again, still under reduced motion, prints on sand only'}[part]);sys.exit()
 # Test-only access is appended to the local response, never shipped in the game.
 probe="""
 window._gridQA={
@@ -22,6 +25,8 @@ window._gridQA={
  async clear(){
   const {Drawn,eyeways}=await import('/tests/eyeway.js'),drawn=new Drawn();
   for(const [b,layer] of [...scenery.map(b=>[b,'scenery']),[world,'ground']]){const v=_uploads.get(b.buffer);if(v)for(let k=0;k+26<v.length;k+=27)drawn.add([v[k],v[k+1],v[k+2]],[v[k+9],v[k+10],v[k+11]],[v[k+18],v[k+19],v[k+20]],{layer,colour:[6,7,8].map(o=>Math.round(v[k+o]*255))});}
+  // And whatever may move later (D050), as it stands before anybody comes. What flies all the time gives way to the eye: tests/alive_home.py walks with that.
+  homeAnswers.forget();for(const m of movers){const v=_uploads.get(m.mesh.buffer),later=new Set();m.place(3.7,(o,q)=>later.add(o+'|'+q));m.place(0,(o,q)=>{if(!later.has(o+'|'+q))return;const at=k=>[0,1,2].map(n=>o[n]+q[n]*v[k]+q[3+n]*v[k+1]+q[6+n]*v[k+2]);for(let k=0;k+26<v.length;k+=27)drawn.add(at(k),at(k+9),at(k+18),{layer:'movers',colour:[6,7,8].map(o=>Math.round(v[k+o]*255))});});}
   _uploads.clear();return eyeways(walker,drawn,CAMERA_NEAR);
  },
  // The byways of the small island (D036): the way through the stone passage and the glass house, the rock that takes only
@@ -434,7 +439,8 @@ with sync_playwright() as pw:
   assert abs(grid('look'))<.01;touch('touchEnd',at=t+2);settle(mobile)
   # A hand that grips the phone at its edge magnifies nothing, and a touch the system takes away does nothing.
   before,turns=actions(),grid('turns');t=time.time();touch('touchStart',4,560,t);mobile.wait_for_timeout(900);touch('touchEnd',at=t+.9)
-  touch('touchStart',195,650,t+1);touch('touchCancel',at=t+1.05);mobile.wait_for_timeout(400);assert (actions(),grid('turns'),grid('holdClicks'))==(before,turns,clicks) and mobile.evaluate('_fov')==68,mobile.evaluate('[_fov,nagi.grid]')
+  # Its time is taken as it lands: a time fixed beforehand is long past on a slow machine, and the finger would seem to have rested.
+  t=time.time();touch('touchStart',195,650,t);touch('touchCancel',at=t+.05);mobile.wait_for_timeout(400);assert (actions(),grid('turns'),grid('holdClicks'))==(before,turns,clicks) and mobile.evaluate('_fov')==68,mobile.evaluate('[_fov,nagi.grid]')
   # Held press, then a long look: it eases into 45 degrees and only the eyes move; sliding up as well does not walk.
   turns,clicks,before=grid('turns'),grid('holdClicks'),actions()
   t=time.time();touch('touchStart',100,700,t);mobile.wait_for_function(f'nagi.grid.holdClicks>{clicks}',timeout=15000)
@@ -447,7 +453,7 @@ with sync_playwright() as pw:
   # Two quick flicks up in a row: the second lands mid-step and is kept, so both step.
   before=actions()
   t=time.time();touch('touchStart',195,700,t);touch('touchMove',195,640,t+.04);touch('touchEnd',at=t+.08)
-  touch('touchStart',195,700,t+.15);touch('touchMove',195,640,t+.19);touch('touchEnd',at=t+.23)
+  t=max(time.time(),t+.15);touch('touchStart',195,700,t);touch('touchMove',195,640,t+.04);touch('touchEnd',at=t+.08)
   mobile.wait_for_function(f'nagi.grid.steps+nagi.grid.bumps>={before+2}',timeout=15000);settle(mobile);assert actions()==before+2
   # The faint corner buttons side-step: a tap is one cell, facing unchanged; holding walks on cell by cell.
   for selector,inset in [('#side-left',0),('#side-right',1)]:
