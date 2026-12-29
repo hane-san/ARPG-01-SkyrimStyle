@@ -4,33 +4,15 @@
 const {DAWN_CELL:C,planAt,standAt,dawnGround,dawnSecrets,dawnMarks,dawnEver,dawnZone}=await import('./dawn-map.js'+new URL(import.meta.url).search);
 const {Mesh,hex,blend,tone,PAINT,LEAF,SHINE,PANEL}=await import('./bay-mesh.js'+new URL(import.meta.url).search);
 const {softly}=await import('./answers.js'+new URL(import.meta.url).search);
-const {sin,cos,abs,min,max,hypot,round,floor,PI,atan2,sqrt}=Math,TAU=PI*2,ROCK=7,CLOTH=8,HEADS=[[0,-1],[1,0],[0,1],[-1,0]],clamp=(v,a=0,b=1)=>max(a,min(b,v)),part=(v,a,b)=>softly((v-a)/(b-a)),mix=(a,b,t)=>a+(b-a)*t;
-// A turn about the upright, then a nod, then a lean, and a size.
-export const pose=(yaw,nod=0,lean=0,s=1,h=s)=>{const c=cos(yaw),d=sin(yaw),cp=cos(nod),sp=sin(nod),cr=cos(lean),sr=sin(lean);return [(c*cr+d*sr*sp)*s,sr*cp*s,(-d*cr+c*sr*sp)*s,(-c*sr+d*cr*sp)*h,cr*cp*h,(d*sr+c*cr*sp)*h,d*cp*s,-sp*s,c*cp*s];};
+const {HEADS,clamp,mix,part,pose,disc,both,createSpots}=await import('./spots.js'+new URL(import.meta.url).search);
+const {sin,cos,abs,min,max,hypot,round,floor,PI,atan2,sqrt}=Math,TAU=PI*2,ROCK=7,CLOTH=8;
 // The cells where something waits and the wood has to step back.
 export const dawnCleared=()=>new Set(dawnSecrets.map(s=>[s.i+HEADS[s.heading][0],s.j+HEADS[s.heading][1]]).filter(([i,j])=>'Tzkv'.includes(planAt(i,j))&&planAt(i,j)!==' ').map(c=>c.join()));
 
 export function buildDawnWonders(kit){
  const {answers,mesh,glow,cast,P,L,ground,WARM,COOL,ROSE,STAR,move,new1,star,wing,shisa,kuba,adan,tuft,bush,rockAt,rnd}=kit,{who,trail}=answers;
- const disc=(m,x,y,z,a,b=a,n=20)=>{const l=[];for(let k=0;k<n;k++){const t=-k/n*TAU;l.push([x+cos(t)*a,y,z+sin(t)*b]);}m.fan(l);return m;};
- const both=(m,l)=>{m.fan(l);m.fan([...l].reverse());return m;};
  const made=(build,n=1024)=>{const m=new1(n);build(m);return m;};
- // A place: its middle, its height, and everything given by how far to the right, how high, how far ahead.
- const spot=(i,j,h,f=0,s=0,y=null)=>{
-  const [fx,fz]=HEADS[h],rx=-fz,rz=fx,X=i*C+fx*f+rx*s,Z=j*C+fz*f+rz*s,Y=y??ground(X,Z),yaw=-h*PI/2;
-  const S={i,j,h,x:X,y:Y,z:Z,yaw,to:(u,v,w=0)=>[X+rx*u-fx*w,Y+v,Z+rz*u-fz*w],floor:(u,w)=>ground(X+rx*u-fx*w,Z+rz*u-fz*w)-Y,
-   // Stands still, in with everything else that does.
-   stand(build,layer='detail'){const m=mesh(X,Z,layer);m.at(X,Y,Z,yaw);build(m);m.end();return S;},
-   // Moves: draw(time,put) with put(right,up,toward,turn,nod,lean,size).
-   act(m,r,draw,range=95,shy=false){move(m,X,Y+1,Z,r,range,(t,dr)=>draw(t,(u,v,w,a=0,b=0,c=0,s=1,k=s)=>dr(shy?answers.aside(S.to(u,v,w)):S.to(u,v,w),pose(yaw+a,b,c,s,k))));return S;},
-   ember(r,light,range=95){answers.ember(X,Z,r,(t,put)=>light(t,(u,v,w,size,c,k)=>{const [a,b,d]=S.to(u,v,w);put(a,b,d,size,c,k);}),range);return S;},
-   answer:o=>answers.answer({x:X,z:Z,y:Y,place:S.id,...o}),
-   // Which way the walker is, seen from a point of the place, as a turn of something that faces the walker's cell.
-   toward(u=0,w=0){const [a,,b]=S.to(u,0,w);return who.x>1e5?0:((atan2(who.x-a,who.z-b)-yaw+PI*3)%TAU+TAU)%TAU-PI;},
-   away(u=0,w=0){const [a,,b]=S.to(u,0,w);return hypot(who.x-a,who.z-b);}};
-  return S;
- };
- const at=(id,f,s=0,y=null)=>{const q=dawnSecrets.find(v=>v.id===id);return Object.assign(spot(q.i,q.j,q.heading,f,s,y),{id});};
+ const {spot,at}=createSpots({cell:C,ground,answers,mesh,move,places:dawnSecrets});
  const floorOf=id=>{const q=dawnSecrets.find(v=>v.id===id);return standAt(q.i,q.j);};
  const GOLD=hex('ffd98a'),MOON=hex('fff1c4'),LEAFY=hex('c9ff9a'),SEA=hex('8fe6ff');
 
@@ -248,7 +230,7 @@ export function buildDawnWonders(kit){
   S.act(beast,6,(t,put)=>pair.forEach(([x,z,s],k)=>{const f=ride(k);if(f===null||f>.86)return;const u=f>.5?softly((f-.5)/.3):0,h=lift(f);put(x,(h*.7-.36+.30*sin(u*PI))*s+.04*sin(t*1.3+k),z-(1.0-u*1.3)*s,0,PI/2-.10+u*.75,0,s);}),80);
   S.act(tail,6,(t,put)=>pair.forEach(([x,z,s],k)=>{const f=ride(k);if(f===null||f<.70||f>.95)return;const q=(f-.70)/.25;put(x,(.52*sin(q*PI)-.12)*s,z-.3*s,0,-1.1+q*1.0,0,s*1.2);}),80);
   let gasp=[9,9];answers.each(()=>pair.forEach(([x,z],k)=>{const f=ride(k)??9;if(f>.13&&f<.5&&!(gasp[k]>.13&&gasp[k]<.5)){const [a,,b]=S.to(x,0,z);answers.say(['breath',k*5,.11-.03*k],{x:a,z:b});}gasp[k]=f;}));
-  S.ember(5,(t,put)=>pair.forEach(([x,z,s],k)=>{const f=ride(k);if(f===null)return;const q=(f-.13)*9;if(q>0&&q<1.3)for(let e=0;e<8;e++)put(x+(e%4-1.5)*.10*(1+q*2)*s,.25+q*1.1*s-.4*q*q,z+.35*s,7,hex('f2fdff'),(1-q/1.3)*.8);}),80);
+  S.ember(5,(t,put)=>pair.forEach(([x,z,s],k)=>{const f=ride(k);if(f===null)return;const q=(f-.13)*9;if(q>0&&q<1.6)for(let e=0;e<18;e++){const u=q-e*.014;if(u<=0||u>1.35)continue;const c=e*2.4,r=(.05+.46*u)*(.3+.7*((e*5)%9)/8)*s;put(x+cos(c)*r,.20+(1.35*u-.52*u*u)*(.62+.48*((e*7)%11)/10)*s,z+.35*s+sin(c)*r*.6,1.5+2.2*u,hex('f2fdff'),(1-u/1.35)*.34);}}),80);
  }
 
  roadside({...kit,spot,made,both});

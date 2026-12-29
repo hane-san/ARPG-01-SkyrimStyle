@@ -9,7 +9,7 @@
 // board    who speaks and what is said, facing the ride: here, and at each of its own stops
 // crossing the words in the mist on the way there (and on the way to its other stops)
 export const ISLANDS=Object.freeze([
- {id:'bay',create:'createBayStage',by:'ferry',files:['bay-map.js','bay-landmarks.js','bay-scenery.js','bay-music.js','bay.js'],
+ {id:'bay',create:'createBayStage',by:'ferry',files:['bay-map.js','bay-landmarks.js','bay-secrets.js','bay-roadside.js','bay-scenery.js','bay-music.js','bay.js'],
   crossing:{bay:['夕凪の湾へ','THE BAY OF EVENING CALM'],point:['夕凪の突端へ','TOYOSU POINT']},
   board:{bay:['銀いろの渡し舟','近い未来の、水びたしの街まで。\nもう一歩、前へ。'],
    'bay>island':['銀いろの渡し舟','凪の島へ帰る舟です。\nもう一歩、前へ。'],
@@ -39,4 +39,4 @@ export const ISLANDS=Object.freeze([
    credit:['dawn-credit','琉球の神話や歌、手わざから着想した架空の島です。実在の聖地や祭りを写したものではありません。']}}
 ].map(island=>Object.freeze(island)));
 // What the far islands share: fetched with the first of them, and put into the single file once.
-export const SHARED_FILES=Object.freeze(['bay-mesh.js','bay-render.js','bay-signs.js','stage.js','green-look.js','green-music.js']);
+export const SHARED_FILES=Object.freeze(['spots.js','bay-mesh.js','bay-render.js','bay-signs.js','stage.js','green-look.js','green-music.js']);

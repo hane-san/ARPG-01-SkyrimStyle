@@ -1,9 +1,6 @@
 """The fourth island (D031): the plank boat both ways, the first threads on foot, knots that say what they wait for, thirteen regions, music, map, book, the birth of an island, direct entry, single file and a day without wind."""
-from kit import FarIsland
-extra="""Object.assign(_farQA,{
- sung:()=>voices?.sung||0,quiet:()=>voices.sounding===0,answers:()=>[stage.answers.who.reduced,stage.answers.things.filter(t=>!t.light).every(t=>t.a===0),stage.answers.things.some(t=>t.light&&t.a>0),stage.answers.trail.length],
- // Where everything that moves within thirty metres is drawn at this moment.
- near(){const out=[];for(const m of stage.renderer.movers)if(Math.hypot(m.x-player.x,m.z-player.z)<30)m.place(reduced?0:time,(o,q)=>out.push([...o,...q].map(n=>n.toFixed(3)).join()));return out.join(';');},
+from kit import ANSWERS,FarIsland
+extra=ANSWERS+"""Object.assign(_farQA,{
  held:()=>stage.progress?.threads.filter(t=>t.held).map(t=>t.id)||[],next:()=>stage.progress,
  async signs(){const at=n=>import(new URL('dist/'+n,location.origin+'/').href),[s,p,m]=await Promise.all(['dawn-scenery.js','bay-signs.js','dawn-map.js'].map(at)),built=s.buildDawnScenery({amount:()=>1,next:()=>null}),out=p.paintBaySigns(built.signs,built.lightDirection,m.dawnWorld.height,true);return [out.dropped,out.count];}
 });

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {BAY_CELL,BAY_SIZE,BAY_ARRIVAL,BAY_LANDING,BAY_REGIONS,BRIDGE,bayDecks,bayFloods,bayHeight,bayOpen,bayPlaces,bayProps,bayReach,bayRegionAt,bayResidents,bayRoads,bayScenes,bayStep,bayWorld,baySurface,deckAt,shoreDistance} from '../dist/bay-map.js';
+import {BAY_CELL,BAY_SIZE,BAY_ARRIVAL,BAY_LANDING,BAY_REGIONS,BRIDGE,bayDecks,bayFloods,bayHeight,bayMarks,bayOpen,bayPlaces,bayProps,bayReach,bayRegionAt,bayResidents,bayRoads,bayScenes,baySecrets,bayStep,bayWorld,baySurface,deckAt,shoreDistance} from '../dist/bay-map.js';
 import {BAY_TRACKS} from '../dist/bay-music.js';
 import {TRACKS,parseMelody,trackEvents,degreeToMidi,RegionMusic} from '../dist/music.js';
 import {GridWalker} from '../dist/grid.js';
@@ -92,6 +92,29 @@ test('the second island is only fetched by the ferry, and the single file carrie
  // One line fetches any far island, and only by the name of the ride boarded (D032).
  assert.equal(island.match(/import\('\.\/'\+id\+'\.js'/g).length,1);assert.ok(!/import\('\.\/(bay|green|dawn|stage)/.test(island));
  assert.ok(!single.includes("import('./bay"));assert.ok(!/^export /m.test(single));
- for(const name of ['bay-map.js','bay-mesh.js','bay-landmarks.js','bay-scenery.js','bay-render.js','bay-signs.js','bay-music.js','bay.js'])assert.ok(single.includes(' bay['+JSON.stringify(name)+']='),name);
+ for(const name of ['bay-map.js','bay-mesh.js','bay-landmarks.js','bay-secrets.js','bay-roadside.js','bay-scenery.js','bay-render.js','bay-signs.js','bay-music.js','bay.js'])assert.ok(single.includes(' bay['+JSON.stringify(name)+']='),name);
  const credit=ISLANDS.find(i=>i.id==='bay').book.credit[1];assert.ok(credit.includes('国土数値情報（行政区域）')&&credit.includes('国土交通省'));assert.ok(single.includes(credit));
+});
+
+test('twenty-five places wait where a way ends, straight ahead of whoever comes in, and three small lamps point toward them (D047)',()=>{
+ assert.equal(baySecrets.length,25);for(const what of ['id','name','words'])assert.equal(new Set(baySecrets.map(s=>s[what])).size,25,what);
+ const TURN=[[0,-1],[1,0],[0,1],[-1,0]],ways=(i,j)=>TURN.filter(([a,b])=>bayStep(i,j,i+a,j+b)),key=(i,j)=>i+','+j;
+ for(const s of baySecrets){
+  assert.ok(has(s.i,s.j),s.id+' can be walked to');const open=ways(s.i,s.j),[a,b]=TURN[s.heading];assert.equal(open.length,1,s.id+' is where a way ends');
+  assert.deepEqual([open[0][0]+a,open[0][1]+b].map(Math.abs),[0,0],s.id+' is seen straight ahead on coming in');
+  const scene=bayScenes.find(q=>q.id==='secret:'+s.id);assert.ok(scene&&scene.words===s.words,s.id);
+  const ahead=[scene.i-s.i,scene.j-s.j],d=Math.hypot(...ahead)*BAY_CELL;assert.ok(ahead[0]*a+ahead[1]*b>.3&&d<scene.radius&&d+BAY_CELL>scene.radius,s.id+' is told where it is seen');assert.ok(s.words.split('\n').length<=2&&s.words.length<=44,s.id+' has too many words: '+s.words.length);
+  // No other scene speaks at the same spot, and nobody stands in the way.
+  assert.ok(!bayResidents.some(r=>r.i===s.i&&r.j===s.j),s.id);
+ }
+ assert.ok(bayMarks.length>=25&&bayMarks.length<=60,String(bayMarks.length));assert.equal(new Set(bayMarks.map(m=>m.id)).size,25,'every place has a mark');
+ for(const m of bayMarks){
+  const [a,b]=TURN[m.heading];assert.ok(bayStep(m.i,m.j,m.i+a,m.j+b),m.id+': the lamps point along a way');assert.ok(ways(m.i,m.j).length>=3,m.id+': only where ways part');
+  const s=baySecrets.find(q=>q.id===m.id),far=new Map([[key(s.i,s.j),0]]),queue=[[s.i,s.j]];for(const [i,j] of queue)for(const [c,d] of ways(i,j)){const k=key(i+c,j+d);if(!far.has(k)){far.set(k,far.get(key(i,j))+1);queue.push([i+c,j+d]);}}
+  assert.ok(far.get(key(m.i+a,m.j+b))<far.get(key(m.i,m.j)),m.id+': the way it points to is the nearer one');
+ }
+});
+
+test('nothing of what was met in the bay is stored, fetched or listed (D047)',async()=>{
+ for(const name of ['bay-secrets.js','bay-roadside.js','spots.js']){const text=await readFile(new URL('../dist/'+name,import.meta.url),'utf8');assert.ok(!/localStorage|sessionStorage|document\.|fetch\(|XMLHttpRequest/.test(text),name);}
 });

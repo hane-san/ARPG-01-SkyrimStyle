@@ -12,7 +12,7 @@ export function createBayStage({gl,reduced,GridWalker,visible}){
  const scenery=buildBayScenery();scenery.signs=paintBaySigns(scenery.signs,scenery.lightDirection,bayWorld.height);
  const renderer=createBayRenderer(gl,scenery,{reduced}),{shore}=scenery.map,SCALE=6;
  return createStage({
-  id:'bay',name:BAY_NAME,cell:BAY_CELL,size:BAY_SIZE,world:bayWorld,arrivals:{first:BAY_ARRIVAL,landing:BAY_LANDING},renderer,scenery,tracks:BAY_TRACKS,
+  id:'bay',reduced,name:BAY_NAME,cell:BAY_CELL,size:BAY_SIZE,world:bayWorld,arrivals:{first:BAY_ARRIVAL,landing:BAY_LANDING},renderer,scenery,tracks:BAY_TRACKS,
   regionAt:bayRegionAt,residents:bayResidents,scenes:bayScenes,places:bayPlaces,berths:new Map(bayProps.filter(p=>p.kind==='boat').map(p=>[p.i+','+p.j,p.to])),
   surfaceAt:baySurface,open:(i,j)=>bayOpen(i,j)?1:0,road:(i,j)=>bayRoads.has(i+','+j),waterReach:230,
   water:(i,j)=>shore(i,j)<-.05||bayFloods.some(f=>f.r?Math.hypot(i-f.i,j-f.j)<f.r:i>f.i0&&i<f.i1&&j>f.j0&&j<f.j1),

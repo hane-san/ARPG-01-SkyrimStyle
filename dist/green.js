@@ -12,7 +12,7 @@ export function createGreenStage({gl,reduced,GridWalker,visible}){
  const scenery=buildGreenScenery();scenery.signs=paintBaySigns(scenery.signs,scenery.lightDirection,greenWorld.height,true);
  const renderer=createBayRenderer(gl,scenery,{reduced,look:createGreenLook(scenery.waters)}),SCALE=8,{round}=Math;
  return createStage({
-  id:'green',name:GREEN_NAME,cell:GREEN_CELL,size:GREEN_SIZE,world:greenWorld,arrivals:{first:GREEN_ARRIVAL},renderer,scenery,tracks:GREEN_TRACKS,
+  id:'green',reduced,name:GREEN_NAME,cell:GREEN_CELL,size:GREEN_SIZE,world:greenWorld,arrivals:{first:GREEN_ARRIVAL},renderer,scenery,tracks:GREEN_TRACKS,
   moodNumbers:['west','east','banks','towers','scales','cover','rain','snow','petals','leaves','motes','aurora','damp'],
   regionAt:greenRegionAt,residents:greenResidents,scenes:greenScenes,places:greenPlaces,berths:new Map(greenProps.filter(p=>p.to).map(p=>[p.i+','+p.j,p.to])),
   surfaceAt:greenSurface,open:(i,j)=>greenOpen(i,j)?1:0,road:greenRoad,waterReach:15,
