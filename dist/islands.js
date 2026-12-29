@@ -28,7 +28,7 @@ export const ISLANDS=Object.freeze([
   book:{out:'古いバスで\n緑雨の台へ',home:'古いバスで、凪の島へ帰る',whole:'台地',
    note:'番号の棟と十九の公園、12の季節。歩くにつれて空と音楽が変わります。右上の矢印は北。',
    credit:['green-credit','棟と道は © OpenStreetMap contributors（ODbL）と Overture Maps、西の山は公開の標高データ、地面と木と車は国土地理院の標高タイルと空中写真を加工。景色は空想です。']}},
- {id:'dawn',create:'createDawnStage',by:'sail',files:['dawn-map.js','dawn-land.js','dawn-folk.js','dawn-myth.js','dawn-scenery.js','dawn-look.js','dawn-music.js','dawn.js'],
+ {id:'dawn',create:'createDawnStage',by:'sail',files:['dawn-map.js','dawn-land.js','dawn-folk.js','dawn-myth.js','dawn-wonders.js','dawn-scenery.js','dawn-look.js','dawn-music.js','dawn.js'],
   crossing:{dawn:['明けもどろの島へ','THE ISLAND OF THE DAWN FLOWER']},
   board:{dawn:['ひとつ帆の舟','南の海の、神さまの島まで。\nもう一歩、前へ。'],
    'dawn>island':['ひとつ帆の舟','凪の島へ帰る舟です。\nもう一歩、前へ。']},

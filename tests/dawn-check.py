@@ -1,6 +1,9 @@
 """The fourth island (D031): the plank boat both ways, the first threads on foot, knots that say what they wait for, thirteen regions, music, map, book, the birth of an island, direct entry, single file and a day without wind."""
 from kit import FarIsland
 extra="""Object.assign(_farQA,{
+ sung:()=>voices?.sung||0,quiet:()=>voices.sounding===0,answers:()=>[stage.answers.who.reduced,stage.answers.things.filter(t=>!t.light).every(t=>t.a===0),stage.answers.things.some(t=>t.light&&t.a>0),stage.answers.trail.length],
+ // Where everything that moves within thirty metres is drawn at this moment.
+ near(){const out=[];for(const m of stage.renderer.movers)if(Math.hypot(m.x-player.x,m.z-player.z)<30)m.place(reduced?0:time,(o,q)=>out.push([...o,...q].map(n=>n.toFixed(3)).join()));return out.join(';');},
  held:()=>stage.progress?.threads.filter(t=>t.held).map(t=>t.id)||[],next:()=>stage.progress,
  async signs(){const at=n=>import(new URL('dist/'+n,location.origin+'/').href),[s,p,m]=await Promise.all(['dawn-scenery.js','bay-signs.js','dawn-map.js'].map(at)),built=s.buildDawnScenery({amount:()=>1,next:()=>null}),out=p.paintBaySigns(built.signs,built.lightDirection,m.dawnWorld.height,true);return [out.dropped,out.count];}
 });
@@ -72,6 +75,25 @@ with FarIsland('dawn',extra) as far:
    peaks=far.music(page,13)
    assert not page._errors,page._errors;page.context.close()
 
+  elif part=='secrets':
+   # On foot to three places where a way ends (D046): the words, the sounds, what moves, and what a quiet screen leaves still.
+   page=open_page('?stage=dawn');page.locator('#begin').click();assert page.evaluate('nagi.stage')=='dawn'
+   opened="async()=>{const m=await import(new URL('dist/dawn-map.js?reload='+nagiBoot,location.origin+'/').href);m.dawnHold(...m.dawnGoals.map(g=>g.id));}";page.evaluate(opened)
+   been=0
+   for id,cells,heading,say,most in (('frogs',[(14,34),(15,34)],1,'きこえなくなったら',4),('run',[(37,13),(37,14)],2,'だれが、いつ',6),('sanshin',[(39,54),(39,53)],0,None,6)):
+    (i,j),(a,b)=cells;page.evaluate('([i,j,h])=>_farQA.go(i,j,h)',[i,j,heading]);before=page.evaluate('_farQA.sung()');walk(page,cells[1:]);assert page.evaluate('[nagi.grid.i,nagi.grid.j]')==[a,b],id
+    if say:words(page,say)
+    page.wait_for_function(f'_farQA.sung()>={before+most}',timeout=30000);first=page.evaluate('_farQA.near()');look(page,18,5000,name=id);page.wait_for_timeout(700);assert page.evaluate('_farQA.near()')!=first,id+' stands still';been+=1
+   # Sounds end: nothing keeps ringing once one has gone.
+   page.evaluate('_farQA.go(32,58,0)');page.wait_for_function('_farQA.quiet()',timeout=30000);assert been==3
+   # A step on the star sand stays for a while as light.
+   page.evaluate('_farQA.go(20,4,1)');walk(page,[(21,4),(22,4),(23,4)]);assert page.evaluate('_farQA.answers()[3]')>=2;look(page,18,5000,name='sand')
+   assert not page._errors,page._errors;page.context.close()
+   page=open_page('?stage=dawn',reduced=True);page.locator('#begin').click();page.evaluate(opened);page.evaluate('_farQA.go(37,14,2)');page.wait_for_timeout(2500)
+   assert page.evaluate('_farQA.answers()')[:3]==[True,True,True]
+   still=page.evaluate('_farQA.near()');page.wait_for_timeout(500);assert page.evaluate('_farQA.near()')==still,'something moves although it was asked not to';painted(page)
+   assert not page._errors,page._errors;page.context.close()
+
   else:
    # 7. A phone: straight to the island, by flicks, nothing over the edge, and no picture hidden behind the screen's lower half.
    page=open_page('?stage=dawn',(390,844),mobile=True);page.locator('#begin').tap();assert page.evaluate('nagi.stage')=='dawn'
@@ -101,5 +123,6 @@ with FarIsland('dawn',extra) as far:
    page.context.close()
 if part=='ride':print('fourth island: the plank boat both ways, a word with the boatman, map, book and the way on by bus passed',far.pictures)
 elif part=='threads':print('fourth island: a knot that says what it waits for, the first threads on foot, all seven, the bridge, the birth and the way down passed')
+elif part=='secrets':print('fourth island: three hidden places on foot, their sounds, footprints of light, and stillness for whoever asked for it passed',far.pictures)
 elif part=='regions':print('fourth island: pictures, 13 regions with their music, and the cape before and after its morning passed',peaks,far.pictures)
 else:print('fourth island on a phone: direct entry, flicks, the book, the single file, free mode and a day without wind passed')

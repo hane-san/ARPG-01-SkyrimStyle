@@ -253,7 +253,7 @@ export function createBayRenderer(gl,world,{reduced=false,look={}}={}){
  const started=Object.entries(sources).map(([name,pair])=>[name,start(...pair)]),programs=Object.fromEntries(started.map(([name,q])=>[name,finish(q)])),{water,sky,glows,sheer,signs}=programs;
  const upload=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);return b;};
  const [chunks,movers,people]=[built.chunks,built.movers,built.people].map(list=>list.map(b=>({...b,buffer:upload(b.data),data:null})));
- const glowBuffer=upload(world.glows),glowCount=world.glows.length/8,sheerBuffer=upload(world.sheer.data),sheerCount=world.sheer.count;
+ const glowBuffer=upload(world.glows),glowCount=world.glows.length/8,embers=world.embers||[],live={at:0,data:new Float32Array(256*8),buffer:embers.length?gl.createBuffer():null},sheerBuffer=upload(world.sheer.data),sheerCount=world.sheer.count;
  const quad=upload(new Float32Array([-1,-1,3,-1,-1,3]));
  const W=3400,waters=look.waters||new Float32Array([-W,0,-W,W,0,-W,W,0,W,-W,0,-W,W,0,W,-W,0,W].map((v,k)=>k%3===0?v+390:k%3===2?v+350:v)),waterBuffer=upload(waters);
  const texture=(w,h,data,wrap=gl.CLAMP_TO_EDGE)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,data);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrap);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t;};
@@ -297,10 +297,15 @@ export function createBayRenderer(gl,world,{reduced=false,look={}}={}){
    for(const p of near.people)if(has(p,material)){const c=cos(p.angle),s=sin(p.angle);turnMatrix.set([c,0,-s,0,1,0,s,0,c]);put(p,p.offset,turnMatrix);}
   }
  }
+ // Lights that come and go or wander (D046) are written afresh for every picture; the lamps lie on the card for good.
+ const spark=(x,y,z,size,[r,g,b],k)=>{if(k>.01&&live.at<256){live.data.set([x,y,z,size,r*k,g*k,b*k,0],live.at*8);live.at++;}};
  function drawGlows(view,mood,time,flip,h){
-  gl.useProgram(glows.p);attributes([glows.a.aP,glows.a.aC]);gl.bindBuffer(gl.ARRAY_BUFFER,glowBuffer);gl.vertexAttribPointer(glows.a.aP,4,gl.FLOAT,false,32,0);gl.vertexAttribPointer(glows.a.aC,4,gl.FLOAT,false,32,16);
+  gl.useProgram(glows.p);attributes([glows.a.aP,glows.a.aC]);const points=buffer=>{gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.vertexAttribPointer(glows.a.aP,4,gl.FLOAT,false,32,0);gl.vertexAttribPointer(glows.a.aC,4,gl.FLOAT,false,32,16);};points(glowBuffer);
   gl.uniformMatrix4fv(glows.u.uVP,false,flip<0?view.mirrorVP:view.vp);gl.uniform3f(glows.u.uEye,view.x,view.y,view.z);gl.uniform1f(glows.u.uTime,reduced?0:time);gl.uniform1f(glows.u.uPixels,h*view.zoom/view.tangent*.5);gl.uniform1f(glows.u.uMirror,flip);gl.uniform1f(glows.u.uLamps,mood.lamps);
-  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_COLOR);gl.depthMask(false);gl.drawArrays(gl.POINTS,0,glowCount);stats.calls++;gl.depthMask(true);gl.disable(gl.BLEND);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_COLOR);gl.depthMask(false);gl.drawArrays(gl.POINTS,0,glowCount);stats.calls++;
+  live.at=0;if(live.buffer)for(const e of embers)if(view.visible(e,e.range))e.light(reduced?0:time,spark);
+  if(live.at){points(live.buffer);gl.bufferData(gl.ARRAY_BUFFER,live.data.subarray(0,live.at*8),gl.DYNAMIC_DRAW);gl.drawArrays(gl.POINTS,0,live.at);stats.calls++;}
+  gl.depthMask(true);gl.disable(gl.BLEND);
  }
  return {
   stats,chunks,people,movers,mirror,

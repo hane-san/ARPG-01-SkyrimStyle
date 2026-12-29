@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {DAWN_CELL,DAWN_SIZE,DAWN_ARRIVAL,CROWN,HEAVEN,planAt,wayAt,dawnReach,dawnWorld,dawnOpen,dawnEver,dawnStep,dawnHeight,dawnHeld,dawnCount,dawnHold,dawnForget,dawnTouch,dawnNext,dawnShut,dawnTrail,dawnGoals,dawnThreads,dawnGates,dawnWays,dawnResidents,dawnRegions,dawnRegionAt,dawnPlaces,dawnScenes,dawnSurface,dawnZone} from '../dist/dawn-map.js';
+import {DAWN_CELL,DAWN_SIZE,DAWN_ARRIVAL,CROWN,HEAVEN,planAt,wayAt,dawnReach,dawnWorld,dawnOpen,dawnEver,dawnStep,dawnHeight,dawnHeld,dawnCount,dawnHold,dawnForget,dawnTouch,dawnNext,dawnShut,dawnTrail,dawnGoals,dawnThreads,dawnGates,dawnWays,dawnResidents,dawnRegions,dawnRegionAt,dawnPlaces,dawnScenes,dawnSurface,dawnZone,dawnSecrets,dawnMarks,dawnEverStep} from '../dist/dawn-map.js';
 import {DAWN_TRACKS} from '../dist/dawn-music.js';
 import {dawnTales} from '../dist/dawn-myth.js';
 import {readBars,chordLine,GREEN_TRACKS} from '../dist/green-music.js';
@@ -130,4 +130,30 @@ test('the island is only fetched by the plank boat, says it is imagined, stores 
  assert.equal(island.match(/import\('\.\/'\+id\+'\.js'/g).length,1);assert.ok(!single.includes("import('./dawn"));
  for(const [k,name] of names.entries()){assert.equal(single.split(' bay['+JSON.stringify(name)+']=').length,2,name+' once');assert.ok(!/localStorage|sessionStorage|document\.cookie|fetch\(/.test(parts[k]),name);}
  assert.ok(shown.includes('琉球の神話')&&shown.includes('架空の島')&&shown.includes('実在の聖地'));assert.ok(single.includes(shown));
+});
+
+test('twenty-three places wait where a way ends, straight ahead of whoever comes in, and white shells point toward them (D046)',()=>{
+ assert.equal(dawnSecrets.length,23);assert.equal(new Set(dawnSecrets.map(s=>s.id)).size,23);assert.equal(new Set(dawnSecrets.map(s=>s.name)).size,23);
+ const TURN=[[0,-1],[1,0],[0,1],[-1,0]],ways=(i,j)=>SIDES.filter(([a,b])=>dawnEverStep(i,j,i+a,j+b));
+ for(const s of dawnSecrets){
+  assert.ok(has(s.i,s.j),s.id+' can be walked to');const open=ways(s.i,s.j),[a,b]=TURN[s.heading];assert.equal(open.length,1,s.id+' is where a way ends');
+  assert.deepEqual([open[0][0]+a,open[0][1]+b].map(Math.abs),[0,0],s.id+' is seen straight ahead on coming in');
+  const scene=dawnScenes.find(q=>q.id==='secret:'+s.id);assert.ok(scene&&scene.words===s.words,s.id);
+  // Words come to whoever looks at the thing, from the last cell only: the middle of a scene is ahead of the walker.
+  const ahead=[scene.i-s.i,scene.j-s.j],d=Math.hypot(...ahead)*DAWN_CELL;assert.ok(ahead[0]*a+ahead[1]*b>.3&&d<scene.radius&&d+DAWN_CELL>scene.radius,s.id+' is told where it is seen');assert.ok(s.words.split('\n').length<=2&&s.words.length<=44,s.id+' has too many words: '+s.words.length);
+  assert.ok(!dawnGoals.some(g=>g.i===s.i&&g.j===s.j),s.id+' is not one of the threads');
+ }
+ assert.ok(dawnMarks.length>=15&&dawnMarks.length<=46,String(dawnMarks.length));
+ for(const m of dawnMarks){
+  const [a,b]=TURN[m.heading];assert.ok(dawnEverStep(m.i,m.j,m.i+a,m.j+b),m.id+': the shells point along a way');assert.ok(ways(m.i,m.j).length>=3,m.id+': only where ways part');
+  // From there on, the way it points to is the shorter one.
+  const s=dawnSecrets.find(q=>q.id===m.id),far=new Map([[key(s.i,s.j),0]]),queue=[[s.i,s.j]];for(const [i,j] of queue)for(const [c,d] of ways(i,j)){const k=key(i+c,j+d);if(!far.has(k)){far.set(k,far.get(key(i,j))+1);queue.push([i+c,j+d]);}}
+  assert.equal(far.get(key(m.i+a,m.j+b)),far.get(key(m.i,m.j))-1,m.id+' is that way');
+ }
+});
+
+test('the orange thread really opens the way from the castle to the field of stars',()=>{
+ dawnForget();const held=new Set();for(const g of dawnGoals){held.add(g.id);if(g.id==='orange')break;}
+ const reach=dawnReach(held);assert.ok(reach.has(key(13,16))&&reach.has(key(13,15))&&reach.has(key(13,14)),'one walks straight through the north gate');
+ assert.ok(dawnStep(13,16,13,15)===false,'and before that it is shut');dawnHold(...held);assert.ok(dawnStep(13,16,13,15)&&dawnStep(13,15,13,14));dawnForget();
 });

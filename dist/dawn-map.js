@@ -22,7 +22,7 @@ const PLAN=`
    ~~~~~ TTTTgTggggggggggggTzgzgggzgzgzxxxxoloxxoooxxxx
   ~~~~~TTTTTTgTTTggggggggTTTzgggzgggzgzxxxxooxoooloxxxxT
  ~~~~~TTTTTCCcCCTTTTTTTTTTTTzzzzzzgzzzzxxxxxoxoxoooxxxxT
-~~~~~CCCCCCCcCCCCTTTTTTTTTTTTTTTT..TTTTxxooooxoxxxoxxxxT
+~~~~~CCCCCCCCcCCCTTTTTTTTTTTTTTTT..TTTTxxooooxoxxxoxxxxT
 ~~~~CCcccccccccccCCTTTTTTTTTTTTTT.TT TTxxoloooooooooxxxT
 ~~~~CcccCCccCCccccCTTTTTTTTTTTT  .   TTxxolooxxolllooAAAAAAAAAAAAAAAAAAA
 ~~~CCcccCHHHCcccccCTTT           .   TTxxoooxoooolloxAAAAAaaaaaAAAAAAAAA
@@ -248,7 +248,7 @@ export const dawnResidents=Object.freeze([
  person('umi','舟守のウミ',34,59,'boatman',['ようこそ、明けもどろの島へ。\n白い鳥のまわるところが、次の道さ。','浜の足あとは、ふたりぶん。\nアマミチューと、シルミチューさ。','糸が七本そろうと、\n空に橋がかかるんだとさ。','日がのぼるのは、東の岬。\nぐるっと、ひとまわりだねえ。'],PI*.1),
  person('kana','機織りのカナ',25,46,'weaver',['かまどの火はね、\nニライカナイから、もらったのよ。','舟に乗る弟に、手ぬぐいを一枚。\n鳥になって、ついて行くから。']),
  person('sanra','三線ひきのサンラー',39,46,'sanshin',['五つの音で、だいたい足りる。\nあとの二つは、海が鳴らすさ。','チャンプルーな曲だって？\nほめ言葉だねえ。']),
- person('nabi','石垣のナビおばあ',25,53,'granny',['道がつきあたったら、右も左も見る。\n石敢當が、わらっているよ。','急がなくていいさあ。\nお日さまも、歩いてのぼる。']),
+ person('nabi','石垣のナビおばあ',25,53,'granny',['道がつきあたったら、右も左も見る。\n石敢當が、わらっているよ。','白い貝が三つ、ならんでいたらね。\nその先に、なにか待ってるさあ。','急がなくていいさあ。\nお日さまも、歩いてのぼる。']),
  person('taru','しおまねきのタルー',15,57,'child',['カニが、手まねきしてる。\n「あっちだよ」だって。','木の足のあいだは、\n魚の子の、学校なんだ。'],PI*.5),
  person('uto','糸うみのウト',10,37,'thread',['五つの穂は、海のむこうから\n白い壺で、流れてきたんだと。','芭蕉は、三年待って一反。\n糸は、つなぐところがいちばん強い。','黄いろは、福木の皮の色。\nお日さまの、うつし身さ。']),
  person('kiji','キジムナー',34,31,'kijimuna',['魚の目玉、もってない？\n左がわのが、いいんだけど。','タコの話は、しないで。\n……いま、しなかった？','アマミチューは、この木へおりた。\nおれ、見てたもん。','根っこの橋、\nおれが、よーく言っといた。']),
@@ -332,6 +332,34 @@ export const dawnPlaces=Object.freeze([
  ['星砂の浜','THE SHORE OF STAR SAND',18,4,8],['すすきの迷い野','THE FIELD THAT LOSES ITS WAY',29,9,7],['ひかりの池','THE SHINING POOLS',44,17,7],['ねむる日の間','THE ROOM OF THE SLEEPING SUN',60,28,7],['日を待つ端','THE EDGE THAT WAITS FOR THE SUN',65,48,6],
  ['天の浮き島','THE ISLE OF HEAVEN',79,51,8],['庭のまえ','BEFORE THE GARDEN',47,51,6]
 ].map(([name,en,i,j,r])=>Object.freeze([name,en,i*C,j*C,r])));
+// ---- What waits where a way ends (D046) ----
+// [id, cell, the way one looks on arriving, name, words]. They are found by wandering: nothing lists, counts or stores them.
+// Beasts and flowers are those of the southern islands; what they do here is made up. docs/dawn-island.md keeps the two apart.
+export const dawnSecrets=Object.freeze([
+ ['well',27,7,0,'星をくむ井戸','じっとしていると、\n底のほうから、のぼってくる。'],
+ ['moon',27,5,1,'三日月のねどこ','まんまるになる夢を、\n見ているところ。'],
+ ['robe',37,7,2,'天の衣','風のない夜も、\nこれだけは、帰りたがる。'],
+ ['run',37,14,2,'星ころがし','だれが、いつ、つくったのか。\n星だけが、遊びかたを知っている。'],
+ ['harp',52,18,1,'石の琴','一寸のびるのに、百年。\n一曲ぶんの、しずくの列。'],
+ ['hands',45,19,3,'手のあと','大きいのと、すこし小さいの。\nあとは、かぞえきれない。'],
+ ['bats',51,19,2,'さかさの寝室','みんな、天井に立っている。\nさかさまなのは、こちらのほう。'],
+ ['pools',45,13,2,'ひかる水たまり','うごかなければ、\n光のほうから、輪になる。'],
+ ['eels',67,27,2,'砂のなかのひとたち','足音がすると、ひっこむ。\n足音がやむと、相談がはじまる。'],
+ ['clam',66,28,1,'ねぼけ貝','いそぐ人には、ただの岩。\n待つ人には、灯台。'],
+ ['gold',9,34,3,'黄金のさなぎ','金いろの部屋で、\n羽の折りかたを、考えている。'],
+ ['frogs',15,34,1,'かえるの楽隊','きこえなくなったら、\nあなたのせい。'],
+ ['drops',18,37,1,'しずくの階段','ひとつぶの雨が、\n遠まわりを、楽しんでいる。'],
+ ['ox',8,42,0,'水牛と白鷺','のせるほうも、のるほうも、\nなにも、きめていない。'],
+ ['pair',34,41,3,'ほたるの間','ばらばらの光が、\nむかしのことを、思いだす。'],
+ ['giant',40,41,2,'巨人の足あと','天を、もちあげたとき、\nここで、ふんばった。'],
+ ['fisher',26,36,1,'火の色の鳥','雨のまえに、よくうたう。\nうたい終わると、水へ。'],
+ ['peek',27,37,3,'だれかいる','見ているのは、\nこちらのほうだけ、でもない。'],
+ ['mushrooms',32,37,1,'ひかるきのこ','ひとつ灯ると、\nとなりも、ねていられない。'],
+ ['sanshin',39,53,0,'ひとりでに鳴る三線','弾いている人は、\nとっくに、夕ごはん。'],
+ ['floats',38,55,1,'浮き玉','なかに入っているのは、\n遠い海の、ひと息ぶん。'],
+ ['conches',18,63,0,'貝の道','北へ渡るのを、待っている。\n二千年ほど、風まち。'],
+ ['dugong',13,64,3,'海のひと','息をしに、あがってくる。\nこちらも、息をとめて待つ。']
+].map(([id,i,j,heading,name,words])=>Object.freeze({id,i,j,heading,name,words})));
 const scene=(id,i,j,radius,name,words)=>Object.freeze({id,i,j,radius,name,words});
 export const dawnScenes=Object.freeze([
  scene('dawn:village',32,54,40,'赤い屋根','屋根の獅子は、二匹でひとつ。\n口をあけたのと、とじたのと。'),
@@ -356,5 +384,19 @@ export const dawnScenes=Object.freeze([
  scene('dawn:dragon',60,22,40,'紫の竜','ひげの先まで、\n潮のゆれに、まかせている。'),
  scene('dawn:garden',47,48,20,'ひらかない庭','ここから先は、神さまの庭。\nおじぎをして、引きかえす。'),
  scene('dawn:spear',79,53,20,'アマミチューとシルミチュー','天の槍矛で、海をかきまぜる。\nはじめの日と、おなじ手つきで。'),
- scene('dawn:below',79,57,60,'島のかたち','歩いた道が、ぜんぶ見える。\n糸のように、ひとつづき。')
+ scene('dawn:below',79,57,60,'島のかたち','歩いた道が、ぜんぶ見える。\n糸のように、ひとつづき。'),
+ ...dawnSecrets.map(q=>scene('secret:'+q.id,q.i+[0,.5,0,-.5][q.heading],q.j+[-.5,0,.5,0][q.heading],5,q.name,q.words))
 ]);
+
+// ---- Three white shells in a row, where the way to one of the places that wait turns off (D046) ----
+// `heading` is the way to go on, `seen` the way one is walking when one comes to them.
+const TURNS=[[0,-1],[1,0],[0,1],[-1,0]];
+export const dawnMarks=Object.freeze((()=>{
+ const back=new Map([[key(DAWN_ARRIVAL.i,DAWN_ARRIVAL.j),null]]),queue=[[DAWN_ARRIVAL.i,DAWN_ARRIVAL.j]],marks=[],used=new Set();
+ for(const [i,j] of queue)for(const [a,b] of SIDES){const k=key(i+a,j+b);if(!back.has(k)&&dawnEverStep(i,j,i+a,j+b)){back.set(k,[i,j]);queue.push([i+a,j+b]);}}
+ for(const s of dawnSecrets){
+  const line=[[s.i,s.j]];while(line.length<12){const next=back.get(key(...line[line.length-1]));if(!next)break;line.push(next);}
+  for(let n=1,last=-9,made=0;n<line.length&&made<2;n++){const [i,j]=line[n],[a,b]=line[n-1],[c,d]=line[n+1]||[2*i-a,2*j-b],ways=TURNS.filter(([x,y])=>dawnEverStep(i,j,i+x,j+y)).length;if(ways<3||n-last<4||wayAt(i,j)||used.has(key(i,j)))continue;last=n;made++;used.add(key(i,j));marks.push(Object.freeze({id:s.id,i,j,heading:TURNS.findIndex(([x,y])=>i+x===a&&j+y===b),seen:TURNS.findIndex(([x,y])=>c+x===i&&d+y===j)}));}
+ }
+ return marks;
+})());

@@ -6,7 +6,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
 # The parts of each far island's check. They need nothing from one another, so each has its own server and browser.
-FAR={'dawn':('threads','phone','ride','regions'),'green':('phone','regions','ride'),'bay':('voyage','phone')}
+FAR={'dawn':('threads','phone','ride','regions','secrets'),'green':('phone','regions','ride'),'bay':('voyage','phone')}
 # What tests/browser-check.py runs beside its own part, the longest first.
 ENTRY=[('upright',['upright-check.py']),*[(f'{name} {part}',[f'{name}-check.py',part]) for name,parts in FAR.items() for part in parts],('tune',['tune-check.py']),('rename',['rename-check.py'])]
 
@@ -114,8 +114,8 @@ class FarIsland:
   try:self.browser.close()
   finally:self.playwright.__exit__(kind,error,trace)
   print(f'   {self.name} {self.part}: '+', '.join(f'{name} {s:.0f} s' for name,s in self.spent.most_common(4))+f' of {time.monotonic()-self.since:.0f} s',flush=True);return False
- def open_page(self,query='',size=(330,440),path='',mobile=False,block=False):
-  context=self.browser.new_context(viewport={'width':size[0],'height':size[1]},has_touch=mobile,is_mobile=mobile);page=context.new_page();page._errors=[];page._asked=[]
+ def open_page(self,query='',size=(330,440),path='',mobile=False,block=False,reduced=False):
+  context=self.browser.new_context(viewport={'width':size[0],'height':size[1]},has_touch=mobile,is_mobile=mobile,reduced_motion='reduce' if reduced else 'no-preference');page=context.new_page();page._errors=[];page._asked=[]
   page.on('pageerror',lambda e:page._errors.append(str(e)));page.on('request',lambda r:page._asked.append(r.url))
   add_code(page,self.probe)
   if block:page.route(f'**/dist/{self.name}.js*',lambda route:route.abort())
