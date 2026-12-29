@@ -26,6 +26,7 @@ with FarIsland('green',ANSWERS+signs) as far:
 
    # 3. Map, book, and where the map comes from.
    label=page.evaluate("document.querySelector('#automap').getAttribute('aria-label')");assert '緑雨の台' in label,label
+   far.unfold(page,['バスの終点'],['凪の島へ'])
    page.keyboard.press('h');book=page.evaluate("[document.querySelector('#travel-book').open,document.querySelector('#book-description').textContent,document.querySelector('#take-bus').textContent,document.querySelector('#take-ferry').hidden,document.querySelector('#book-credit').hidden,document.querySelector('#green-credit').hidden]")
    assert book==[True,'バスの終点　／　曲「終点、相模の台」','古いバスで、凪の島へ帰る',True,True,False],book;page.keyboard.press('Escape')
 

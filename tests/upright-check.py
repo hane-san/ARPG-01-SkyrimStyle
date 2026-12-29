@@ -30,6 +30,10 @@ with sync_playwright() as pw:
  turn(page,390,844);page.wait_for_function("nagi.audioState==='suspended'");assert page.locator('#travel-book').is_visible()
  turn(page,844,390);page.keyboard.press('Escape');page.wait_for_timeout(400);assert page.evaluate("nagi.audioState")=='suspended' and cover(page)==asks
  turn(page,390,844);page.wait_for_function("nagi.audioState==='running'");assert not page.locator('#travel-book').is_visible()
+ # The unfolded map waits in the same way, and shows the same spot when the phone stands again (D049).
+ page.locator('#automap').tap();page.wait_for_function('!!nagi.grid.unfolded');seen=page.evaluate('nagi.grid.unfolded');turn(page,844,390);assert cover(page)==asks and not page.locator('#chart-sheet').is_visible()
+ turn(page,390,844);assert page.locator('#chart-sheet').is_visible() and page.evaluate('nagi.grid.unfolded')==seen and page.evaluate("nagi.audioState")=='suspended'
+ page.locator('#fold-chart').tap();page.wait_for_function("nagi.audioState==='running'")
  # 4. On the water: the crossing arrives, and the far shore waits for the phone to stand.
  page.locator('#open-book').tap();page.locator('#take-ferry').tap();page.wait_for_function('nagi.crossing');turn(page,844,390)
  page.wait_for_function("nagi.stage==='bay'&&!nagi.crossing&&nagi.audioState==='suspended'",timeout=60000);assert cover(page)==asks
@@ -49,6 +53,10 @@ with sync_playwright() as pw:
     still='[nagi.position,nagi.grid.steps,nagi.grid.turns,nagi.grid.bumps]';before=page.evaluate(still);page.mouse.click(left/2,size[1]*.8);page.mouse.click(size[0]-left/2,size[1]*.8);page.wait_for_timeout(500);assert page.evaluate(still)==before,size
     page.mouse.click(size[0]/2,size[1]*.8);page.wait_for_function(f'nagi.grid.steps+nagi.grid.bumps>{before[1]+before[3]}&&!nagi.grid.busy')
    page.keyboard.press('h');b=page.locator('#travel-book').bounding_box();assert b and b['x']>=left-1 and b['x']+b['width']<=left+width+1 and b['height']<=size[1],(size,b)
+   # The unfolded map keeps to the picture too, and its land takes most of the sheet (D049).
+   page.keyboard.press('m');b=page.locator('#chart-sheet').bounding_box();land=page.locator('#chart').bounding_box();assert b and b['x']>=left-1 and b['x']+b['width']<=left+width+1 and b['y']>=0 and b['y']+b['height']<=size[1] and land['height']>.38*b['height'] and land['width']>.9*b['width'],(size,b,land)
+   for part in ('#close-chart','#chart-whole','#chart-here','#fold-chart'):n=page.locator(part).bounding_box();assert n['height']>=44 and n['x']>=b['x'] and n['x']+n['width']<=b['x']+b['width'] and n['y']+n['height']<=b['y']+b['height'],(size,part,n,b)
+   page.keyboard.press('m');assert not page.locator('#chart-sheet').is_visible();page.keyboard.press('h')
    page.keyboard.press('h');assert not page.locator('#travel-book').is_visible() and page.evaluate('document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight')
   assert not page._errors,page._errors;page.context.close()
  browser.close()

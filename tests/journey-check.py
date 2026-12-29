@@ -173,6 +173,10 @@ with sync_playwright() as p:
         assert phone.locator('#travel-book').evaluate('(e)=>e.scrollTop') == 0, 'book opened below its heading'
         assert box['x'] >= left+side and box['x'] + box['width'] <= left+frame-side+1, (width,height,box)
         assert box['y'] >= top and box['y'] + box['height'] <= height-bottom+1, (width,height,box)
+        # What is pressed most is in view at once, without scrolling (D049).
+        for selector in ['#close-book','#sound-toggle','#subtitles-toggle','#resume-journey']:
+            rect = phone.locator(selector).bounding_box()
+            assert rect['y'] >= box['y'] and rect['y']+rect['height'] <= box['y']+box['height'], (width,height,selector,rect,box)
         for selector in ['#close-book','#sound-toggle','#subtitles-toggle','#resume-journey']:
             rect = phone.evaluate('''selector=>{const n=document.querySelector(selector);n.scrollIntoView({block:'nearest'});
                 const {x,y,width,height}=n.getBoundingClientRect();return {x,y,width,height,shown:n.checkVisibility()};}''', selector)

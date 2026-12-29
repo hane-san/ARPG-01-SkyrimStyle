@@ -94,7 +94,7 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 #automap[hidden],body:not(.playing) #automap{display:none}
 .reading #automap,.reading #map-arrow{opacity:0}
 /* D042: the arrow is laid over the map, so a turn moves this small thing alone. Its place comes from placeArrow in island.js. */
-#map-arrow{position:fixed;inset:0 auto auto 0;overflow:visible;pointer-events:none;will-change:transform;fill:#ffbb77;stroke:#18313c;stroke-width:var(--line,.16);stroke-linejoin:round}
+#map-arrow{position:fixed;inset:0 auto auto 0;overflow:visible;pointer-events:none;will-change:transform;fill:#ff8d57;stroke:#18313c;stroke-width:var(--line,.16);stroke-linejoin:round}
 #map-arrow[hidden],body:not(.playing) #map-arrow{display:none}
 
 /* Grid mode (D016): two faint side-step buttons in the bottom corners, for touch. A press is one cell sideways and
@@ -254,6 +254,52 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 .far-island #place{color:#fff8ea;text-shadow:0 0 14px #2a2350b3,0 1px 5px #241d48b3,0 0 2px #241d4899}
 .far-island #compass svg{stroke:#241d4899;stroke-width:2.2}
 
+/* D049: the travel book and the unfolded map are two sheets of one kind. On a touch screen they come up from the lower edge,
+   where the thumb is; what is pressed most stays at the foot, in view, while the rest scrolls behind it. */
+#travel-book{width:min(460px,calc(100*var(--vw) - 24px - var(--safe-left) - var(--safe-right)));padding:14px 24px 0;scroll-padding-bottom:150px}
+.book-heading{align-items:center;font:inherit;letter-spacing:0;color:var(--ink)}
+.book-heading h2,#book-title{margin:0;font-size:22px;font-weight:400;line-height:1.4;letter-spacing:.14em}
+.book-heading span::before{display:none}
+.book-close{margin-right:-10px;color:var(--sea);border-radius:12px}
+#book-description{margin:2px 0 12px}
+#book-threads{margin:0 0 10px}
+.book-rides{margin:0 0 12px}
+.book-controls{padding:10px 0 11px}
+.book-controls h3{margin-bottom:4px}
+.book-foot{position:sticky;bottom:0;margin:0 -24px;padding:10px 24px 18px;background:linear-gradient(#ecf2eee0,#e6efed 12px);border-top:1px solid var(--rule)}
+.book-preferences{margin:0 0 10px;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.book-preferences button{min-height:48px;background:#fbfcf6}
+#open-chart[hidden]{display:none}
+#open-chart{background:#dbe8ea;border-color:var(--sea)}
+#chart-sheet{width:calc(100*var(--vw) - 16px - var(--safe-left) - var(--safe-right));height:min(calc(100dvh - 68px - var(--safe-top) - var(--safe-bottom)),calc(192*var(--vw)));max-width:none;max-height:none;margin:auto;padding:10px 14px 14px;overflow:hidden;overscroll-behavior:contain;border:1px solid #fff9;border-radius:6px;background:linear-gradient(150deg,#f8f7ef,var(--mist) 55%,#e4eeed);color:var(--ink);box-shadow:0 24px 100px #243c3630}
+#chart-sheet[open]{display:flex;flex-direction:column;gap:9px;animation:book-in .24s ease}
+#chart-sheet::backdrop{background:#1a384961;backdrop-filter:blur(3px)}
+#chart-sheet[open]::backdrop{animation:veil-in .24s ease}
+#chart-sheet .book-heading{flex:none;padding-left:4px}
+#chart-island{display:block;font:500 10.5px/1.5 system-ui,sans-serif;letter-spacing:.1em;color:var(--sea)}
+#chart-title{font-size:18px;letter-spacing:.1em}
+#chart{position:relative;inset:auto;flex:1 1 0;min-height:0;width:100%;height:auto;border-radius:5px;background:#243b46;cursor:grab;touch-action:none}
+#chart:active{cursor:grabbing}
+#chart-legend{flex:none;display:flex;flex-wrap:wrap;gap:3px 15px;margin:0 4px;font:500 11px/1.5 system-ui,sans-serif;color:#354f59}
+#chart-legend span::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:#fff2ce;box-shadow:0 0 0 1.4px #22343c}
+#chart-legend .islander::before{background:#e79ab6}
+#chart-legend .walked::before{width:11px;height:11px;border-radius:2px;vertical-align:-1px;background:#f0c58c}
+#chart-legend .home::before{background:#92b7bc}
+#chart-legend .next::before{background:radial-gradient(circle,#c98 0 2px,#fff 2.4px)}
+.chart-moves,.chart-small{flex:none;display:flex;gap:7px}
+.chart-moves button,.chart-small button{flex:1 1 0;min-width:0;min-height:44px;padding:4px;border:1px solid #52718070;border-radius:3px;background:#fbfcf6;color:var(--ink);font:500 12px/1.4 system-ui,sans-serif;letter-spacing:.03em}
+#chart-farther,#chart-nearer{flex:0 0 52px;font-size:21px}
+.chart-small{align-items:center}
+.chart-small span{flex:none;margin:0 3px 0 4px;font:500 11.5px/1.4 system-ui,sans-serif;color:#354f59}
+.chart-small button[aria-pressed=true]{background:#d6e4e7;border-color:#4d707d;font-weight:600}
+#fold-chart{flex:none;width:100%;min-width:0;min-height:50px;border:1px solid #ffffff85;border-radius:3px;background:var(--sea);color:#fffdf3}
+#fold-chart:active{background:#213f4d}
+.touch-ui #travel-book,.touch-ui #chart-sheet{margin-bottom:calc(var(--safe-bottom) + 8px);border-radius:16px}
+@media(max-width:360px),(max-height:480px){#travel-book{padding-inline:16px}.book-foot{margin-inline:-16px;padding-inline:16px}.book-preferences{gap:5px}.book-preferences button{padding-inline:0;font-size:11.5px;letter-spacing:0}.book-controls .moves dd{font-size:11.5px}}
+@media(max-height:600px){.book-foot{padding-block:7px 9px}.book-preferences{margin-bottom:6px}.book-preferences button{min-height:44px}#resume-journey{min-height:44px;padding-block:6px}#chart-sheet{height:calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom));gap:6px;padding-block:6px 9px}#chart-legend{display:none}#fold-chart{min-height:44px;padding-block:6px}}
+@media(prefers-reduced-motion:reduce){#chart-sheet[open],#chart-sheet[open]::backdrop{animation:none}}
+.reading #map-arrow,.reading #automap{pointer-events:none}
+
 /* D034: a screen too low for the picture (a phone on its side, above all) shows this page instead, and the walk rests. The
    same query stands in island.js. */
 #upright{display:none;position:fixed;inset:0;z-index:50;place-content:center;justify-items:center;gap:10px;padding:0 24px;text-align:center;color:var(--ink);background:linear-gradient(#f2f4ea,#dfe8e4)}
@@ -266,7 +312,7 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 @media(orientation:landscape) and (max-height:479px){
  body{width:100%;transform:none}
  #upright{display:grid}
- #arrival,#travel-book,#travel-book::backdrop{visibility:hidden;transition:none}
+ #arrival,#travel-book,#travel-book::backdrop,#chart-sheet,#chart-sheet::backdrop{visibility:hidden;transition:none}
 }
 
 </style></head>
@@ -281,19 +327,28 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 </section>
 <button id="open-book" type="button" aria-label="旅のしおり：操作・音・字幕" aria-haspopup="dialog" aria-controls="travel-book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span>しおり</span></button>
 <dialog id="travel-book" aria-labelledby="book-title" aria-describedby="book-description">
- <div class="book-heading"><span>道の途中で</span><button id="close-book" class="book-close" type="button" aria-label="しおりを閉じて旅を続ける" autofocus>×</button></div>
- <h2 id="book-title">旅のしおり</h2>
+ <div class="book-heading"><h2 id="book-title">旅のしおり</h2><button id="close-book" class="book-close" type="button" aria-label="しおりを閉じて旅を続ける" autofocus>×</button></div>
  <p id="book-description">急がなくて、だいじょうぶ。<br>立ち止まった景色も、旅のひとつ。</p>
- <div class="book-controls"><h3>歩く・見渡す</h3><p>画面の下半分に指を置き、少し上へ。<br>そのまま保持すると歩き続けます。<br>下で後退、左右で旋回。離すと止まります。</p><p class="keyboard-notes">PC：W A S D で移動 ／ ← → で旋回<br>Shift で走る ／ H でしおり ／ Esc で入力解除</p></div>
- <div class="book-preferences"><button id="sound-toggle" type="button" aria-pressed="false">音を休める</button><button id="subtitles-toggle" type="button" aria-pressed="false">字幕を休める</button></div>
- <div class="book-rides"></div>
  <p id="book-threads" role="img" hidden></p>
- <p id="book-rest" class="book-footnote">しおりを開いている間、歩みと音は止まります。</p>
- <button id="resume-journey" type="button">旅をつづける <span aria-hidden="true">⟶</span></button>
+ <div class="book-rides"></div>
+ <div class="book-controls"><h3>歩く・見渡す</h3><p>画面の下半分に指を置き、少し上へ。<br>そのまま保持すると歩き続けます。<br>下で後退、左右で旋回。離すと止まります。</p><p class="keyboard-notes">PC：W A S D で移動 ／ ← → で旋回<br>Shift で走る ／ H でしおり ／ Esc で入力解除</p></div>
+ <p id="book-rest" class="book-footnote">しおりと地図をひらいている間、歩みと音は止まります。</p>
+ <div class="book-foot">
+  <div class="book-preferences"><button id="open-chart" type="button" hidden>地図をひらく</button><button id="sound-toggle" type="button" aria-pressed="false">音を休める</button><button id="subtitles-toggle" type="button" aria-pressed="false">字幕を休める</button></div>
+  <button id="resume-journey" type="button">旅をつづける <span aria-hidden="true">⟶</span></button>
+ </div>
+</dialog>
+<dialog id="chart-sheet" aria-labelledby="chart-title">
+ <div class="book-heading"><div><small id="chart-island"></small><h2 id="chart-title">地図</h2></div><button id="close-chart" class="book-close" type="button" aria-label="地図をたたんで旅を続ける" autofocus>×</button></div>
+ <canvas id="chart" role="img" aria-label="歩いた場所の地図。指でずらし、二本の指で大きくできます。北が上です。"></canvas>
+ <p id="chart-legend"></p>
+ <div class="chart-moves"><button id="chart-farther" type="button" aria-label="地図を小さく">−</button><button id="chart-nearer" type="button" aria-label="地図を大きく">＋</button><button id="chart-whole" type="button">ぜんぶ</button><button id="chart-here" type="button">いまいる所</button></div>
+ <div class="chart-small" role="group" aria-label="歩くときの小さな地図"><span>小さな地図</span><button type="button" data-map="area" aria-pressed="true">広く</button><button type="button" data-map="near" aria-pressed="false">近く</button><button type="button" data-map="none" aria-pressed="false">なし</button></div>
+ <button id="fold-chart" type="button">地図をたたむ</button>
 </dialog>
 <div id="side-steps" aria-hidden="true"><button id="side-left" class="side-step" type="button" tabindex="-1" data-command="strafeLeft" aria-label="左へ一マス"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></button><button id="step-back" class="side-step" type="button" tabindex="-1" data-command="back" aria-label="一マス後ろへ"><svg viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></svg></button><button id="side-right" class="side-step" type="button" tabindex="-1" data-command="strafeRight" aria-label="右へ一マス"><svg viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></svg></button></div>
 <div id="compass" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="north" d="M12 2.5 15.6 12H8.4z"/><path class="south" d="M8.4 12h7.2L12 21.5z"/></svg></div>
-<canvas id="automap" width="112" height="112" role="img" aria-label="地図" hidden></canvas>
+<canvas id="automap" width="112" height="112" role="button" tabindex="0" aria-haspopup="dialog" aria-controls="chart-sheet" aria-label="地図" hidden></canvas>
 <svg id="map-arrow" viewBox="-1 -1 2 2" aria-hidden="true" hidden><path d="M0-.78.58.52 0 .22-.58.52z"/></svg>
 <div id="place" aria-live="polite" aria-hidden="true"><span id="place-jp"></span><small id="place-en"></small></div>
 <div id="greeting" role="status" aria-live="polite" aria-hidden="true"><span id="speaker"></span><p id="words"></p></div>
@@ -303,10 +358,11 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 <div id="error" role="alert" hidden>この島には WebGL が必要です。WebGL に対応したブラウザで開いてください。</div>
 <script>
  // A quick second tap or a pinch must never zoom the page, the title screen included (iOS Safari can still double-tap
- // zoom). Only the open travel book may be pinched, so its text can be enlarged.
- const bookOpen=()=>{const b=document.querySelector('#travel-book');return !!(b&&b.open);};
+ // zoom). Only the open travel book may be pinched, so its text can be enlarged; on it and on the unfolded map a quick second
+ // tap is a second press of a button.
+ const bookOpen=()=>{const b=document.querySelector('#travel-book');return !!(b&&b.open);},sheetOpen=()=>!!document.querySelector('dialog[open]');
  let lastTap=-1e9,lastX=0,lastY=0;
- document.addEventListener('touchend',e=>{const t=e.changedTouches[0];if(!t||e.touches.length)return;const quick=e.timeStamp-lastTap<350&&Math.hypot(t.clientX-lastX,t.clientY-lastY)<48;lastTap=e.timeStamp;lastX=t.clientX;lastY=t.clientY;if(quick&&!bookOpen()&&e.cancelable)e.preventDefault();},{passive:false});
+ document.addEventListener('touchend',e=>{const t=e.changedTouches[0];if(!t||e.touches.length)return;const quick=e.timeStamp-lastTap<350&&Math.hypot(t.clientX-lastX,t.clientY-lastY)<48;lastTap=e.timeStamp;lastX=t.clientX;lastY=t.clientY;if(quick&&!sheetOpen()&&e.cancelable)e.preventDefault();},{passive:false});
  document.addEventListener('dblclick',e=>{if(!bookOpen())e.preventDefault();});
  for(const name of ['gesturestart','gesturechange'])document.addEventListener(name,e=>{if(!bookOpen())e.preventDefault();},{passive:false});
 </script>
@@ -343,7 +399,8 @@ const FEEL_TABLE=Object.freeze({
   stride:[.55,.4,1,.01,'','歩き出せる所','回り終わる前に、次の一歩を踏み出せる位置（1で終わりまで待つ）']
  }},
  look:{title:'押し込んで見る',knobs:{
-  hold:[.12,.06,.4,.01,'秒','押し込みの長さ','この時間じっと押すと、拡大がはじまる'],
+  hold:[.28,.06,.6,.01,'秒','押し込みの長さ','指がこの時間止まっていると、拡大がはじまる'],
+  patience:[.22,0,.6,.01,'秒','歩いた直後の用心','歩いている間と直後は、押し込みにこれだけ長くかかる'],
   fov:[48,30,66,1,'度','拡大したときの画角','小さいほど大きく拡大する（ふだんは68度）'],
   zoomIn:[4.2,1.5,12,.1,'','近づく速さ','大きいほど速く拡大する'],
   zoomOut:[5.4,1.5,12,.1,'','もどる速さ','大きいほど速くもとの大きさにもどる'],
@@ -354,7 +411,11 @@ const FEEL_TABLE=Object.freeze({
  }},
  touch:{title:'指の感じ方',knobs:{
   swipe:[22,8,60,1,'px','はじきと見なす長さ','これより長くすべらせると、はじいたことになる'],
-  still:[10,3,24,1,'px','動いていないと見なす幅','これより小さい指のぶれは無視する']
+  still:[10,3,24,1,'px','動いていないと見なす幅','これより小さい指のぶれは無視する'],
+  calm:[4,1,12,1,'px','止まっている指のゆれ','これより大きく動くあいだは、押し込みの時間を数え直す'],
+  edge:[14,0,40,1,'px','端をにぎる指','画面の左右と下の端からこの幅で触れた指は、拡大も一歩もはじめない'],
+  near:[10,0,28,1,'px','ボタンの押しまちがい','ボタンからこの幅だけ外した軽いタップは、そのボタンを押したことになる'],
+  stray:[1.8,1,4,.1,'倍','歩く指の横ぶれ','歩いている指は、横へ縦のこの倍すべって、はじめて見渡しになる']
  }},
  eye:{title:'目の高さ',knobs:{
   height:[1.63,1.1,2.2,.01,'m','目の高さ','地面から目までの高さ'],
@@ -1121,6 +1182,113 @@ class JourneyNotices {
  setEnabled(enabled){this.enabled=enabled;this.clear();}
 }
 
+// The unfolded map (D049): one sheet over the walk, moved with a finger and brought nearer with two. No WebGL, no sound, and
+// nothing kept. island.js says what is drawn on it. It shows the ground, where one has walked and who was met there; it never
+// marks, counts or hints at the small wonders, which are found by wandering.
+//
+// Where the sheet looks. x and y are the cell in its middle, u the width of a cell in pixels. Cell (i,j) covers i to i+1.
+function createChartView(){
+ const view={x:0,y:0,u:16,w:1,h:1,least:4,most:34,area:{i0:0,j0:0,i1:1,j1:1},
+  // The window's size and the land there is, from its first cell to the one after its last. Close by is eleven cells or so.
+  frame(w,h,area){
+   view.w=w;view.h=h;view.area=area;view.most=Math.max(34,w/11);view.least=Math.min(view.most,w/(area.i1-area.i0+1.5),h/(area.j1-area.j0+1.5));return view.keep();
+  },
+  // Never smaller than the whole, never past the edge of the land; whatever fits is kept in the middle.
+  keep(){
+   const {area}=view;view.u=Math.min(view.most,Math.max(view.least,view.u));
+   const along=(at,size,from,to)=>{const half=size/2/view.u,a=from-.75+half,b=to+.75-half;return a>=b?(from+to)/2:Math.min(b,Math.max(a,at));};
+   view.x=along(view.x,view.w,area.i0,area.i1);view.y=along(view.y,view.h,area.j0,area.j1);return view;
+  },
+  at:(i,j)=>[view.w/2+(i-view.x)*view.u,view.h/2+(j-view.y)*view.u],
+  cell:(px,py)=>[view.x+(px-view.w/2)/view.u,view.y+(py-view.h/2)/view.u],
+  look(i,j,u=view.u){view.u=u;view.x=i;view.y=j;return view.keep();},
+  whole(){return view.look((view.area.i0+view.area.i1)/2,(view.area.j0+view.area.j1)/2,view.least);},
+  drag(dx,dy){view.x-=dx/view.u;view.y-=dy/view.u;return view.keep();},
+  // The spot under the fingers stays under them.
+  zoom(by,px=view.w/2,py=view.h/2){
+   const [i,j]=view.cell(px,py);view.u=Math.min(view.most,Math.max(view.least,view.u*by));
+   view.x=i-(px-view.w/2)/view.u;view.y=j-(py-view.h/2)/view.u;return view.keep();
+  }
+ };
+ return view;
+}
+// Which names can stand on the sheet without lying over one another. The first in the list come first; the rest wait until
+// there is room for them. Each is {x,y,w,h} around its middle, and may be pushed a little to stay inside the window; `tries`
+// are other places for it, as steps from there. `taken` are spots no name may cover.
+function placeNames(names,w,h,taken=[],gap=3){
+ const out=[];taken=[...taken];
+ for(const n of names){
+  if(n.x<-n.w/4||n.x>w+n.w/4||n.y<0||n.y>h)continue;
+  for(const [dx,dy] of [[0,0],...n.tries||[]]){
+   const x=Math.min(w-n.w/2-gap,Math.max(n.w/2+gap,n.x+dx)),y=Math.min(h-n.h/2-gap,Math.max(n.h/2+gap,n.y+dy));
+   if(taken.some(o=>Math.abs(o.x-x)<(o.w+n.w)/2+gap&&Math.abs(o.y-y)<(o.h+n.h)/2+gap))continue;
+   const spot={...n,x,y};taken.push(spot);out.push(spot);break;
+  }
+ }
+ return out;
+}
+// Cells as one shape, row by row: no seams between neighbours, and few corners.
+function cellRuns(i0,j0,n,m,inside){
+ const runs=[];
+ for(let j=j0;j<j0+m;j++)for(let i=i0;i<i0+n;i++){if(!inside(i,j))continue;const from=i;while(i+1<i0+n&&inside(i+1,j))i++;runs.push([from,j,i-from+1]);}
+ return runs;
+}
+// The sheet itself. `subject` gives, each time it is unfolded: area, walker {i,j,yaw}, paint(c,view) in cells, over(c,view) in
+// pixels, and names [{i,j,text,kind}] with the most important first.
+function createChart({sheet,canvas,subject,near=22}){
+ const view=createChartView(),fingers=new Map(),c=canvas.getContext('2d');let now=null,waiting=0,span=null;
+ const measure=()=>{const r=canvas.getBoundingClientRect();return [Math.max(1,r.width),Math.max(1,r.height)];};
+ function draw(){
+  waiting=0;if(!now||!sheet.open)return;
+  const [w,h]=measure(),ratio=Math.min(devicePixelRatio||1,2),W=Math.round(w*ratio),H=Math.round(h*ratio);
+  if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H;}
+  if(w!==view.w||h!==view.h)view.frame(w,h,now.area);
+  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H);
+  const k=view.u*ratio;c.setTransform(k,0,0,k,(w/2-view.x*view.u)*ratio,(h/2-view.y*view.u)*ratio);now.paint(c,view);
+  c.setTransform(ratio,0,0,ratio,0,0);now.over(c,view);names();arrow();north();
+ }
+ // North is always up.
+ function north(){
+  const x=view.w-17,y=20;c.beginPath();c.arc(x,y,12,0,7);c.fillStyle='rgba(24,43,53,.62)';c.fill();c.beginPath();c.moveTo(x,y-9);c.lineTo(x+3.6,y-2);c.lineTo(x-3.6,y-2);c.closePath();c.fillStyle='#fbf8ea';c.fill();
+  c.font='700 9px system-ui,-apple-system,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('N',x,y+4);
+ }
+ function names(){
+  c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';
+  const list=now.names.map(n=>{const ride=n.kind==='ride',size=n.kind==='here'?13:ride?11:12,font=(n.kind==='here'?'700 ':'600 ')+size+'px system-ui,-apple-system,sans-serif';c.font=font;const [x,y]=view.at(n.i,n.j),w=c.measureText(n.text).width+4,h=size+4;return {...n,font,x,y:y+(ride?-size-4:0),w,h,tries:ride?[[0,2*size+8],[w/2+12,size+4],[-w/2-12,size+4]]:[[0,-h-8],[0,h+8],[0,-2*h-12],[0,2*h+12]]};});
+  const [x,y]=view.at(now.walker.i+.5,now.walker.j+.5),marks=now.names.filter(n=>n.kind==='ride').map(n=>{const [x,y]=view.at(n.i,n.j);return {x,y,w:16,h:12};});
+  for(const n of placeNames(list,view.w,view.h,[{x,y,w:22,h:22},...marks])){c.font=n.font;c.lineWidth=3.6;c.strokeStyle='rgba(24,43,53,.86)';c.strokeText(n.text,n.x,n.y);c.fillStyle=n.kind==='ride'?'#ffd9a0':'#fbf8ea';c.fillText(n.text,n.x,n.y);}
+ }
+ function arrow(){
+  const {i,j,yaw}=now.walker,[x,y]=view.at(i+.5,j+.5),s=Math.max(8,Math.min(13,view.u*.8));if(x<-s||y<-s||x>view.w+s||y>view.h+s)return;
+  c.save();c.translate(x,y);c.rotate(-yaw);c.beginPath();c.moveTo(0,-.86*s);c.lineTo(.64*s,.57*s);c.lineTo(0,.24*s);c.lineTo(-.64*s,.57*s);c.closePath();c.lineWidth=3.4;c.strokeStyle='#18313c';c.stroke();c.fillStyle='#ff8d57';c.fill();c.restore();
+ }
+ const paint=()=>{if(!waiting)waiting=requestAnimationFrame(draw);};
+ const place=e=>{const r=canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];};
+ const pair=()=>{const [a,b]=[...fingers.values()];return {x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,d:Math.max(12,Math.hypot(a[0]-b[0],a[1]-b[1]))};};
+ canvas.addEventListener('pointerdown',e=>{if(e.button>0||fingers.size>1)return;e.preventDefault();fingers.set(e.pointerId,place(e));span=fingers.size===2?pair():null;try{canvas.setPointerCapture(e.pointerId);}catch{}});
+ canvas.addEventListener('pointermove',e=>{
+  const old=fingers.get(e.pointerId);if(!old)return;const at=place(e);fingers.set(e.pointerId,at);
+  if(fingers.size===1)view.drag(at[0]-old[0],at[1]-old[1]);
+  else{const next=pair();view.drag(next.x-span.x,next.y-span.y);view.zoom(next.d/span.d,next.x,next.y);span=next;}
+  paint();
+ });
+ const lift=e=>{fingers.delete(e.pointerId);span=null;};
+ for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,lift);
+ canvas.addEventListener('wheel',e=>{e.preventDefault();view.zoom(Math.exp(-Math.max(-60,Math.min(60,e.deltaY*(e.deltaMode?16:1)))*.004),...place(e));paint();},{passive:false});
+ canvas.addEventListener('contextmenu',e=>e.preventDefault());
+ const act={
+  nearer(){view.zoom(1.45);paint();},farther(){view.zoom(1/1.45);paint();},whole(){view.whole();paint();},
+  here(){view.look(now.walker.i+.5,now.walker.j+.5,Math.max(view.u,view.w/near));paint();},
+  drag(dx,dy){view.drag(dx,dy);paint();}
+ };
+ if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>{if(sheet.open)paint();}).observe(canvas);
+ return {view,...act,paint,
+  // Unfolded where one stands, a good step's walk to either side.
+  unfold(){now=subject();fingers.clear();span=null;const [w,h]=measure();view.frame(w,h,now.area).look(now.walker.i+.5,now.walker.j+.5,w/near);draw();},
+  fold(){now=null;fingers.clear();span=null;}
+ };
+}
+
 // Grid travel (the default dungeon-crawler mode): one cell per step, quarter turns.
 // No DOM, WebGL or audio. The world supplies walkable(), height() and the swept move() of CollisionWorld.
 // 7.5 m cells. A held walk glides through cells at a constant 18.75 m/s (Shift: about 26 m/s);
@@ -1359,16 +1527,17 @@ function gridRoute(points,origin=GRID_ORIGIN,cell=CELL,walkable=null){
 const KEY_COMMANDS={KeyX:'turnAround',KeyW:'forward',ArrowUp:'forward',KeyS:'back',ArrowDown:'back',KeyA:'strafeLeft',KeyD:'strafeRight',KeyQ:'turnLeft',ArrowLeft:'turnLeft',KeyE:'turnRight',ArrowRight:'turnRight'};
 function keyCommand(code){return KEY_COMMANDS[code]||null;}
 
-// Touch: one finger (D016, D019, D022). A flick acts at once; a press-in then slide only looks. Flicks and taps act in the
-// lower half only; a press-in glance works anywhere on the screen.
-// - A quick flick (a slide that starts within HOLD_SECONDS): up steps forward (held on, it walks on one eased cell at a
-//   time), down steps back once, left/right turn a quarter that way as soon as the slide is seen, smoothly, one per
+// Touch: one finger (D016, D019, D022, D049). A flick acts at once; a press-in then slide only looks. Flicks and taps act in
+// the lower half only; a press-in works anywhere on the screen.
+// - A flick (a slide the finger did not rest before, quick or slow): up steps forward (held on, it walks on one eased cell
+//   at a time), down steps back once, left/right turn a quarter that way as soon as the slide is seen, smoothly, one per
 //   flick. Nothing waits for the finger to lift.
-// - A press-in (a still press of HOLD_SECONDS, which clicks) at once leans the view toward the spot under the finger
-//   and zooms in a little (D021). Keeping the finger down and sliding sideways then moves the eyes from there (the view
-//   follows the finger, LOOK_PIXELS_PER_QUARTER per 90 degrees at first, easing into 45 degrees either way: a natural
-//   glance). Lifting the finger settles the view back on the heading. Looking never turns. Held then up / down steps.
-// - Walking forward and then sliding sideways in the same touch looks too.
+// - A press-in (a finger that has lain still for HOLD_SECONDS, and for a little longer while the walk is on or has only just
+//   ended) zooms in on the spot under it (D021, D024). Keeping the finger down and sliding sideways then moves the eyes from
+//   there (the view follows the finger, LOOK_PIXELS_PER_QUARTER per 90 degrees at first, easing into 45 degrees either way:
+//   a natural glance). Lifting the finger settles the view back on the heading. Looking never turns. Then up / down steps.
+// - Walking forward and then sliding plainly sideways in the same touch looks too, without the zoom: that belongs to the
+//   press-in alone, so a walking thumb never sets it off.
 // - Side-steps are not gestures: the page's two faint corner buttons do them.
 // A flick that lands while a step is still playing is kept and acted on next. A short still tap is one step forward.
 const {swipe:SWIPE_DISTANCE,still:TAP_DISTANCE}=FEEL.touch,{hold:HOLD_SECONDS,slide:LOOK_PIXELS_PER_QUARTER,limit:LOOK_LIMIT_QUARTERS}=FEEL.look;
@@ -1379,20 +1548,27 @@ function swipeDirection(dx,dy){
 }
 function swipeCommand(dx,dy,held=false){const d=swipeDirection(dx,dy);return d?(held?HELD:FLICK)[d]:null;}
 class GridGesture {
- constructor(){this.contacts=new Set();this.id=null;this.origin=null;this.lookOrigin=0;this.x=0;this.started=0;this.command=null;this.careful=false;this.blocked=false;this.moved=false;this.segment=null;this.armed=false;this.taken=null;this.acted=false;this.looking=false;this.aim=0;}
+ constructor(){this.contacts=new Set();this.rest={x:0,y:0,since:0};this.patience=0;this.pressed=false;this.walked=false;this.grip=false;this.near=false;this.id=null;this.origin=null;this.lookOrigin=0;this.x=0;this.started=0;this.command=null;this.careful=false;this.blocked=false;this.moved=false;this.segment=null;this.armed=false;this.taken=null;this.acted=false;this.looking=false;this.aim=0;}
  get held(){return this.id!==null;}
- clearOwner(){const id=this.id;this.id=null;this.origin=null;this.command=null;this.careful=false;this.moved=false;this.segment=null;this.armed=false;this.aim=0;this.taken=null;this.acted=false;this.looking=false;this.lookOnly=false;return id;}
+ clearOwner(){const id=this.id;this.id=null;this.origin=null;this.command=null;this.careful=false;this.moved=false;this.segment=null;this.armed=false;this.aim=0;this.taken=null;this.acted=false;this.looking=false;this.lookOnly=false;this.pressed=false;this.walked=false;this.grip=false;this.near=false;this.patience=0;return id;}
  // The command to act on now: a one-shot (a turn, the step back) is offered once per slide. Looking is not a command.
  available(){if(this.command==='look')return null;return this.command&&!(ONE_SHOT.has(this.command)&&this.taken===this.command)?this.command:null;}
- take(command){this.acted=true;if(ONE_SHOT.has(command))this.taken=command;}
+ take(command){this.acted=true;if(command==='forward')this.walked=true;if(ONE_SHOT.has(command))this.taken=command;}
  // How far the eyes have turned, in quarters (positive = right), always inside LOOK_LIMIT_QUARTERS either way.
  // A glance, not a turn (D017): it follows the finger one to one at first and then leans softly into the limit, like a
  // head turning as far as is comfortable, so it never reaches the next direction. Only a flick turns.
  get look(){if(!this.glancing)return 0;const q=this.aim+(this.command==='look'?(this.x-this.lookOrigin)/FEEL.look.slide:0),limit=FEEL.look.limit;return limit*Math.tanh(q/limit);}
  // A glance is under way from the press-in click (still, or sliding sideways) until the finger lifts or starts to walk.
  get glancing(){return this.held&&(this.command==='look'||(this.armed&&this.command===null));}
+ // Only a press-in magnifies (D049). A walking finger that slides aside looks round, and the picture keeps its size.
+ get zooming(){return this.armed&&this.glancing;}
+ // Has the finger lain still long enough by now? What counts is how long it has rested, not how long it has touched: a slow
+ // flick is still a flick. Fingers that wrap round the phone's edge never press in.
+ restedAt(now){return !this.grip&&now-this.rest.since>=FEEL.look.hold+this.patience;}
  reset(){const id=this.clearOwner();this.contacts.clear();this.blocked=false;return id;}
- begin(e,bounds,now){
+ // patience: how much longer than usual a press-in takes just now, because the walk is still on or has only just ended.
+ // near: the finger has just missed a button. A flick from there is a flick, but a tap was meant for the button.
+ begin(e,bounds,now,patience=0,near=false){
   if(e.button>0)return false;
   if(e.pointerType==='touch'){
    this.contacts.add(e.pointerId);
@@ -1403,23 +1579,30 @@ class GridGesture {
   // The upper half only glances (D022): a press-in there zooms toward the spot and a held slide looks, but nothing walks or
   // turns from there, so a touch near the map or the travel book never moves you.
   const upper=e.clientY-bounds.top<bounds.height*.5;
-  this.clearOwner();this.id=e.pointerId;this.origin={x:e.clientX,y:e.clientY};this.x=e.clientX;this.lookOrigin=e.clientX;this.started=now;this.lookOnly=upper;return true;
+  this.clearOwner();this.id=e.pointerId;this.origin={x:e.clientX,y:e.clientY};this.x=e.clientX;this.lookOrigin=e.clientX;this.started=now;this.lookOnly=upper;this.patience=patience;
+  this.rest={x:e.clientX,y:e.clientY,since:now};this.near=near;const {edge}=FEEL.touch;
+  this.grip=near||e.pointerType==='touch'&&(e.clientX-bounds.left<edge||bounds.right-e.clientX<edge||bounds.top+bounds.height-e.clientY<edge);return true;
  }
- // A still press that has lasted HOLD_SECONDS arms the held mode. Returns true once, when it arms (time to click).
+ // A finger that has rested for HOLD_SECONDS arms the held mode. Returns true once, when it arms (time to click).
  // aim: where the finger rests, as a look in quarters (the page measures it), so the glance leans toward that spot.
  arm(now,aim=0){
-  if(!this.held||this.armed||this.moved||this.command||now-this.started<FEEL.look.hold)return false;
+  if(!this.held||this.armed||!(this.pressed?this.command===null||this.command==='look':!this.moved&&!this.command&&this.restedAt(now)))return false;
   this.armed=true;this.aim=aim;this.lookOrigin=this.x;return true;
  }
  move(e,now){
   if(e.pointerId!==this.id)return false;
   if(e.pointerType==='mouse'&&(e.buttons&1)===0){this.end(e,now);return false;}
+  // Judged on the events' own times, before this movement counts: a press-in is what came before the slide.
+  if(!this.pressed&&!this.moved&&!this.command&&this.restedAt(now))this.pressed=true;
+  if(Math.hypot(e.clientX-this.rest.x,e.clientY-this.rest.y)>FEEL.touch.calm)this.rest={x:e.clientX,y:e.clientY,since:now};
   const dx=e.clientX-this.origin.x,dy=e.clientY-this.origin.y;
   if(Math.hypot(dx,dy)>FEEL.touch.still)this.moved=true;
-  const direction=swipeDirection(dx,dy);
-  // Each new slide direction decides once, on the events' own times: early is a flick, after HOLD_SECONDS it is held.
-  if(direction!==this.segment){this.segment=direction;this.careful=!!direction&&now-this.started>=FEEL.look.hold;}
-  const sideways=direction==='left'||direction==='right';
+  let direction=swipeDirection(dx,dy);const across=()=>direction==='left'||direction==='right';
+  // A thumb that walks wanders to the side: only a slide that is plainly sideways ends the walk (D049).
+  if(this.walked&&!this.looking&&across()&&Math.abs(dx)<FEEL.touch.stray*Math.max(Math.abs(dy),FEEL.touch.swipe))direction=dy<=-FEEL.touch.swipe?'up':null;
+  // Each new slide direction decides once: after a press-in it is held, or else it is a flick, however slow.
+  if(direction!==this.segment){this.segment=direction;this.careful=!!direction&&(this.pressed||this.walked);}
+  const sideways=across();
   // A sideways slide after a press-in looks (a quick one turns, below). From a still start the look is measured from the
   // touch origin, after a walk from where the finger is then, so the view never jumps.
   // Once looking, the look goes on (even back through the origin) until the finger lifts.
@@ -1431,16 +1614,18 @@ class GridGesture {
   if(this.command!==this.taken)this.taken=null;
   return true;
  }
- // Returns 'tap' when the release was a short, still press; a command when a flick ended before it could act (the page
- // queues it, so quick flicks are never lost); otherwise true/false for ownership.
+ // Returns 'tap' when the release was a short, still press ('near' when it only just missed a button); a command when a
+ // flick ended before it could act (the page queues it, so quick flicks are never lost); otherwise true/false for ownership.
  // Judged on the events' own times: a busy frame that delays the release never turns a quick tap into a press.
  end(e,now){
   this.contacts.delete(e.pointerId);if(!this.contacts.size)this.blocked=false;
   if(e.pointerId!==this.id)return false;
   // A quick sideways flick turns, decided only now that the finger has lifted.
-  const tap=!this.lookOnly&&!this.moved&&!this.command&&now-this.started<FEEL.look.hold,unacted=this.command&&this.command!=='look'&&!this.acted?this.command:null;
-  this.clearOwner();return tap?'tap':unacted||true;
+  const {near}=this,tap=!this.lookOnly&&(near||!this.grip)&&!this.moved&&!this.command&&now-this.started<FEEL.look.hold+this.patience,unacted=this.command&&this.command!=='look'&&!this.acted?this.command:null;
+  this.clearOwner();return tap?near?'near':'tap':unacted||true;
  }
+ // The system took the touch away (a swipe from the edge, a call coming in): nothing was meant by it.
+ cancel(e){this.contacts.delete(e.pointerId);if(!this.contacts.size)this.blocked=false;if(e.pointerId!==this.id)return false;this.clearOwner();return true;}
 }
 
 // Areas (D025): the world is laid out in districts of AREA_SIZE x AREA_SIZE cells, as a dungeon is laid out in floors.
@@ -4032,20 +4217,21 @@ function heldCommand(){
  return null;
 }
 const compassNode=document.querySelector('#compass');let compassTurn=null;
-let lookYaw=0,activeCommand=null,bumpedCommand=null,bumpedAt=null;
+let lookYaw=0,activeCommand=null,bumpedCommand=null,bumpedAt=null,busyAt=-9;
 function gridUpdate(dt){
- // A still press arms the held mode: a soft click (and a tap of vibration where supported) says so.
- // The click also sets the zoom's centre on the spot under the finger (D024): the scene magnifies around it.
+ if(walker.action)busyAt=time;
+ // A finger that rests arms the held mode (a tap of vibration says so where supported) and sets the zoom's centre on the spot
+ // under it (D024): the scene magnifies around it.
  if(gridGesture.held&&!gridGesture.armed&&gridGesture.arm(performance.now()/1000,0)){const r=canvas.getBoundingClientRect();zoomAnchor[0]=clamp((gridGesture.x-r.left)/Math.max(1,r.width)*2-1,-1,1);zoomAnchor[1]=clamp(1-(gridGesture.origin.y-r.top)/Math.max(1,r.height)*2,-1,1);holdClick();}
- // Looking around (D016/D017/D021): from the press-in click the view leans toward the pressed spot and zooms in a little;
- // sliding sideways moves the eyes from there, easing into 45 degrees either way, and only the eyes: the heading never
+ // Looking around (D016/D017/D021): from the press-in the view zooms in a little on the pressed spot; sliding sideways moves
+ // the eyes from there, easing into 45 degrees either way, and only the eyes: the heading never
  // changes by looking; a flick turns. Letting go settles the view gently back on the heading.
  const looking=gridGesture.glancing;
  lookYaw+=(-gridGesture.look*Math.PI/2-lookYaw)*(1-Math.exp(-dt*(looking?FEEL.look.follow:FEEL.look.back)));
  // Settled means settled: the easing would otherwise creep toward zero forever.
  if(!looking&&Math.abs(lookYaw)<1e-4)lookYaw=0;
- // The glance leans a little into the distance, and eases back out when the finger lifts.
- updateZoom(dt,looking);
+ // Only a press-in leans into the distance (D049), and eases back out when the finger lifts.
+ updateZoom(dt,gridGesture.zooming);
  const held=heldCommand();if(!gridGesture.held)strides=0;
  // Letting go (or changing direction) mid-step slows to a stop on the cell being entered.
  if(held!==activeCommand)walker.easeOut();
@@ -4732,6 +4918,8 @@ return {paintBaySigns};
 const {FEEL}=bay["feel.js"];
 const {createPace}=bay["pace.js"];
 const {max,min,exp,atan,sin,cos,hypot,round}=Math;
+// Where one has walked, on every chart of a far island.
+const WALKED='#f0c58c';
 const MOOD_COLOURS=['sunColour','cloudLit','cloudShade','light','shade'];
 function createStage(plan,{GridWalker,visible}){
  const {id,name,cell,world,arrivals,renderer,scenery,regionAt,residents,berths}=plan,MOOD_NUMBERS=['power','sun','lamps','stars','fog','ring','mist',...plan.moodNumbers||[]];
@@ -4754,7 +4942,17 @@ function createStage(plan,{GridWalker,visible}){
   return watery;
  }
  const order=[...renderer.chunks];let sortedAt=-1;
- const chart=plan.paintChart(document.createElement('canvas')),wide=plan.size.i1+1,high=plan.size.j1+1,sheet={paper:document.createElement('canvas'),of:null,marked:new Set()};
+ // The chart (D049): its ground is painted once; the roads are lines on it, in cells, so they stay sharp however near one looks.
+ const chart=plan.paintChart(document.createElement('canvas')),wide=plan.size.i1+1,high=plan.size.j1+1,sheet={paper:document.createElement('canvas'),of:null,marked:new Set()};let roads=null;
+ const drawRoads=c=>{c.lineCap='round';c.lineJoin='round';for(const l of roads||(roads=plan.chartLines())){if(l.fill){c.fillStyle=l.fill;c.fill(l.path);}else{c.strokeStyle=l.colour;c.lineWidth=l.width;c.stroke(l.path);}}};
+ // The chart with the way walked so far, for the small map: it is kept, and a step only adds the cell it came to.
+ function walkedPaper(){
+  const p=sheet.paper.getContext('2d'),k=chart.width/wide;
+  if(sheet.of!==walker.visited){sheet.of=walker.visited;sheet.marked.clear();sheet.paper.width=chart.width;sheet.paper.height=chart.height;p.drawImage(chart,0,0);p.setTransform(k,0,0,k,0,0);drawRoads(p);}
+  p.setTransform(k,0,0,k,0,0);p.fillStyle=WALKED;
+  for(const cellKey of walker.visited){if(sheet.marked.has(cellKey))continue;sheet.marked.add(cellKey);const [i,j]=cellKey.split(',').map(Number);p.fillRect(i,j,1,1);}
+  return sheet.paper;
+ }
  const stage={
   id,name,tracks:plan.tracks,npcs,npcCells:residents.map(r=>[r.i,r.j]),scenes,places:plan.places,pace,renderer,scenery,mood,answers,
   get walker(){return walker;},get region(){return region;},
@@ -4784,16 +4982,25 @@ function createStage(plan,{GridWalker,visible}){
    renderer.render({x,y,z,yaw,zoom,anchor,shift,tangent,aspect,water:seesWater({x,z,yaw,tangent,aspect},time),vp:project(.22,3600),mirrorVP:project(1.1,3600),visible},mood,time,w,h);
    return renderer.stats;
   },
-  // The whole island fits the map's frame; the walked cells glow on it.
-  drawChart({c,size,ox,oy,box},arrow,berth){
-   const u=box/max(wide,high),x0=ox+(box-wide*u)/2,y0=oy+(box-high*u)/2;
-   // The chart in the size of the map, with the walked cells on it, is kept: a step only adds the cell it came to.
-   const k=c.canvas.width/size,W=c.canvas.width;if(sheet.paper.width!==W||sheet.of!==walker.visited){sheet.paper.width=sheet.paper.height=W;sheet.of=walker.visited;sheet.marked.clear();const p=sheet.paper.getContext('2d');p.setTransform(k,0,0,k,0,0);p.imageSmoothingEnabled=true;p.imageSmoothingQuality='high';p.drawImage(chart,x0,y0,wide*u,high*u);p.fillStyle='rgba(255,200,132,.92)';}
-   const p=sheet.paper.getContext('2d'),s=max(u*1.15,1.25);for(const cellKey of walker.visited){if(sheet.marked.has(cellKey))continue;sheet.marked.add(cellKey);const [i,j]=cellKey.split(',').map(Number);p.fillRect(x0+(i+.5)*u-s/2,y0+(j+.5)*u-s/2,s,s);}
-   c.drawImage(sheet.paper,0,0,size,size);
-   plan.overlay?.(c,(i,j)=>[x0+(i+.5)*u,y0+(j+.5)*u],u,{x0,y0,wide:wide*u,high:high*u});
-   for(const k of berths.keys()){const [i,j]=k.split(',').map(Number);berth(c,x0+(i+.5)*u,y0+(j+.5)*u,3);}
-   arrow(x0+(walker.i+.5)*u,y0+(walker.j+.5)*u,5.2);
+  // The small map: a window on the chart, some twenty cells wide, that goes along with the walker. The whole island at that size
+  // was a cell to the pixel (D049).
+  drawChart({c,ox,oy,box},arrow,berth,span=22){
+   const n=min(span,max(wide,high)),u=box/n,from=(at,size)=>size<=n-2?(size-n)/2:max(-1,min(size+1-n,at+.5-n/2)),i0=from(walker.i,wide),j0=from(walker.j,high),at=(i,j)=>[ox+(i+.5-i0)*u,oy+(j+.5-j0)*u];
+   c.save();c.beginPath();c.rect(ox,oy,box,box);c.clip();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
+   c.drawImage(walkedPaper(),ox-i0*u,oy-j0*u,wide*u,high*u);plan.overlay?.(c,at,u,{x0:ox,y0:oy,x1:ox+box,y1:oy+box,bead:8.5});
+   for(const k of berths.keys())berth(c,...at(...k.split(',').map(Number)),3.4);
+   c.restore();arrow(...at(walker.i,walker.j),5.8);
+  },
+  // The unfolded map: the whole ground in cells, what lies over it in pixels, and the regions one has set foot in.
+  chart:{wide,high,walked:WALKED,paint(c){c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(chart,0,0,wide,high);drawRoads(c);},
+   over(c,view){plan.overlay?.(c,(i,j)=>view.at(i+.5,j+.5),view.u,{x0:0,y0:0,x1:view.w,y1:view.h,bead:17});},
+   berths:[...berths].map(([k,to])=>{const [i,j]=k.split(',').map(Number);return {i,j,to};}),
+   regions(){
+    // A name stands on the open cell nearest to the middle of its own ground.
+    const cells=new Map(),seen=new Set();for(const k of walker.visited){const [i,j]=k.split(',').map(Number);seen.add(regionAt(i*cell,j*cell));}
+    for(let j=0;j<high;j++)for(let i=0;i<wide;i++){if(!plan.open(i,j))continue;const r=regionAt(i*cell,j*cell);if(!seen.has(r))continue;let list=cells.get(r);if(!list)cells.set(r,list=[]);list.push([i,j]);}
+    return [...cells].map(([r,list])=>{const x=list.reduce((n,p)=>n+p[0],0)/list.length,y=list.reduce((n,p)=>n+p[1],0)/list.length,[i,j]=list.reduce((a,b)=>hypot(b[0]-x,b[1]-y)<hypot(a[0]-x,a[1]-y)?b:a);return {name:r.name,here:r===region,i,j};});
+   }
   }
  };
  // One corner of the first picture is painted here, behind the mist, with something of everything in it. A phone prepares each
@@ -4801,11 +5008,11 @@ function createStage(plan,{GridWalker,visible}){
  renderer.warm(mood);
  return stage;
 }
-// Roads as one joined-up path on a chart.
-function chartRoads(c,roads,scale,colour,width,pick=()=>true){
- c.lineCap='round';c.lineJoin='round';c.strokeStyle=colour;c.lineWidth=width;c.beginPath();
- for(const k of roads){const [i,j]=k.split(',').map(Number);if(!pick(i,j))continue;for(const [a,b] of [[i+1,j],[i,j+1]])if(roads.has(a+','+b)&&pick(a,b)){c.moveTo((i+.5)*scale,(j+.5)*scale);c.lineTo((a+.5)*scale,(b+.5)*scale);}}
- c.stroke();
+// Roads on a chart, as whole cells: a way two cells wide is one broad way and no lattice. With a width they are lines instead.
+function chartRoads(roads,colour,pick=()=>true,width=0){
+ const path=new Path2D();
+ for(const k of roads){const [i,j]=k.split(',').map(Number);if(!pick(i,j))continue;if(!width){path.rect(i,j,1,1);continue;}for(const [a,b] of [[i+1,j],[i,j+1]])if(roads.has(a+','+b)&&pick(a,b)){path.moveTo(i+.5,j+.5);path.lineTo(a+.5,b+.5);}}
+ return width?{path,colour,width}:{path,fill:colour};
 }
 
 return {createStage,chartRoads};
@@ -6911,9 +7118,9 @@ function createBayStage({gl,reduced,GridWalker,visible}){
   paintChart(chart){
    const w=BAY_SIZE.i1+1,h=BAY_SIZE.j1+1;chart.width=w*SCALE;chart.height=h*SCALE;const c=chart.getContext('2d'),img=c.createImageData(w*SCALE,h*SCALE);
    for(let y=0;y<h*SCALE;y++)for(let x=0;x<w*SCALE;x++){const d=shore((x+.5)/SCALE-.5,(y+.5)/SCALE-.5),k=(y*w*SCALE+x)*4,a=d>.14?92:d>-.12?230:0;img.data[k]=a===92?178:226;img.data[k+1]=a===92?204:232;img.data[k+2]=a===92?204:216;img.data[k+3]=a;}
-   c.putImageData(img,0,0);chartRoads(c,bayRoads,SCALE,'rgba(236,220,176,.62)',SCALE*.9);chartRoads(c,bayRoads,SCALE,'rgba(247,236,205,.95)',SCALE*1.5,(i,j)=>!!deckAt(i,j));
-   return chart;
-  }
+   c.putImageData(img,0,0);return chart;
+  },
+  chartLines:()=>[chartRoads(bayRoads,'rgba(236,220,176,.6)'),chartRoads(bayRoads,'rgba(247,236,205,.95)',(i,j)=>!!deckAt(i,j),1.4)]
  },{GridWalker,visible});
 }
 
@@ -9144,10 +9351,12 @@ function createGreenStage({gl,reduced,GridWalker,visible}){
     if(d>=0){v=d<.16?[226,232,216,225]:isBuilt(a,b)?[238,231,206,175]:isWater(a,b)&&('qw'.includes(planAt(a,b))||inStream(a,b))||pondDepth(i,j)>0?[120,178,206,210]:greenOpen(a,b)?[168,204,176,96]:planAt(a,b)==='P'?[196,196,190,150]:'fs'.includes(planAt(a,b))?[112,158,112,190]:[130,168,140,130];}
     img.data.set(v,k);
    }
-   c.putImageData(img,0,0);const roads=new Set();for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(greenRoad(i,j))roads.add(i+','+j);
-   chartRoads(c,roads,SCALE,'rgba(236,220,176,.6)',SCALE*.8);const high=new Set([...roads].filter(k=>wayAt(...k.split(',').map(Number))||isRoof(...k.split(',').map(Number))));chartRoads(c,high,SCALE,'rgba(255,214,150,.95)',SCALE*1.1);
-   c.fillStyle='rgba(158,214,150,.9)';for(const k of greenPads){const [i,j]=k.split(',').map(Number);c.beginPath();c.arc((i+.5)*SCALE,(j+.5)*SCALE,SCALE*.42,0,7);c.fill();}
-   return chart;
+   c.putImageData(img,0,0);return chart;
+  },
+  chartLines(){
+   const roads=new Set(),pads=new Path2D();for(let j=0;j<=GREEN_SIZE.j1;j++)for(let i=0;i<=GREEN_SIZE.i1;i++)if(greenRoad(i,j))roads.add(i+','+j);
+   for(const k of greenPads){const [i,j]=k.split(',').map(Number);pads.moveTo(i+.92,j+.5);pads.arc(i+.5,j+.5,.42,0,7);}
+   return [chartRoads(roads,'rgba(236,220,176,.55)'),chartRoads(roads,'rgba(255,226,170,.95)',(i,j)=>!!wayAt(i,j)||isRoof(i,j)),{path:pads,fill:'rgba(158,214,150,.9)'}];
   }
  },{GridWalker,visible});
 }
@@ -11039,16 +11248,22 @@ function createDawnStage({gl,reduced,GridWalker,visible}){
     else if('ol'.includes(p))v=[96,84,112,215];else if('CHh'.includes(p))v=[238,226,196,215];else if('sbSUJjd'.includes(p))v=[246,232,196,210];else if(dawnEver(a,b))v=[190,214,150,170];else v=[104,158,96,185];
     img.data.set(v,k);
    }
-   c.putImageData(img,0,0);const roads=new Set();for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(dawnRoad(i,j)&&!wayAt(i,j))roads.add(i+','+j);chartRoads(c,roads,SCALE,'rgba(255,240,200,.75)',SCALE*.8);return chart;
+   c.putImageData(img,0,0);return chart;
   },
+  chartLines(){const roads=new Set();for(let j=0;j<=DAWN_SIZE.j1;j++)for(let i=0;i<=DAWN_SIZE.i1;i++)if(dawnRoad(i,j)&&!wayAt(i,j))roads.add(i+','+j);return [chartRoads(roads,'rgba(255,240,200,.75)')];},
   // Drawn afresh over the chart: ways that have opened, knots still tied, and where the birds are circling.
   overlay(c,at,u,frame){
    const dot=(i,j,r,fill,rim)=>{const [x,y]=at(i,j);c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=fill;c.fill();if(rim){c.lineWidth=1;c.strokeStyle=rim;c.stroke();}};
    for(const g of dawnGates){const colour='#'+dawnGoals.find(q=>q.id===g.needs).colour,open=dawnHeld(g.needs),line=g.cells.length>1;if(line&&open){const rainbow=g.kind==='rainbow',cells=g.cells;c.lineCap='round';for(const [wide,style] of rainbow?[[u*1.5,'rgba(255,255,255,.85)'],[u*.9,g.id==='arch'?'#f08a35':'#a566c8']]:[[u*1.1,g.kind==='bar'?'#f6e8c4':g.kind==='stair'?'#ffe6a0':'#d9b98a']]){c.lineWidth=Math.max(1.4,wide);c.strokeStyle=style;c.beginPath();cells.forEach(([i,j],k)=>{const [x,y]=at(i,j);k?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();}}
-    if(!open&&g.kind!=='rainbow'&&g.kind!=='stair')dot(...g.cells[line?Math.floor(g.cells.length/2):0],Math.max(1.8,u*.62),colour,'rgba(70,50,60,.75)');}
-   // Seven small beads under the island, one for every thread.
-   dawnThreads.forEach((id,k)=>{const g=dawnGoals.find(q=>q.id===id),x=frame.x0+frame.wide/2+(k-3)*8.5,y=frame.y0+frame.high+4.2;c.beginPath();c.arc(x,y,2.5,0,7);c.fillStyle=dawnHeld(id)?'#'+g.colour:'rgba(255,255,255,.14)';c.fill();c.lineWidth=.9;c.strokeStyle=dawnHeld(id)?'rgba(255,255,255,.7)':'rgba(255,255,255,.4)';c.stroke();});
-   const n=dawnNext();if(n){const [x,y]=at(n.i,n.j),r=Math.max(3.4,u*1.25);c.lineWidth=1.6;c.strokeStyle='rgba(60,50,80,.7)';c.beginPath();c.arc(x,y,r+.9,0,7);c.stroke();c.strokeStyle='#ffffff';c.beginPath();c.arc(x,y,r,0,7);c.stroke();dot(n.i,n.j,r*.5,'#'+n.colour);}
+    if(!open&&g.kind!=='rainbow'&&g.kind!=='stair')dot(...g.cells[line?Math.floor(g.cells.length/2):0],Math.min(7,Math.max(1.8,u*.5)),colour,'rgba(70,50,60,.75)');}
+   // The next place, under the birds. When it lies outside the window, its ring waits at the rim, on the side to walk to.
+   const n=dawnNext();if(n){
+    const r=Math.min(12,Math.max(4,u*.85)),rim=r+2.5,foot=frame.bead+rim,p=at(n.i,n.j),x=Math.min(frame.x1-rim,Math.max(frame.x0+rim,p[0])),y=Math.min(frame.y1-foot,Math.max(frame.y0+rim,p[1]));
+    c.lineWidth=1.6;c.strokeStyle='rgba(60,50,80,.7)';c.beginPath();c.arc(x,y,r+.9,0,7);c.stroke();c.strokeStyle='#ffffff';c.beginPath();c.arc(x,y,r,0,7);c.stroke();c.beginPath();c.arc(x,y,r*.5,0,7);c.fillStyle='#'+n.colour;c.fill();
+   }
+   // Seven small beads along the lower edge, one for every thread.
+   const s=frame.bead,mid=(frame.x0+frame.x1)/2,low=frame.y1-s*.56;c.fillStyle='rgba(30,50,62,.78)';c.beginPath();c.moveTo(mid-s*3.2,low-s*.5);c.arc(mid+s*3.2,low,s*.5,-Math.PI/2,Math.PI/2);c.arc(mid-s*3.2,low,s*.5,Math.PI/2,Math.PI*1.5);c.fill();
+   dawnThreads.forEach((id,k)=>{const g=dawnGoals.find(q=>q.id===id);c.beginPath();c.arc(mid+(k-3)*s,low,s*.29,0,7);c.fillStyle=dawnHeld(id)?'#'+g.colour:'rgba(255,255,255,.14)';c.fill();c.lineWidth=.9;c.strokeStyle=dawnHeld(id)?'rgba(255,255,255,.7)':'rgba(255,255,255,.4)';c.stroke();});
   }
  },{GridWalker,visible});
 }
@@ -11093,7 +11308,7 @@ function goAshore(next,to){
   walker=homeWalker;Object.assign(walker,{i,j,heading:0,action:null,tail:null,carry:null,cooldown:0,rest:0,speed:0,yaw:0});[walker.x,walker.z]=walker.center(i,j);walker.y=walker.eyeHeight(walker.x,walker.z);
   regionTracker.current=SHORE_REGION;regionTracker.candidate=null;skyMood.low.set(SHORE_REGION.sky[0]);skyMood.high.set(SHORE_REGION.sky[1]);skyMood.fog=1;skyMood.stars=skyMood.clouds=skyMood.dusk=skyMood.glow=0;
  }
- touched=walker.i+','+walker.j;activeCommand=bumpedCommand=bumpedAt=null;pendingCommands=[];lookYaw=0;zoomLevel=zoomSpeed=0;viewFov=CAMERA_FOV;berthReady=0;berthHinted=null;automapKey=null;
+ touched=walker.i+','+walker.j;activeCommand=bumpedCommand=bumpedAt=null;pendingCommands=[];lookYaw=0;zoomLevel=zoomSpeed=0;viewFov=CAMERA_FOV;busyAt=-9;berthReady=0;berthHinted=null;automapKey=null;
  Object.assign(player,{x:walker.x,y:walker.y,z:walker.z,yaw:walker.yaw});resetCameraHistory();
 }
 async function cross(to){
@@ -11176,11 +11391,22 @@ function settleInput(){
  if(!i.turn)player.yawRate=0;
  if(!i.forward&&!i.strafe){player.localForward=player.localSide=player.vx=player.vz=player.actualSpeed=player.travelled=player.blockedFor=player.runSeconds=player.surge=0;resetCameraHistory();footDistance=0;feetMoving=false;}
 }
+// The small button that lies within a thumb's error of this spot, or nothing.
+// The map is large enough to be hit, and nobody wants it unfolded by a step taken just above it.
+let missed=null;const barControls=['#side-left','#open-book','#step-back','#side-right'].map(id=>document.querySelector(id));
+function nearControl(x,y){
+ let best=null,least=FEEL.touch.near;
+ for(const b of barControls){const r=b.getBoundingClientRect();if(!r.width)continue;const d=Math.hypot(Math.max(r.left-x,0,x-r.right),Math.max(r.top-y,0,y-r.bottom));if(d<=least){least=d;best=b;}}
+ return best;
+}
 function releaseCapture(id){if(id!==null&&canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);}
 canvas.addEventListener('pointerdown',e=>{
  if(!started||paused||contextLost||crossing)return;
  if(GRID_MODE){
-  if(!gridGesture.begin(e,canvas.getBoundingClientRect(),e.timeStamp/1000))return;
+  // A tap that just misses a button was meant for the button (D049): it neither walks nor zooms. A flick from there is a flick.
+  const near=e.pointerType==='touch'?nearControl(e.clientX,e.clientY):null;
+  if(!gridGesture.begin(e,canvas.getBoundingClientRect(),e.timeStamp/1000,time-busyAt<.8?FEEL.look.patience:0,!!near))return;
+  missed=near;
   e.preventDefault();canvas.setPointerCapture(e.pointerId);canvas.focus({preventScroll:true});resumeAudio();return;
  }
  const old=gestures.id,claimed=gestures.begin(e,canvas.getBoundingClientRect());
@@ -11194,17 +11420,27 @@ canvas.addEventListener('pointermove',e=>{
  if(gestures.move(e))e.preventDefault();else if(wasHeld&&!gestures.held)settleInput();
 });
 function finishPointer(e){
- if(GRID_MODE){const owner=gridGesture.id,result=gridGesture.end(e,e.timeStamp/1000);if(result){const queued=result==='tap'?'forward':typeof result==='string'?result:null;if(queued&&started&&!paused&&pendingCommands.length<3)pendingCommands.push(queued);releaseCapture(owner);}return;}
+ if(GRID_MODE){const owner=gridGesture.id,result=gridGesture.end(e,e.timeStamp/1000);if(result){
+   releaseCapture(owner);
+   if(result==='near'&&missed.id==='open-book')openBook();
+   const queued=result==='tap'?'forward':result==='near'?missed.dataset.command:typeof result==='string'?result:null;
+   if(queued&&started&&!paused&&pendingCommands.length<3)pendingCommands.push(queued);
+  }
+  return;}
  const owner=gestures.id;if(gestures.end(e)){settleInput();releaseCapture(owner);}
 }
 // Capture-phase window listeners also see releases outside the canvas after capture was lost.
-addEventListener('pointerup',finishPointer,true);addEventListener('pointercancel',finishPointer,true);
+// A touch the system takes away (a swipe up from the edge, a call) is not a tap or a flick (D049).
+function cancelPointer(e){if(!GRID_MODE)return finishPointer(e);const owner=gridGesture.id;if(gridGesture.cancel(e))releaseCapture(owner);}
+addEventListener('pointerup',finishPointer,true);addEventListener('pointercancel',cancelPointer,true);
 canvas.addEventListener('lostpointercapture',e=>{if(e.pointerId===(GRID_MODE?gridGesture.id:gestures.id))resetInput();});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
-const gameKeys=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']);if(GRID_MODE){gameKeys.add('KeyM');gameKeys.add('KeyN');gameKeys.add('KeyX');}
+const gameKeys=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']);if(GRID_MODE){gameKeys.add('KeyN');gameKeys.add('KeyX');}
 addEventListener('keydown',e=>{
  if(!started&&e.code==='Enter'){begin();return;}
- if(started&&e.code==='KeyH'&&!e.repeat){e.preventDefault();if(paused)closeBook();else openBook();return;}
+ // H opens the book and M unfolds the map; the same key puts it away again, and the other one changes over.
+ if(started&&e.code==='KeyH'&&!e.repeat){e.preventDefault();if(openSheet===travelBook)closeBook();else openBook();return;}
+ if(started&&GRID_MODE&&e.code==='KeyM'&&!e.repeat){e.preventDefault();if(openSheet===chartSheet)closeBook();else openChart();return;}
  if(paused||contextLost||crossing)return;
  if(started&&gameKeys.has(e.code)&&document.activeElement===canvas){
   e.preventDefault();
@@ -11214,7 +11450,6 @@ addEventListener('keydown',e=>{
   if(GRID_MODE&&!e.repeat){const command=keyCommand(e.code);if(command){if(pendingCommands.length<3)pendingCommands.push(command);keyOrder=keyOrder.filter(k=>k!==e.code).concat(e.code);}}
   keys.add(e.code);resumeAudio();
  }
- if(GRID_MODE&&started&&!paused&&e.code==='KeyM'&&!e.repeat){automapShown=!automapShown;automapKey=null;drawAutomap();}
  if(GRID_MODE&&started&&!paused&&e.code==='KeyN'&&!e.repeat)toggleAutomapMode();
  if(e.code==='Escape')resetInput();
 });
@@ -11240,8 +11475,17 @@ function resumeAudio(){
  audioCtx.resume().then(()=>{music?.resync();rampMaster(MASTER_LEVEL,.35);}).catch(()=>{});
 }
 const DISTRICT_NOTE='島は20×20マスの区画に分かれ、境は垣根。門をくぐると音楽と空が変わります。右上の矢印は北。';
+// Two sheets may lie over the walk, one at a time: the travel book and the unfolded map (D049). Under either of them the walk,
+// its words and its music rest.
+const chartSheet=document.querySelector('#chart-sheet');let openSheet=null;
+const mayOpen=()=>started&&!crossing&&!contextLost&&(!paused||!!openSheet);
+function showSheet(sheet){
+ if(openSheet){const old=openSheet;openSheet=sheet;old.close();}
+ else{openSheet=sheet;paused=true;resetInput();notices.clear();paintNotices();suspendAudio();document.body.classList.add('reading');}
+ sheet.showModal();
+}
 function openBook(){
- if(!started||paused||crossing)return;
+ if(!mayOpen()||openSheet===travelBook)return;
  const here=stage?stage.region:regionTracker.current;
  const note=document.querySelector('#book-description');
  const district=GRID_MODE&&here===SHORE_REGION?'第1区　':'';
@@ -11254,19 +11498,27 @@ function openBook(){
  document.querySelector('#book-rest').hidden=!!stage;
  if(GRID_MODE){
   document.querySelector('.district-note').textContent=far?far.book.note:DISTRICT_NOTE;
-  // Two rows read differently on a far island: a held flick runs there, and the map shows the whole of it.
-  const moves=document.querySelectorAll('.moves dd');moves[0].textContent=stage?'一歩前へ（押し続けて走る）':'一歩前へ（押したままで続く）';moves[6].textContent=(far?far.book.whole:'区画')+'全体 ⇄ 近く';
+  // One row reads differently on a far island: a held flick runs there.
+  document.querySelector('.moves dd').textContent=stage?'一歩前へ。押し続けて走る':'一歩前へ。押したままで続く';
  }
  if(GRID_MODE&&here===areaRegions.get('-1,-1')){
   note.append(document.createElement('br'),'南東の白い石をたどって、環の下から海の方へ。');
  }
- paused=true;resetInput();notices.clear();paintNotices();suspendAudio();document.body.classList.add('reading');travelBook.showModal();
+ showSheet(travelBook);
  // The book always opens at its heading, whatever was scrolled to last time (D026).
  travelBook.scrollTop=0;
 }
+function openChart(){
+ if(!GRID_MODE||!mayOpen()||openSheet===chartSheet)return;
+ const here=stage?stage.region:regionTracker.current;
+ document.querySelector('#chart-island').textContent=stage?stage.name:'凪の島';document.querySelector('#chart-title').textContent=here===SHORE_REGION?'第1区　'+here.name:here.name;
+ document.querySelector('#chart-legend').innerHTML=[stage?null:['gate','門'],['islander',stage?'住人':'島民'],[stage?'walked':'walked home','歩いた所'],stage?.progress?['next','次の糸']:null].filter(Boolean).map(([k,v])=>'<span class="'+k+'">'+v+'</span>').join('');
+ showSheet(chartSheet);chart.unfold();markSmallMap();
+}
+// Puts away whichever sheet is open.
 function closeBook(){
- if(!paused||resting)return;
- travelBook.close();paused=false;resetInput();last=performance.now();document.body.classList.remove('reading');canvas.focus({preventScroll:true});resumeAudio();
+ if(!openSheet||resting)return;
+ const sheet=openSheet;openSheet=null;sheet.close();chart.fold();paused=false;resetInput();last=performance.now();document.body.classList.remove('reading');canvas.focus({preventScroll:true});resumeAudio();
  restWhenLow();
 }
 // D034: on a screen too low for the upright picture (a phone on its side) the page asks to be held upright, and the walk,
@@ -11278,20 +11530,29 @@ function restWhenLow(){
 if(tooLow.addEventListener)tooLow.addEventListener('change',restWhenLow);else tooLow.addListener(restWhenLow);
 document.querySelector('#open-book').addEventListener('click',openBook);
 document.querySelector('#open-book').addEventListener('pointerdown',resetInput);
-for(const id of ['close-book','resume-journey'])document.querySelector('#'+id).addEventListener('click',closeBook);
-travelBook.addEventListener('cancel',e=>{e.preventDefault();closeBook();});
-travelBook.addEventListener('keydown',e=>{
+for(const id of ['close-book','resume-journey','close-chart','fold-chart'])document.querySelector('#'+id).addEventListener('click',closeBook);
+for(const sheet of [travelBook,chartSheet]){
+sheet.addEventListener('cancel',e=>{e.preventDefault();closeBook();});
+// Some browsers put a sheet away by themselves (a second Escape, the back gesture): the walk goes on all the same.
+// The word that a sheet was closed arrives a moment later; by then it may have been opened again.
+sheet.addEventListener('close',()=>{if(openSheet===sheet&&!sheet.open)closeBook();});
+// A tap beside the sheet puts it away, if the finger also came down there.
+let beside=false;const outside=e=>{const r=sheet.getBoundingClientRect();return e.target===sheet&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom);};
+sheet.addEventListener('pointerdown',e=>{beside=outside(e);});sheet.addEventListener('click',e=>{if(beside&&outside(e))closeBook();beside=false;});
+sheet.addEventListener('keydown',e=>{
  if(e.code!=='Tab')return;
- const buttons=travelBook.querySelectorAll('button:not(:disabled)'),first=buttons[0],lastButton=buttons[buttons.length-1];
+ const buttons=[...sheet.querySelectorAll('button:not(:disabled)')].filter(b=>b.getClientRects().length),first=buttons[0],lastButton=buttons[buttons.length-1];
  if(e.shiftKey&&document.activeElement===first){e.preventDefault();lastButton.focus();}
  else if(!e.shiftKey&&document.activeElement===lastButton){e.preventDefault();first.focus();}
 });
+}
 // One ride out for every island in the register, and the line that says what it was made from.
 for(const {id,by,book} of ISLANDS){
  const button=document.createElement('button'),credit=document.createElement('p');button.id='take-'+by;button.type='button';button.textContent=book.out;button.hidden=!GRID_MODE;
  button.addEventListener('click',()=>{closeBook();cross(stage?'island':id);});document.querySelector('.book-rides').append(button);
- credit.id=book.credit[0];credit.className='book-footnote';credit.textContent=book.credit[1];credit.hidden=true;document.querySelector('#resume-journey').before(credit);
+ credit.id=book.credit[0];credit.className='book-footnote';credit.textContent=book.credit[1];credit.hidden=true;document.querySelector('.book-foot').before(credit);
 }
+document.querySelector('#open-chart').hidden=!GRID_MODE;document.querySelector('#open-chart').addEventListener('click',openChart);
 document.querySelector('#sound-toggle').addEventListener('click',e=>{
  muted=!muted;e.currentTarget.setAttribute('aria-pressed',String(muted));e.currentTarget.textContent=muted?'音を聴く':'音を休める';
  if(muted)suspendAudio();else resumeAudio();
@@ -11466,9 +11727,10 @@ const automap=document.querySelector('#automap'),automapCtx=automap?.getContext(
 // Dark glass with pale visited cells, sand-coloured roads, walls where a step is blocked, islanders and a large
 // heading arrow. North is always up.
 const npcCells=npcs.map(n=>cellIndex(n.x,n.z));
-// D025: two map views. The district view (the default) shows the whole 20 x 20 district at once: its ground faintly, roads,
-// the cells you have walked brighter, its hedged border with the gates, the maze walls and you. A tap (or N) switches to the
-// close view of the cells around you, as before.
+// D025, D049: two views of the small map. The wide one (the default) shows the whole 20 x 20 district at once: its ground
+// faintly, roads, the cells you have walked brighter, its hedged border with the gates, the maze walls and you; on a far island
+// a window of about the same width goes along with you. N, or the unfolded map, switches to the close view of the cells around
+// you. A tap unfolds the large map.
 let automapMode='area';const areaGround=new Map();
 function districtGround(i,j){if(stage)return stage.open(i,j);const k=i+','+j;let v=areaGround.get(k);if(v===undefined){const [x,z]=cellCentre(i,j);v=walkable(x,z)?1:0;areaGround.set(k,v);}return v;}
 // D027: the map is drawn as one calm surface. Cells meet on whole device pixels, so no seams or stray lines run between
@@ -11491,7 +11753,7 @@ function drawAutomap(){
  paintAutomap();if(automapShown)turnArrow();
 }
 function paintAutomap(){
- const key=automapMode+','+walker.i+','+walker.j+','+walker.heading+','+walker.visited.size+','+(stage?.progress?.found??'')+found+','+automapShown+','+innerWidth+'x'+innerHeight;
+ const key=automapMode+','+walker.i+','+walker.j+','+walker.heading+','+walker.visited.size+','+(stage?.progress?.found??'')+found+','+(stage?stage.region.id:'')+','+automapShown+','+innerWidth+'x'+innerHeight;
  if(key===automapKey)return;automapKey=key;
  automap.hidden=!automapShown;mapArrow.toggleAttribute('hidden',!automapShown);if(!automapShown)return;
  const size=automap.clientWidth||148,ratio=Math.min(devicePixelRatio||1,2);
@@ -11501,8 +11763,8 @@ function paintAutomap(){
  const w=size-14,h=size-MAP_HEAD-7,box=Math.min(w,h),frame={c,size,ratio,ox:7+(w-box)/2,oy:MAP_HEAD+(h-box)/2,box};
  if(automapMode==='area'){
   if(!stage){drawDistrict(frame);return;}
-  stage.drawChart(frame,placeArrow,RIDES[STAGES[stage.id].by].mark);mapHeader(c,size,stage.name);
-  automap.setAttribute('aria-label','地図（全体）：'+stage.name+'、'+HEADING_NAMES[walker.heading]+'を向いています。タップで近くの地図へ。');return;
+  stage.drawChart(frame,placeArrow,RIDES[STAGES[stage.id].by].mark);mapHeader(c,size,stage.region.name);
+  automap.setAttribute('aria-label','地図：'+stage.name+'、'+stage.region.name+'。'+HEADING_NAMES[walker.heading]+'を向いています。タップで大きくひらきます。');return;
  }
  const radius=5,unit=box/(radius*2+1),i0=walker.i-radius,j0=walker.j-radius,n=radius*2+1;
  const snap=v=>Math.round(v*ratio)/ratio,X=i=>snap(frame.ox+(i-i0)*unit),Y=j=>snap(frame.oy+(j-j0)*unit);
@@ -11525,14 +11787,14 @@ function paintAutomap(){
  c.fillStyle='#d98aa7';
  for(const [i,j] of stage?stage.npcCells:npcCells){
   if(i<i0||j<j0||i>=i0+n||j>=j0+n)continue;
-  let seen=false;for(let dj=-1;dj<=1&&!seen;dj++)for(let di=-1;di<=1;di++)if(walker.visited.has((i+di)+','+(j+dj))){seen=true;break;}
-  if(seen){c.beginPath();c.arc(X(i)+unit/2,Y(j)+unit/2,unit*.28,0,Math.PI*2);c.fill();}
+  if(metAt(i,j)){c.beginPath();c.arc(X(i)+unit/2,Y(j)+unit/2,unit*.28,0,Math.PI*2);c.fill();}
  }
  for(let j=j0;j<j0+n;j++)for(let i=i0;i<i0+n;i++){const to=berthAt(i,j);if(to)RIDES[STAGES[STAGES[to]?to:stage.id].by].mark(c,X(i)+unit/2,Y(j)+unit/2,unit*.42);}
  placeArrow(X(walker.i)+unit/2,Y(walker.j)+unit/2,unit*.9);
  mapHeader(c,size,HEADING_NAMES[walker.heading]+'向き · 近く');
- automap.setAttribute('aria-label','地図（近く）：'+HEADING_NAMES[walker.heading]+'を向いています。歩いたマス '+walker.visited.size+'。タップで区画全体の地図へ。');
+ automap.setAttribute('aria-label','地図（近く）：'+HEADING_NAMES[walker.heading]+'を向いています。歩いたマス '+walker.visited.size+'。タップで大きくひらきます。');
 }
+const metAt=(i,j)=>{for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++)if(walker.visited.has((i+di)+','+(j+dj)))return true;return false;};
 // Roads as paths: each road cell joins its road neighbours centre to centre, faint where unwalked and bright where walked.
 function drawRoads(c,i0,j0,n,X,Y,unit,width){
  const road=(i,j)=>stage?stage.road(i,j):roadCells.has(i+','+j),seen=(i,j)=>walker.visited.has(i+','+j),mid=(i,j)=>[X(i)+(X(i+1)-X(i))/2,Y(j)+(Y(j+1)-Y(j))/2];
@@ -11564,9 +11826,19 @@ function drawSail(c,x,y,s){
 }
 function mapHeader(c,size,label){
  c.font='600 10.5px system-ui,-apple-system,sans-serif';c.textBaseline='middle';c.fillStyle='rgba(243,240,226,.88)';
+ // A long name ends before the N.
+ const room=size-38;if(c.measureText(label).width>room){while(label&&c.measureText(label+'…').width>room)label=label.slice(0,-1);label+='…';}
  c.textAlign='left';c.fillText(label,8,MAP_HEAD/2+1);
  // North is always up: a small pointer and N at the right of the strip.
  const x=size-9;c.textAlign='right';c.fillText('N',x,MAP_HEAD/2+1);c.beginPath();c.moveTo(x-12,MAP_HEAD/2-3);c.lineTo(x-9,MAP_HEAD/2+4);c.lineTo(x-15,MAP_HEAD/2+4);c.closePath();c.fill();
+}
+// The district's own hedged border with its gates, and the maze walls inside it that one has come to.
+function districtRim(ai,aj){
+ const [i0,j0]=areaStart(ai,aj),key=ai+','+aj,rim=[],hedges=[],gates=[];
+ for(let t=0;t<AREA_SIZE;t++)rim.push([i0+t,j0,i0+t,j0-1],[i0+t,j0+AREA_SIZE-1,i0+t,j0+AREA_SIZE],[i0,j0+t,i0-1,j0+t],[i0+AREA_SIZE-1,j0+t,i0+AREA_SIZE,j0+t]);
+ for(const edge of rim){const [i,j,ni,nj]=edge;if(areaGates.has(edgeKey(i,j,ni,nj)))gates.push(edge);else if(districtGround(i,j)&&districtGround(ni,nj)&&!watariCell(i,j)&&!watariCell(ni,nj))hedges.push(edge);}
+ for(const walls of [mazeWalls,dialWalls])for(const e of walls){const [a,b]=e.split('>'),[i,j]=a.split(',').map(Number),[ni,nj]=b.split(',').map(Number);if((i<ni||j<nj)&&areaKey(i,j)===key&&(walker.visited.has(a)||walker.visited.has(b)))hedges.push([i,j,ni,nj]);}
+ return {hedges,gates};
 }
 function drawDistrict({c,size,ratio,ox,oy,box}){
  const [ai,aj]=areaOf(walker.i,walker.j),[i0,j0]=areaStart(ai,aj),unit=box/AREA_SIZE,snap=v=>Math.round(v*ratio)/ratio,X=i=>snap(ox+(i-i0)*unit),Y=j=>snap(oy+(j-j0)*unit);
@@ -11576,36 +11848,92 @@ function drawDistrict({c,size,ratio,ox,oy,box}){
  }
  drawRoads(c,i0,j0,AREA_SIZE,X,Y,unit,Math.max(1.6,unit*.5));
  c.lineCap='round';c.strokeStyle='#abd0bf';c.lineWidth=Math.max(1.4,unit*.32);c.beginPath();
- const side=(i,j,ni,nj)=>{const x=ni>i?X(i+1):ni<i?X(i):null,y=nj>j?Y(j+1):nj<j?Y(j):null;if(x!==null){c.moveTo(x,Y(j));c.lineTo(x,Y(j+1));}else{c.moveTo(X(i),y);c.lineTo(X(i+1),y);}};
- // The district's own hedged border (gates left open), and maze walls inside it.
- const rim=[];for(let t=0;t<AREA_SIZE;t++)rim.push([i0+t,j0,i0+t,j0-1],[i0+t,j0+AREA_SIZE-1,i0+t,j0+AREA_SIZE],[i0,j0+t,i0-1,j0+t],[i0+AREA_SIZE-1,j0+t,i0+AREA_SIZE,j0+t]);
- for(const [i,j,ni,nj] of rim){if(!districtGround(i,j)||!districtGround(ni,nj)||watariCell(i,j)||watariCell(ni,nj)||areaGates.has(edgeKey(i,j,ni,nj)))continue;side(i,j,ni,nj);}
- for(const walls of [mazeWalls,dialWalls])for(const e of walls){const [a,b]=e.split('>'),[i,j]=a.split(',').map(Number),[ni,nj]=b.split(',').map(Number);if((i<ni||j<nj)&&areaKey(i,j)===areaKey(walker.i,walker.j)&&(walker.visited.has(i+','+j)||walker.visited.has(ni+','+nj)))side(i,j,ni,nj);}
+ const {hedges,gates}=districtRim(ai,aj),side=(i,j,ni,nj)=>{const x=ni>i?X(i+1):ni<i?X(i):null,y=nj>j?Y(j+1):nj<j?Y(j):null;if(x!==null){c.moveTo(x,Y(j));c.lineTo(x,Y(j+1));}else{c.moveTo(X(i),y);c.lineTo(X(i+1),y);}};
+ for(const h of hedges)side(...h);
  c.stroke();
  // Gates, as small bright marks on the border.
  c.fillStyle='#fff2ce';
- for(const [i,j,ni,nj] of rim){if(!areaGates.has(edgeKey(i,j,ni,nj)))continue;const x=(X(i)+X(ni))/2+unit/2,y=(Y(j)+Y(nj))/2+unit/2;c.beginPath();c.arc(x,y,Math.max(1.8,unit*.36),0,Math.PI*2);c.fill();}
+ for(const [i,j,ni,nj] of gates){const x=(X(i)+X(ni))/2+unit/2,y=(Y(j)+Y(nj))/2+unit/2;c.beginPath();c.arc(x,y,Math.max(1.8,unit*.36),0,Math.PI*2);c.fill();}
  if(ai===0&&aj===0){drawBoat(c,X(FERRY_BERTH.i)+unit/2,Y(FERRY_BERTH.j)+1.5,3.1);drawBus(c,X(BUS_STOP.i)+unit/2,Y(BUS_STOP.j)+unit/2+1.5,2.9);drawSail(c,X(SAIL_BERTH.i)+unit/2+1,Y(SAIL_BERTH.j)+unit/2+1,2.9);}
  placeArrow(X(walker.i)+unit/2,Y(walker.j)+unit/2,Math.max(unit*1.3,4.6));
- const region=areaRegions.get(ai+','+aj),n=region?.area||areaOrder.indexOf(ai+','+aj)+1;
- mapHeader(c,size,n>0?'第'+n+'区':'区画外');
- automap.setAttribute('aria-label','地図（区画全体）：'+(n>0?'第'+n+'区':'区画外')+'、'+HEADING_NAMES[walker.heading]+'を向いています。タップで近くの地図へ。');
+ const name=placeNameAt(walker.i,walker.j);mapHeader(c,size,name);
+ automap.setAttribute('aria-label','地図：'+name+'。'+HEADING_NAMES[walker.heading]+'を向いています。タップで大きくひらきます。');
 }
+// What the maps of the first island call a place: its district with its number, or a region of Watari.
+function placeNameAt(i,j){const w=watariCell(i,j)?watariHere(...cellCentre(i,j)):null;if(w)return w.name;const key=areaKey(i,j),r=areaRegions.get(key),n=r?.area||areaOrder.indexOf(key)+1;return key==='0,0'?'第1区　'+SHORE_REGION.name:r?r.name:n>0?'第'+n+'区':'区画の外';}
+// The unfolded map (D049). On the first island it shows the districts one has set foot in, and their gates; on a far island its
+// whole ground, as the small map always did. Names stand only where one has been. What waits to be found is not on it.
+const districtShapes=new Map();
+function districtShape(key,count){
+ let s=districtShapes.get(key);if(s&&s.count===count)return s;
+ const [ai,aj]=key.split(',').map(Number),[i0,j0]=areaStart(ai,aj),shape=runs=>{const p=new Path2D();for(const [i,j,n] of runs)p.rect(i,j,n,1);return p;},seen=(i,j)=>walker.visited.has(i+','+j),{hedges,gates}=districtRim(ai,aj);
+ s={count,i0,j0,gates,ground:shape(cellRuns(i0,j0,AREA_SIZE,AREA_SIZE,(i,j)=>!!districtGround(i,j))),walked:shape(cellRuns(i0,j0,AREA_SIZE,AREA_SIZE,seen)),roads:new Path2D(),walkedRoads:new Path2D(),hedges:new Path2D()};
+ for(let j=j0;j<j0+AREA_SIZE;j++)for(let i=i0;i<i0+AREA_SIZE;i++)if(roadCells.has(i+','+j))for(const [a,b] of [[i+1,j],[i,j+1]])if(roadCells.has(a+','+b))for(const p of seen(i,j)&&seen(a,b)?[s.roads,s.walkedRoads]:[s.roads]){p.moveTo(i+.5,j+.5);p.lineTo(a+.5,b+.5);}
+ for(const [i,j,ni,nj] of hedges){const x=ni>i?i+1:i,y=nj>j?j+1:j;s.hedges.moveTo(x,y);s.hedges.lineTo(ni===i?x+1:x,nj===j?y+1:y);}
+ districtShapes.set(key,s);return s;
+}
+// Lines beside the cells one has walked where no step goes, for looking close.
+function wallShape(){
+ const p=new Path2D();
+ for(const k of walker.visited){const [i,j]=k.split(',').map(Number);for(const [a,b,x,y,v,w] of [[i,j-1,i,j,1,0],[i+1,j,i+1,j,0,1],[i,j+1,i,j+1,1,0],[i-1,j,i,j,0,1]])if(!walker.canStep(i,j,a,b)){p.moveTo(x,y);p.lineTo(x+v,y+w);}}
+ return p;
+}
+function chartSubject(){
+ const here={i:walker.i,j:walker.j,yaw:walker.yaw},walls=wallShape(),people=(stage?stage.npcCells:npcCells).filter(([i,j])=>metAt(i,j)),names=[];
+ const lines=(c,path,colour,width)=>{c.strokeStyle=colour;c.lineWidth=width;c.stroke(path);},dot=(c,view,i,j,r)=>{const [x,y]=view.at(i,j);c.beginPath();c.arc(x,y,r,0,7);c.lineWidth=1.4;c.stroke();c.fill();};
+ const rides=stage?stage.chart.berths.map(b=>({...b,by:STAGES[stage.id].by,text:b.to==='island'?'凪の島へ':STAGES[stage.id].crossing[b.to]?.[0]||BERTH_WORDS[stage.id+'>'+b.to][0]})):ISLANDS.map(({id,by,crossing})=>({i:RIDES[by].berth.i,j:RIDES[by].berth.j,by,text:crossing[id][0]}));
+ const over=(c,view,gates)=>{
+  c.strokeStyle='#22343c';
+  if(view.u>7){c.fillStyle='#e79ab6';for(const [i,j] of people)dot(c,view,i+.5,j+.5,Math.min(6,view.u*.26));}
+  c.fillStyle='#fff2ce';for(const [i,j,ni,nj] of gates)dot(c,view,(i+ni+1)/2,(j+nj+1)/2,Math.max(2.2,Math.min(6,view.u*.24)));
+  for(const b of rides){const [x,y]=view.at(b.i+.5,b.j+.5);RIDES[b.by].mark(c,x,y,Math.max(4,Math.min(9,view.u*.45)));}
+ };
+ const ride=rides.map(b=>({i:b.i+.5,j:b.j+.5,text:b.text,kind:'ride'}));
+ if(stage){
+  const trail=new Path2D();for(const k of walker.visited){const [i,j]=k.split(',').map(Number);trail.rect(i,j,1,1);}
+  for(const r of stage.chart.regions())names.push({i:r.i+.5,j:r.j+.5,text:r.name,kind:r.here?'here':'name'});
+  return {area:{i0:0,j0:0,i1:stage.chart.wide,j1:stage.chart.high},walker:here,names:[...names.filter(n=>n.kind==='here'),...ride,...names.filter(n=>n.kind!=='here')],
+   paint(c,view){stage.chart.paint(c);c.lineCap='round';c.lineJoin='round';c.fillStyle=stage.chart.walked;c.fill(trail);if(view.u>13)lines(c,walls,'rgba(250,246,230,.85)',.09);},
+   over(c,view){stage.chart.over(c,view);over(c,view,[]);}};
+ }
+ const count=new Map(),spots=new Map();
+ for(const k of walker.visited){const [i,j]=k.split(',').map(Number),a=areaKey(i,j),name=placeNameAt(i,j);count.set(a,(count.get(a)||0)+1);if(!spots.has(name)){const w=watariCell(i,j)?watariHere(...cellCentre(i,j)):null,[i0,j0]=areaStart(...areaOf(i,j)),at=w?cellIndex(w.x,w.z):[i0+AREA_SIZE/2,j0+AREA_SIZE/2];spots.set(name,{i:at[0]+(w?.5:0),j:at[1]+(w?.5:0),text:name.replace(/^第(\d+)区　/,'$1　'),kind:'name'});}}
+ const shapes=[...count].map(([key,n])=>districtShape(key,n)),i0=Math.min(...shapes.map(s=>s.i0)),j0=Math.min(...shapes.map(s=>s.j0)),current=placeNameAt(walker.i,walker.j);
+ for(const [name,n] of spots)if(name===current)n.kind='here';
+ const all=[...spots.values()].sort((a,b)=>Math.hypot(a.i-here.i,a.j-here.j)-Math.hypot(b.i-here.i,b.j-here.j)),gates=shapes.flatMap(s=>s.gates);
+ return {area:{i0,j0,i1:Math.max(...shapes.map(s=>s.i0))+AREA_SIZE,j1:Math.max(...shapes.map(s=>s.j0))+AREA_SIZE},walker:here,names:[...all.filter(n=>n.kind==='here'),...ride,...all.filter(n=>n.kind!=='here')],
+  paint(c,view){
+   c.lineCap='round';c.lineJoin='round';for(const s of shapes){c.fillStyle='rgba(186,215,218,.22)';c.fill(s.ground);c.fillStyle='rgba(161,199,201,.8)';c.fill(s.walked);}
+   for(const s of shapes){lines(c,s.roads,'rgba(232,214,168,.42)',.44);lines(c,s.walkedRoads,'#ecdcb0',.44);}
+   if(view.u>13)lines(c,walls,'rgba(250,246,230,.85)',.09);for(const s of shapes)lines(c,s.hedges,'#abd0bf',.24);
+  },over(c,view){over(c,view,gates);}};
+}
+const chart=createChart({sheet:chartSheet,canvas:document.querySelector('#chart'),subject:chartSubject});
+for(const [id,act] of [['farther','farther'],['nearer','nearer'],['whole','whole'],['here','here']])document.querySelector('#chart-'+id).addEventListener('click',chart[act]);
+chartSheet.addEventListener('keydown',e=>{
+ const step=48,move={ArrowUp:[0,step],ArrowDown:[0,-step],ArrowLeft:[step,0],ArrowRight:[-step,0]}[e.code];
+ if(move)chart.drag(...move);else if(e.key==='+'||e.key===';'||e.key==='=')chart.nearer();else if(e.key==='-')chart.farther();else if(e.key==='0')chart.here();else return;
+ e.preventDefault();
+});
+// Which small map goes along on the walk: wide, close, or none.
+const smallMaps=[...document.querySelectorAll('.chart-small button')];
+function markSmallMap(){const now=automapShown?automapMode:'none';for(const b of smallMaps)b.setAttribute('aria-pressed',String(b.dataset.map===now));}
+for(const b of smallMaps)b.addEventListener('click',()=>{automapShown=b.dataset.map!=='none';if(automapShown)automapMode=b.dataset.map;automapKey=null;markSmallMap();});
 function toggleAutomapMode(){automapMode=automapMode==='area'?'near':'area';automapKey=null;drawAutomap();}
-if(automap){automap.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(started&&!paused&&GRID_MODE)toggleAutomapMode();});automap.addEventListener('contextmenu',e=>e.preventDefault());}
+if(automap){automap.addEventListener('pointerdown',resetInput);automap.addEventListener('click',openChart);automap.addEventListener('keydown',e=>{if(e.code==='Enter'||e.code==='Space'){e.preventDefault();openChart();}});automap.addEventListener('contextmenu',e=>e.preventDefault());}
 
 if(GRID_MODE){
  document.body.classList.add('grid-mode');
  {const label=document.querySelector('#open-book span');if(label)label.textContent='メニュー';}
- canvas.setAttribute('aria-label',canvas.getAttribute('aria-label').split('。')[0]+'。マス目を一つずつ歩きます。W/Sで一マス前後、A/Dで横へ一マス、Q/Eまたは左右矢印で90度向きを変え、Xで振り返ります。画面下半分では、上へはじくと一歩前へ（押したままで一歩ずつ進み続ける）、下へはじくと一歩後ろへ、左右へはじくとすぐに90度向きを変えます。画面のどこでも一度押し込むと、押した場所を中心に景色が静かに大きくなり、そのまま左右へ滑らせると見渡せます（左右45度ほどまで）。向きは変わりません。歩く・向きを変えるのは画面の下半分だけです。カニ歩きは画面下の左右の隅にある薄いボタンで、まん中下のvで一マス後ろへ。メニューは左下、地図は右下です。軽く触れると一マス進みます。');
+ canvas.setAttribute('aria-label',canvas.getAttribute('aria-label').split('。')[0]+'。マス目を一つずつ歩きます。W/Sで一マス前後、A/Dで横へ一マス、Q/Eまたは左右矢印で90度向きを変え、Xで振り返ります。画面下半分では、上へはじくと一歩前へ（押したままで一歩ずつ進み続ける）、下へはじくと一歩後ろへ、左右へはじくとすぐに90度向きを変えます。画面のどこでも指をじっと置くと、その場所を中心に景色が静かに大きくなり、そのまま左右へ滑らせると見渡せます（左右45度ほどまで）。向きは変わりません。歩く・向きを変えるのは画面の下半分だけです。カニ歩きは画面下の左右の隅にある薄いボタンで、まん中下のvで一マス後ろへ。メニューは左下、地図は右下で、地図は触れると大きくひらきます。軽く触れると一マス進みます。');
  // The title keeps the essentials only (D026); the menu has the whole table.
- const notes=document.querySelector('.notes p');if(notes)notes.innerHTML='マス目をひとつずつ歩く旅。<br><b>はじく</b>：上で前へ、下で後ろへ、左右で向きを変える。<br><b>押し込む</b>：その場所を拡大。そのまま滑らせて見渡す。<br>カニ歩き・メニュー・地図は画面の下に。';
+ const notes=document.querySelector('.notes p');if(notes)notes.innerHTML='マス目をひとつずつ歩く旅。<br><b>はじく</b>：上で前へ、下で後ろへ、左右で向きを変える。<br><b>じっと置く</b>：その場所を拡大。そのまま滑らせて見渡す。<br>カニ歩き・メニュー・地図は画面の下に。';
  // The menu's controls are a short table of gesture and result (D026): readable at a glance, short enough that the sound
  // and subtitle switches stay in view on a phone. Keyboard notes show only where there is a keyboard.
  const book=document.querySelector('.book-controls');
  if(book)book.innerHTML='<h3>マス目を歩く</h3><dl class="moves">'
-  +[['上へはじく','一歩前へ（押したままで続く）'],['下へはじく・<b>v</b>','一歩後ろへ'],['左右へはじく','向きを変える'],['<b>‹ ›</b>','カニ歩き（押したままで続く）'],['押し込む','その場所を拡大'],['押したまま左右へ','見渡す（45度ほどまで）'],['地図をタップ','区画全体 ⇄ 近く'],['軽く触れる','一歩前へ']].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')
-  +'</dl><p class="district-note">'+DISTRICT_NOTE+'</p><p class="keyboard-notes">PC：W / S で前後 ／ A / D で横へ一マス ／ Q E ・ ← → で向き替え ／ X で振り返る<br>Shift で早足 ／ M で地図の表示 ／ N で地図の切り替え ／ H でしおり ／ Esc で入力解除</p>';
+  +[['上へはじく','一歩前へ。押したままで続く'],['軽く触れる','一歩前へ'],['下へはじく・<b>v</b>','一歩後ろへ'],['左右へはじく','向きを変える'],['<b>‹ ›</b>','カニ歩き。押したままで続く'],['指をじっと置く','その場所を拡大'],['そのまま左右へ','見渡す（45度ほどまで）'],['地図をタップ','大きくひらく']].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')
+  +'</dl><p class="district-note">'+DISTRICT_NOTE+'</p><p class="keyboard-notes">PC：W / S で前後 ／ A / D で横へ一マス ／ Q E ・ ← → で向き替え ／ X で振り返る<br>Shift で早足 ／ M で地図をひらく ／ N で小さな地図の切り替え ／ H でしおり</p>';
 }
 // Side-step buttons (D016): pressing one is a step sideways; holding it walks on, one eased cell at a time. A press too
 // quick to act before release is queued, so it is never lost. They never take focus, so the walk is not interrupted.
@@ -11717,7 +12045,7 @@ canvas.addEventListener('webglcontextlost',()=>{
  const error=document.querySelector('#error');error.textContent='島を読み込めませんでした。ページを開き直してください。';error.hidden=false;
 });
 // Minimal diagnostic state for development; no interface is added during play.
-window.nagi={get release(){return document.querySelector('meta[name="nagi-release"]')?.content||'local'},get position(){return{x:player.x,z:player.z,yaw:player.yaw}},get camera(){return{...camera}},get turningRate(){return player.yawRate},get continuousRun(){return player.runSeconds},get surge(){return player.surge},get collisionChecks(){return collisionWorld.checks},get actualSpeed(){return player.actualSpeed},get blockedFor(){return player.blockedFor},get monuments(){return monuments.length},get renderedVertices(){return drawnVertices},get drawCalls(){return drawCalls},get started(){return started},get speed(){return Math.hypot(player.vx,player.vz)},get dragging(){return gestures.held},get fov(){return viewFov},get greetingDistance(){return lastGreetingDistance},get footsteps(){return footstepCount},get audioState(){return audioCtx?.state||'unavailable'},get footSurface(){return lastFootSurface},get worldVertices(){return terrain.count+roadChunks.reduce((n,b)=>n+b.count,0)+world.count+sea.count+scenery.reduce((n,b)=>n+b.count,0)+movingSails.reduce((n,b)=>n+b.count,0)+birdMesh.count},get places(){return [...shownPlaces]},get islanders(){return (stage?stage.npcs:npcs).length},get quality(){return stage?{...stage.quality,mirror:stage.renderer.mirror.on}:null},get greeted(){return npcs.reduce((a,n)=>a+n.index,0)},get stage(){return stage?.id||'island'},get crossing(){return crossing},get region(){return (stage?stage.region:regionTracker.current).id},get musicTrack(){return music?.trackId||null},get skyHorizon(){return [...skyMood.low]},get grid(){return walker?{held:gridGesture.held,map:automapMode,area:areaKey(walker.i,walker.j),areaNumber:(areaRegions.get(areaKey(walker.i,walker.j))?.area)||0,gates:areaGates.size,maze:maze?[maze.i0,maze.j0]:null,compass:compassTurn,zoomAnchor:[...zoomAnchor],zoom:zoomScale(),look:lookYaw,holdClicks,cell:CELL,road:roadCells.has(walker.i+','+walker.j),i:walker.i,j:walker.j,heading:walker.heading,steps:walker.steps,turns:walker.turns,bumps:walker.bumps,visited:walker.visited.size,busy:walker.busy,automap:!automap.hidden}:null}};
+window.nagi={get release(){return document.querySelector('meta[name="nagi-release"]')?.content||'local'},get position(){return{x:player.x,z:player.z,yaw:player.yaw}},get camera(){return{...camera}},get turningRate(){return player.yawRate},get continuousRun(){return player.runSeconds},get surge(){return player.surge},get collisionChecks(){return collisionWorld.checks},get actualSpeed(){return player.actualSpeed},get blockedFor(){return player.blockedFor},get monuments(){return monuments.length},get renderedVertices(){return drawnVertices},get drawCalls(){return drawCalls},get started(){return started},get speed(){return Math.hypot(player.vx,player.vz)},get dragging(){return gestures.held},get fov(){return viewFov},get greetingDistance(){return lastGreetingDistance},get footsteps(){return footstepCount},get audioState(){return audioCtx?.state||'unavailable'},get footSurface(){return lastFootSurface},get worldVertices(){return terrain.count+roadChunks.reduce((n,b)=>n+b.count,0)+world.count+sea.count+scenery.reduce((n,b)=>n+b.count,0)+movingSails.reduce((n,b)=>n+b.count,0)+birdMesh.count},get places(){return [...shownPlaces]},get islanders(){return (stage?stage.npcs:npcs).length},get quality(){return stage?{...stage.quality,mirror:stage.renderer.mirror.on}:null},get greeted(){return npcs.reduce((a,n)=>a+n.index,0)},get stage(){return stage?.id||'island'},get crossing(){return crossing},get region(){return (stage?stage.region:regionTracker.current).id},get musicTrack(){return music?.trackId||null},get skyHorizon(){return [...skyMood.low]},get grid(){return walker?{held:gridGesture.held,map:automapMode,area:areaKey(walker.i,walker.j),areaNumber:(areaRegions.get(areaKey(walker.i,walker.j))?.area)||0,gates:areaGates.size,maze:maze?[maze.i0,maze.j0]:null,compass:compassTurn,zoomAnchor:[...zoomAnchor],zoom:zoomScale(),look:lookYaw,holdClicks,cell:CELL,road:roadCells.has(walker.i+','+walker.j),i:walker.i,j:walker.j,heading:walker.heading,steps:walker.steps,turns:walker.turns,bumps:walker.bumps,visited:walker.visited.size,busy:walker.busy,automap:!automap.hidden,unfolded:openSheet===chartSheet?{x:chart.view.x,y:chart.view.y,u:chart.view.u,least:chart.view.least}:null}:null}};
 
 </script>
 </body></html>

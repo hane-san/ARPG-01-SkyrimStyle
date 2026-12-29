@@ -26,10 +26,12 @@ export function createGreenStage({gl,reduced,GridWalker,visible}){
     if(d>=0){v=d<.16?[226,232,216,225]:isBuilt(a,b)?[238,231,206,175]:isWater(a,b)&&('qw'.includes(planAt(a,b))||inStream(a,b))||pondDepth(i,j)>0?[120,178,206,210]:greenOpen(a,b)?[168,204,176,96]:planAt(a,b)==='P'?[196,196,190,150]:'fs'.includes(planAt(a,b))?[112,158,112,190]:[130,168,140,130];}
     img.data.set(v,k);
    }
-   c.putImageData(img,0,0);const roads=new Set();for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(greenRoad(i,j))roads.add(i+','+j);
-   chartRoads(c,roads,SCALE,'rgba(236,220,176,.6)',SCALE*.8);const high=new Set([...roads].filter(k=>wayAt(...k.split(',').map(Number))||isRoof(...k.split(',').map(Number))));chartRoads(c,high,SCALE,'rgba(255,214,150,.95)',SCALE*1.1);
-   c.fillStyle='rgba(158,214,150,.9)';for(const k of greenPads){const [i,j]=k.split(',').map(Number);c.beginPath();c.arc((i+.5)*SCALE,(j+.5)*SCALE,SCALE*.42,0,7);c.fill();}
-   return chart;
+   c.putImageData(img,0,0);return chart;
+  },
+  chartLines(){
+   const roads=new Set(),pads=new Path2D();for(let j=0;j<=GREEN_SIZE.j1;j++)for(let i=0;i<=GREEN_SIZE.i1;i++)if(greenRoad(i,j))roads.add(i+','+j);
+   for(const k of greenPads){const [i,j]=k.split(',').map(Number);pads.moveTo(i+.92,j+.5);pads.arc(i+.5,j+.5,.42,0,7);}
+   return [chartRoads(roads,'rgba(236,220,176,.55)'),chartRoads(roads,'rgba(255,226,170,.95)',(i,j)=>!!wayAt(i,j)||isRoof(i,j)),{path:pads,fill:'rgba(158,214,150,.9)'}];
   }
  },{GridWalker,visible});
 }

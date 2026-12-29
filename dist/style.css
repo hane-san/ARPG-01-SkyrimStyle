@@ -84,7 +84,7 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 #automap[hidden],body:not(.playing) #automap{display:none}
 .reading #automap,.reading #map-arrow{opacity:0}
 /* D042: the arrow is laid over the map, so a turn moves this small thing alone. Its place comes from placeArrow in island.js. */
-#map-arrow{position:fixed;inset:0 auto auto 0;overflow:visible;pointer-events:none;will-change:transform;fill:#ffbb77;stroke:#18313c;stroke-width:var(--line,.16);stroke-linejoin:round}
+#map-arrow{position:fixed;inset:0 auto auto 0;overflow:visible;pointer-events:none;will-change:transform;fill:#ff8d57;stroke:#18313c;stroke-width:var(--line,.16);stroke-linejoin:round}
 #map-arrow[hidden],body:not(.playing) #map-arrow{display:none}
 
 /* Grid mode (D016): two faint side-step buttons in the bottom corners, for touch. A press is one cell sideways and
@@ -244,6 +244,52 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 .far-island #place{color:#fff8ea;text-shadow:0 0 14px #2a2350b3,0 1px 5px #241d48b3,0 0 2px #241d4899}
 .far-island #compass svg{stroke:#241d4899;stroke-width:2.2}
 
+/* D049: the travel book and the unfolded map are two sheets of one kind. On a touch screen they come up from the lower edge,
+   where the thumb is; what is pressed most stays at the foot, in view, while the rest scrolls behind it. */
+#travel-book{width:min(460px,calc(100*var(--vw) - 24px - var(--safe-left) - var(--safe-right)));padding:14px 24px 0;scroll-padding-bottom:150px}
+.book-heading{align-items:center;font:inherit;letter-spacing:0;color:var(--ink)}
+.book-heading h2,#book-title{margin:0;font-size:22px;font-weight:400;line-height:1.4;letter-spacing:.14em}
+.book-heading span::before{display:none}
+.book-close{margin-right:-10px;color:var(--sea);border-radius:12px}
+#book-description{margin:2px 0 12px}
+#book-threads{margin:0 0 10px}
+.book-rides{margin:0 0 12px}
+.book-controls{padding:10px 0 11px}
+.book-controls h3{margin-bottom:4px}
+.book-foot{position:sticky;bottom:0;margin:0 -24px;padding:10px 24px 18px;background:linear-gradient(#ecf2eee0,#e6efed 12px);border-top:1px solid var(--rule)}
+.book-preferences{margin:0 0 10px;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.book-preferences button{min-height:48px;background:#fbfcf6}
+#open-chart[hidden]{display:none}
+#open-chart{background:#dbe8ea;border-color:var(--sea)}
+#chart-sheet{width:calc(100*var(--vw) - 16px - var(--safe-left) - var(--safe-right));height:min(calc(100dvh - 68px - var(--safe-top) - var(--safe-bottom)),calc(192*var(--vw)));max-width:none;max-height:none;margin:auto;padding:10px 14px 14px;overflow:hidden;overscroll-behavior:contain;border:1px solid #fff9;border-radius:6px;background:linear-gradient(150deg,#f8f7ef,var(--mist) 55%,#e4eeed);color:var(--ink);box-shadow:0 24px 100px #243c3630}
+#chart-sheet[open]{display:flex;flex-direction:column;gap:9px;animation:book-in .24s ease}
+#chart-sheet::backdrop{background:#1a384961;backdrop-filter:blur(3px)}
+#chart-sheet[open]::backdrop{animation:veil-in .24s ease}
+#chart-sheet .book-heading{flex:none;padding-left:4px}
+#chart-island{display:block;font:500 10.5px/1.5 system-ui,sans-serif;letter-spacing:.1em;color:var(--sea)}
+#chart-title{font-size:18px;letter-spacing:.1em}
+#chart{position:relative;inset:auto;flex:1 1 0;min-height:0;width:100%;height:auto;border-radius:5px;background:#243b46;cursor:grab;touch-action:none}
+#chart:active{cursor:grabbing}
+#chart-legend{flex:none;display:flex;flex-wrap:wrap;gap:3px 15px;margin:0 4px;font:500 11px/1.5 system-ui,sans-serif;color:#354f59}
+#chart-legend span::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:#fff2ce;box-shadow:0 0 0 1.4px #22343c}
+#chart-legend .islander::before{background:#e79ab6}
+#chart-legend .walked::before{width:11px;height:11px;border-radius:2px;vertical-align:-1px;background:#f0c58c}
+#chart-legend .home::before{background:#92b7bc}
+#chart-legend .next::before{background:radial-gradient(circle,#c98 0 2px,#fff 2.4px)}
+.chart-moves,.chart-small{flex:none;display:flex;gap:7px}
+.chart-moves button,.chart-small button{flex:1 1 0;min-width:0;min-height:44px;padding:4px;border:1px solid #52718070;border-radius:3px;background:#fbfcf6;color:var(--ink);font:500 12px/1.4 system-ui,sans-serif;letter-spacing:.03em}
+#chart-farther,#chart-nearer{flex:0 0 52px;font-size:21px}
+.chart-small{align-items:center}
+.chart-small span{flex:none;margin:0 3px 0 4px;font:500 11.5px/1.4 system-ui,sans-serif;color:#354f59}
+.chart-small button[aria-pressed=true]{background:#d6e4e7;border-color:#4d707d;font-weight:600}
+#fold-chart{flex:none;width:100%;min-width:0;min-height:50px;border:1px solid #ffffff85;border-radius:3px;background:var(--sea);color:#fffdf3}
+#fold-chart:active{background:#213f4d}
+.touch-ui #travel-book,.touch-ui #chart-sheet{margin-bottom:calc(var(--safe-bottom) + 8px);border-radius:16px}
+@media(max-width:360px),(max-height:480px){#travel-book{padding-inline:16px}.book-foot{margin-inline:-16px;padding-inline:16px}.book-preferences{gap:5px}.book-preferences button{padding-inline:0;font-size:11.5px;letter-spacing:0}.book-controls .moves dd{font-size:11.5px}}
+@media(max-height:600px){.book-foot{padding-block:7px 9px}.book-preferences{margin-bottom:6px}.book-preferences button{min-height:44px}#resume-journey{min-height:44px;padding-block:6px}#chart-sheet{height:calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom));gap:6px;padding-block:6px 9px}#chart-legend{display:none}#fold-chart{min-height:44px;padding-block:6px}}
+@media(prefers-reduced-motion:reduce){#chart-sheet[open],#chart-sheet[open]::backdrop{animation:none}}
+.reading #map-arrow,.reading #automap{pointer-events:none}
+
 /* D034: a screen too low for the picture (a phone on its side, above all) shows this page instead, and the walk rests. The
    same query stands in island.js. */
 #upright{display:none;position:fixed;inset:0;z-index:50;place-content:center;justify-items:center;gap:10px;padding:0 24px;text-align:center;color:var(--ink);background:linear-gradient(#f2f4ea,#dfe8e4)}
@@ -256,5 +302,5 @@ button:focus-visible{outline:2px solid #385e4b;outline-offset:4px}
 @media(orientation:landscape) and (max-height:479px){
  body{width:100%;transform:none}
  #upright{display:grid}
- #arrival,#travel-book,#travel-book::backdrop{visibility:hidden;transition:none}
+ #arrival,#travel-book,#travel-book::backdrop,#chart-sheet,#chart-sheet::backdrop{visibility:hidden;transition:none}
 }

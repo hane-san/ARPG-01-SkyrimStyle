@@ -27,6 +27,7 @@ with FarIsland('dawn',extra) as far:
    page.evaluate('_farQA.go(33,59,1)');page.wait_for_function("document.querySelector('#speaker').textContent==='舟守のウミ'",timeout=20000)
    before=page.evaluate('nagi.grid.bumps');page.keyboard.press('w');settled(page,f'nagi.grid.bumps==={before+1}');assert page.evaluate('nagi.islanders')==12
    label=page.evaluate("document.querySelector('#automap').getAttribute('aria-label')");assert '明けもどろの島' in label,label
+   far.unfold(page,['真昼の礁湖'],['凪の島へ'])
    page.keyboard.press('h');book=page.evaluate("[document.querySelector('#travel-book').open,document.querySelector('#book-description').textContent,document.querySelector('#take-sail').textContent,document.querySelector('#take-ferry').hidden,document.querySelector('#take-bus').hidden,document.querySelector('#green-credit').hidden,document.querySelector('#dawn-credit').hidden,document.querySelectorAll('#book-threads i').length,document.querySelectorAll('#book-threads i.held').length]")
    assert book==[True,'真昼の礁湖　／　曲「真昼の礁湖」','帆かけ舟で、凪の島へ帰る',True,True,True,False,7,0],book;page.keyboard.press('Escape')
 
@@ -58,6 +59,7 @@ with FarIsland('dawn',extra) as far:
    page.wait_for_timeout(1500);look(page,18);painted(page)
    # Down the second bridge to the beach: heaven is high above, and the walk ends on the sand.
    page.evaluate('_farQA.go(79,58,2)');high=page.evaluate('_farQA.eye()');walk(page,[(79,59),(79,60)]);page.evaluate('_farQA.go(44,62,0)');walk(page,[(44,61),(44,60),(44,59)]);low=page.evaluate('_farQA.eye()');assert high-low>35,(high,low)
+   far.unfold(page,['真昼の礁湖','星の子の野','日の入りの城','千の根の森','龍の宮','芭蕉の段々','明けもどろの花','赤瓦の昼さがり','雨の川口','天の七色の橋'],['凪の島へ'])
    page.keyboard.press('h');assert page.evaluate("document.querySelectorAll('#book-threads i.held').length")==7;page.keyboard.press('Escape')
    assert not page._errors,page._errors;page.context.close()
 
