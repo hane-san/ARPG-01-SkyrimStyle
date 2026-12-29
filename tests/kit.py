@@ -5,8 +5,15 @@ from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
+# What the checks of hidden places ask of the page (D046, D047): sounds sung and still ringing, what answers, and where
+# everything that moves within thirty metres is drawn at this moment.
+ANSWERS="""Object.assign(_farQA,{
+ sung:()=>voices?.sung||0,quiet:()=>voices.sounding===0,answers:()=>[stage.answers.who.reduced,stage.answers.things.filter(t=>!t.light).every(t=>t.a===0),stage.answers.things.some(t=>t.light&&t.a>0),stage.answers.trail.length],
+ near(){const out=[];for(const m of stage.renderer.movers)if(Math.hypot(m.x-player.x,m.z-player.z)<30)m.place(reduced?0:time,(o,q=[])=>out.push([...o,...q].map(n=>n.toFixed(3)).join()));return out.join(';');}
+});
+"""
 # The parts of each far island's check. They need nothing from one another, so each has its own server and browser.
-FAR={'dawn':('threads','phone','ride','regions','secrets'),'green':('phone','regions','ride'),'bay':('voyage','phone')}
+FAR={'dawn':('threads','phone','ride','regions','secrets'),'green':('phone','regions','ride'),'bay':('voyage','phone','secrets')}
 # What tests/browser-check.py runs beside its own part, the longest first.
 ENTRY=[('upright',['upright-check.py']),*[(f'{name} {part}',[f'{name}-check.py',part]) for name,parts in FAR.items() for part in parts],('tune',['tune-check.py']),('rename',['rename-check.py'])]
 

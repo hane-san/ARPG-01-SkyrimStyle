@@ -1,8 +1,8 @@
 """The second island (D029): ferry both ways, walking, regions, music, map, book, direct entry, single file and a failed crossing."""
 import time
-from kit import FarIsland
-with FarIsland('bay') as far:
-  open_page,settled,painted,sail,look,words,part=far.open_page,far.settled,far.painted,far.sail,far.look,far.words,far.part
+from kit import ANSWERS,FarIsland
+with FarIsland('bay',ANSWERS) as far:
+  open_page,settled,painted,sail,look,words,part=far.open_page,far.settled,far.painted,far.sail,far.look,far.words,far.part;walk=far.walk
 
   if part=='voyage':
    # 1. The first island neither fetches nor builds any of it until someone looks at the boat.
@@ -46,6 +46,21 @@ with FarIsland('bay') as far:
    page.keyboard.press('h');page.locator('#take-ferry').click();sail(page,'bay');assert page.evaluate('nagi.grid.visited')>4
    assert not page._errors,page._errors;page.context.close()
 
+  elif part=='secrets':
+   # On foot to three places where a way ends (D047): the words, the sounds, what moves, and what a quiet screen leaves still.
+   page=open_page('?stage=bay');page.locator('#begin').click();assert page.evaluate('nagi.stage')=='bay'
+   for id,cells,heading,say,most in (('scales',[(70,41),(70,42)],2,'つりあうもの',5),('letters',[(63,64),(62,64)],3,'宛て先の棟',2),('clocks',[(12,74),(12,75)],2,'自分が正しい',4)):
+    page.evaluate('([i,j,h])=>_farQA.go(i,j,h)',[*cells[0],heading]);before=page.evaluate('_farQA.sung()');walk(page,cells[1:]);assert page.evaluate('[nagi.grid.i,nagi.grid.j]')==list(cells[1]),id
+    words(page,say);page.wait_for_function(f'_farQA.sung()>={before+most}',timeout=40000);first=page.evaluate('_farQA.near()');look(page,18,5000,name=id);page.wait_for_timeout(700);assert page.evaluate('_farQA.near()')!=first,id+' stands still'
+   # Walking on through the pigeons sends them up; the walker is not held up by any of it, and sounds end.
+   page.evaluate('_farQA.go(60,73,0)');before=page.evaluate('_farQA.near()');walk(page,[(60,72),(60,71)]);assert page.evaluate('_farQA.near()')!=before;look(page,18,5000,name='birds')
+   page.evaluate('_farQA.go(51,39,3)');page.wait_for_function('_farQA.quiet()',timeout=40000);painted(page)
+   assert not page._errors,page._errors;page.context.close()
+   page=open_page('?stage=bay',reduced=True);page.locator('#begin').click();page.evaluate('_farQA.go(70,42,2)');page.wait_for_timeout(2500)
+   assert page.evaluate('_farQA.answers()')[:3]==[True,True,True]
+   still=page.evaluate('_farQA.near()');page.wait_for_timeout(500);assert page.evaluate('_farQA.near()')==still,'something moves although it was asked not to';painted(page)
+   assert not page._errors,page._errors;page.context.close()
+
   else:
    # 6. A phone: straight to the bay, walking by flicks, the far landing's boat back to the pier, nothing over the edge.
    page=open_page('?stage=bay',(390,844),mobile=True);page.locator('#begin').tap();assert page.evaluate('nagi.stage')=='bay'
@@ -79,4 +94,5 @@ with FarIsland('bay') as far:
    page.unroute('**/dist/bay.js*');page.keyboard.press('w');settled(page,'nagi.grid.steps===1');assert not page._errors,page._errors
    page.context.close()
 if part=='voyage':print('second island: ferry both ways, 13 districts, music, map and book passed',peaks,far.pictures)
+elif part=='secrets':print('second island: three hidden places on foot, their sounds, birds, and stillness for whoever asked for it passed',far.pictures)
 else:print('second island on a phone: direct entry, flicks and running, the far boat, the single file, free mode and a missing boat passed')

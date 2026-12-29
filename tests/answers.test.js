@@ -2,6 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createAnswers,softly} from '../dist/answers.js';
 import {VOICES,createVoices} from '../dist/voices.js';
+import {ISLANDS} from '../dist/islands.js';
+import {GridWalker} from '../dist/grid.js';
+import {createSight} from '../dist/sight.js';
+import {onPaper,standInCard} from './weigh.js';
 
 const run=(A,seconds,x,z,yaw=0)=>{for(let k=0;k<Math.round(seconds*60);k++)A.update(1/60,x,1.6,z,yaw);};
 
@@ -69,4 +73,14 @@ test('every voice can be sung high and low, stays faint, and leaves nothing behi
 test('a crowd stays a crowd: only so many at once, none from too far away, none while the sound rests',()=>{
  const s=silentSound(),v=createVoices(s.ctx,{});assert.equal(v.sing('bell',0,.1,0),false);assert.equal(v.sing('nobody',0,.1),false);
  for(let k=0;k<60;k++)v.sing('frog',0,.1);assert.ok(v.sounding<=34,String(v.sounding));s.finish();s.ctx.state='suspended';assert.equal(v.sing('bell',0,.1),false);
+});
+
+test('every far island hands the wish for less motion on to what answers there',async()=>{
+ await onPaper(async()=>{
+  for(const island of ISLANDS){
+   const map=await import('../dist/'+island.id+'-map.js');if(map.dawnHold)map.dawnHold(...map.dawnGoals.map(goal=>goal.id));
+   const make=(await import('../dist/'+island.id+'.js'))[island.create];
+   for(const reduced of [true,false]){const {answers}=make({gl:standInCard(),reduced,GridWalker,visible:createSight(68).visible});if(answers)assert.equal(answers.who.reduced,reduced,island.id);}
+  }
+ });
 });

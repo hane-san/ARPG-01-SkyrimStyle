@@ -5,6 +5,7 @@
 // g meadow, S star sand, o cave, a sea floor, i stair of light, e cape, = rainbow, n heaven. Not walked on: ~ m shallows,
 // d beach rock, q reef rock, T wood, h house and wall, k thread-banana, p paddy, C castle wall, H hall, v lilies,
 // z tall grass, x rock, l shining pool, A coral, L dragon's hall, G the garden nobody enters.
+const {waymarks}=await import('./spots.js'+new URL(import.meta.url).search);
 const PLAN=`
                ~~~~~~~~~~~~~~~~~~~~~       ~~~~~~~~~
              ~~~~~~~~~~~~~~~~~~~~~~~~~   ~~~~~~~~~~~~
@@ -390,13 +391,4 @@ export const dawnScenes=Object.freeze([
 
 // ---- Three white shells in a row, where the way to one of the places that wait turns off (D046) ----
 // `heading` is the way to go on, `seen` the way one is walking when one comes to them.
-const TURNS=[[0,-1],[1,0],[0,1],[-1,0]];
-export const dawnMarks=Object.freeze((()=>{
- const back=new Map([[key(DAWN_ARRIVAL.i,DAWN_ARRIVAL.j),null]]),queue=[[DAWN_ARRIVAL.i,DAWN_ARRIVAL.j]],marks=[],used=new Set();
- for(const [i,j] of queue)for(const [a,b] of SIDES){const k=key(i+a,j+b);if(!back.has(k)&&dawnEverStep(i,j,i+a,j+b)){back.set(k,[i,j]);queue.push([i+a,j+b]);}}
- for(const s of dawnSecrets){
-  const line=[[s.i,s.j]];while(line.length<12){const next=back.get(key(...line[line.length-1]));if(!next)break;line.push(next);}
-  for(let n=1,last=-9,made=0;n<line.length&&made<2;n++){const [i,j]=line[n],[a,b]=line[n-1],[c,d]=line[n+1]||[2*i-a,2*j-b],ways=TURNS.filter(([x,y])=>dawnEverStep(i,j,i+x,j+y)).length;if(ways<3||n-last<4||wayAt(i,j)||used.has(key(i,j)))continue;last=n;made++;used.add(key(i,j));marks.push(Object.freeze({id:s.id,i,j,heading:TURNS.findIndex(([x,y])=>i+x===a&&j+y===b),seen:TURNS.findIndex(([x,y])=>c+x===i&&d+y===j)}));}
- }
- return marks;
-})());
+export const dawnMarks=waymarks(dawnSecrets,DAWN_ARRIVAL,dawnEverStep,{skip:(i,j)=>!!wayAt(i,j)});

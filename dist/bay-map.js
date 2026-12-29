@@ -3,6 +3,7 @@
 // the real place, so the plan is 1:5. The coastlines are the real ones (Ministry of Land, Infrastructure, Transport and
 // Tourism, National Land Numerical Information, administrative boundaries; simplified and turned 37 degrees so that the
 // streets of the bay run along the grid). What was moved on purpose is written down in docs/bay-ruins.md.
+const {waymarks}=await import('./spots.js'+new URL(import.meta.url).search);
 export const BAY_CELL=7.5,BAY_GROUND=3;
 const {hypot,min,max,abs,floor,round,sin,cos,PI}=Math;
 const clamp=(v,a,b)=>max(a,min(b,v)),mix=(a,b,t)=>a+(b-a)*t,ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
@@ -243,7 +244,7 @@ for(const j of [14,15])for(const i of [23,26])baySolid.set(key(i,j),{kind:'ancho
 
 // ---- Residents: caretaking machines and the few people who stayed ----
 export const bayResidents=Object.freeze([
- {id:'ferryman',i:54,j:41,name:'渡し守',look:'ferry',lines:['舟は、呼べば来るよ。\n急ぐ人が、いなくなったからね。','西をごらん。橋の向こうに日が沈む。\nここでは、ずっと沈みかけなんだ。']},
+ {id:'ferryman',i:54,j:41,name:'渡し守',look:'ferry',lines:['舟は、呼べば来るよ。\n急ぐ人が、いなくなったからね。','西をごらん。橋の向こうに日が沈む。\nここでは、ずっと沈みかけなんだ。','地面に、小さな灯りが三つ並んでいたらね。\nその先は、寄り道していい場所だよ。']},
  {id:'weigher',i:65,j:35,name:'目方をはかる機械',look:'robot',lines:['ホンジツノ　ニュウカ：ヒカリ、八キロ。\n……テンジョウカラ、デス。','クジラハ　ウリモノデハ　アリマセン。\nミンナ、ソウ　イイマス。']},
  {id:'welder',i:86,j:37,name:'船を直す人',look:'person',lines:['この船はもう浮かばない。\nでも、直しかけのまま置いてはいけなくて。','起重機は、朝になると少し向きが変わる。\n風のせいだと思うことにしている。']},
  {id:'laundress',i:67,j:57,name:'干しものをする人',look:'person',lines:['五階の人の分も、ついでにね。\nいつ帰ってきてもいいように。','ここの棟は、隣の国の団地とそっくりなんだって。\n図面だけ、海を渡ったのかしら。']},
@@ -256,6 +257,36 @@ export const bayResidents=Object.freeze([
  {id:'gunner',i:31,j:49,name:'台場の守り手',look:'person',lines:['砲台は、一度も撃たなかった。\nそれがここの、いちばんの自慢です。','石垣は二百年まえのもの。\n新しいものから、先に壊れましたね。']},
  {id:'gardener',i:19,j:10,name:'環の庭師',look:'person',lines:['ぐるりと降りてきたでしょう。\n目が回るくらいが、ちょうどいい。','車の音がしなくなって、鳥が戻りました。\n輪の中は、風がないから。']}
 ]);
+// ---- What waits where a way ends (D047) ----
+// Each stands on the last cell of a way and looks along `heading`; the thing itself is straight ahead. They are found by
+// wandering: nothing counts, lists or keeps them. `clear` says that the tree or the wreck of that cell makes room.
+export const baySecrets=Object.freeze([
+ ['signals',14,6,0,'信号機のなる木','熟したものから、青になる。\n赤いのは、まだ酸っぱい。',true],
+ ['harp',19,16,2,'橋をひく','車の音がやんでから、\n風が、端から端までひいている。'],
+ ['cannon',27,48,3,'一度だけ鳴る大砲','二百年、一度も撃っていない。\nこれは、数に入れないでほしい。'],
+ ['puppets',61,42,1,'影絵の窓','部屋の人は、もう越していった。\n影だけが、稽古をつづけている。'],
+ ['scales',70,42,2,'光をはかる天秤','本日の入荷、夕日をひと皿。\nつりあうものが、見あたらない。',true],
+ ['claw',76,33,1,'起重機の見習い','外の大きいのに憧れて、\nつかむ練習を、つづけている。',true],
+ ['bottle',88,33,1,'びんの中の進水式','本物は、まだ直しかけ。\n先に、こちらが海へ出た。'],
+ ['lost',94,44,0,'忘れもの係の倉庫','傘は、持ち主の足音を待っている。\nちがっても、いちおう開いてみる。'],
+ ['cinema',77,65,1,'棟のあいだの映画館','上映は、誰かが立ちどまったら。\n馬は、まだ一度も着いていない。',true],
+ ['laundry',70,57,1,'ひとりで踊る洗濯もの','着る人が帰ってくるまで、\n練習をしているそうです。',true],
+ ['letters',62,64,3,'配りそびれた手紙','宛て先の棟は、もうない。\nそれでも、ときどき飛んでみる。',true],
+ ['aquarium',82,67,0,'海だったころの部屋','水はみんな引いたのに、\nこの部屋だけ、返し忘れている。'],
+ ['lift',42,67,0,'呼んでいない昇降機','上へまいります、と言って、\n海をのせて、降りてきた。'],
+ ['greeting',80,54,0,'向こう岸の窓','誰かが、窓をひとつずつつけて、\nあいさつを送ってくる。'],
+ ['flyer',53,74,1,'飛ぶはずだった車','広告では、来年だった。\nいまも、ときどき試している。',true],
+ ['stars',52,71,1,'野ざらしの天象儀','屋根がなくなったので、\n本物のとなりに映している。',true],
+ ['band',87,81,0,'閉会式の楽団','閉会のあいさつが、まだない。\nだから、演奏もつづいている。',true],
+ ['jelly',93,84,3,'泳ぐ傘','雨の降らなくなった街で、\n傘は、泳ぐことをおぼえた。'],
+ ['angler',87,89,2,'星を釣る機械','街の下にも、空があるらしい。\n小さいのは、上の空へ返している。'],
+ ['visitor',51,85,3,'ひとつ多い灯り','観覧車の灯りを数えると、\nときどき、ひとつ余る。'],
+ ['bones',35,84,2,'夜のクジラ','市場の天井から降りて、\n暗いあいだだけ、泳ぎに来る。'],
+ ['horn',5,65,3,'霧に返事をする笛','ここにいます、と鳴らすと、\nしばらくして、ここにも、と返る。'],
+ ['pinwheels',6,92,3,'風を待つ岸','かざぐるまにも、順番がある。\nいちばん手前は、すこし気が早い。'],
+ ['clocks',12,75,2,'そろわない時計','どれも、自分が正しいと思っている。\n人が来ると、いちおう合わせる。'],
+ ['train',15,66,2,'車の屋根の終着駅','線路の先がなくなった日に、\nここを終点と決めたらしい。',true]
+].map(([id,i,j,heading,name,words,clear=false])=>Object.freeze({id,i,j,heading,name,words,clear})));
 // ---- Quiet scenes: look for a moment and words appear ----
 export const bayScenes=Object.freeze([
  {id:'bay-ring',i:57,j:39.5,radius:26,name:'夕日をくぐらせる輪',words:'輪の真ん中に、日が落ちていく。\n誰が測ったのか、狂いがない。'},
@@ -268,7 +299,9 @@ export const bayScenes=Object.freeze([
  {id:'bay-statue',i:19,j:60,radius:15,name:'灯をかかげる人',words:'火のあったところに、鳥が巣をかけた。\n夜になると、そこだけ明るい。'},
  {id:'bay-battery',i:30,j:48,radius:14,name:'砲台あとの桜',words:'火薬のかわりに、花びらが積もっている。\n季節は、もう数えていない。'},
  {id:'bay-midspan',i:24.5,j:30,radius:11,name:'橋のまんなか',words:'海の上で、街がふたつとも見える。\nどちらへ帰るのだったか、少し忘れる。'},
- {id:'bay-loop',i:20,j:8,radius:14,name:'環の底の木',words:'道がひとまわりする間に、\n一本の木が、ここまで大きくなった。'}
+ {id:'bay-loop',i:20,j:8,radius:14,name:'環の底の木',words:'道がひとまわりする間に、\n一本の木が、ここまで大きくなった。'},
+ // Told half a cell ahead of the last cell, where the thing is seen.
+ ...baySecrets.map(q=>({id:'secret:'+q.id,i:q.i+[0,.5,0,-.5][q.heading],j:q.j+[-.5,0,.5,0][q.heading],radius:5,name:q.name,words:q.words}))
 ]);
 
 // ---- Places, regions, skies ----
@@ -357,3 +390,5 @@ export function baySurface(x,z){
  if(beachAmount(i,j)>.4||groundHeight(i,j)<.3)return 'sand';
  return bayRoads.has(key(i,j))||bayFloors.has(key(i,j))?'stone':'grass';
 }
+// Three little lamps in a row, where the way to one of the places that wait turns off (D047).
+export const bayMarks=waymarks(baySecrets,BAY_ARRIVAL,bayStep,{skip:(i,j)=>!!deckAt(i,j)});

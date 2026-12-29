@@ -1,9 +1,13 @@
 // Ground, quays, decks and the ordinary buildings of the ruined bay. Geometry only; the plan comes from bay-map.js and
 // the monuments, small things and people from bay-landmarks.js.
-const {BAY_CELL:C,BAY_GROUND:G,BAY_COASTS,BAY_SIZE,BRIDGE,bayDecks,bayRoads,baySolid,bayFloors,bayLots,bayHalls,bayProps,bayArcade,bayRandom,shoreDistance,groundHeight,beachAmount,deckAt,deckHeight,bayOpen,bayStep}=await import('./bay-map.js'+new URL(import.meta.url).search);
+const {BAY_CELL:C,BAY_GROUND:G,BAY_COASTS,BAY_SIZE,BRIDGE,bayDecks,bayRoads,baySolid,bayFloors,bayLots,bayHalls,bayProps,bayArcade,bayRandom,shoreDistance,groundHeight,beachAmount,deckAt,deckHeight,bayOpen,bayStep,baySecrets}=await import('./bay-map.js'+new URL(import.meta.url).search);
 const {Mesh,hex,blend,tone,PAINT,WINDOWS,GROUND,LEAF,SHINE,PANEL,MOSAIC}=await import('./bay-mesh.js'+new URL(import.meta.url).search);
 const {createLanes}=await import('./grid.js'+new URL(import.meta.url).search);
 const {buildBayLandmarks}=await import('./bay-landmarks.js'+new URL(import.meta.url).search);
+const {createAnswers}=await import('./answers.js'+new URL(import.meta.url).search);
+const {HEADS}=await import('./spots.js'+new URL(import.meta.url).search);
+const {buildBaySecrets}=await import('./bay-secrets.js'+new URL(import.meta.url).search);
+const {buildBayRoadside}=await import('./bay-roadside.js'+new URL(import.meta.url).search);
 const {sin,cos,hypot,PI,max,min,abs,floor,ceil,round,sqrt}=Math;
 const key=(i,j)=>i+','+j,clamp=(v,a,b)=>max(a,min(b,v));
 export const BAY_PAL=Object.freeze(Object.fromEntries(Object.entries({
@@ -111,8 +115,11 @@ export function buildBayScenery(){
  kit.tree=tree;kit.LEAVES=LEAVES;
  // Pampas stands as high as the eye: blades that would cross the walker's way part a little to its side.
  const parted=(x,z)=>{const [a,b]=off(x,z,.62);return [a-x,b-z];};
+ const bare=new Set(baySecrets.flatMap(s=>[[s.i,s.j],[s.i+HEADS[s.heading][0],s.j+HEADS[s.heading][1]]]).map(c=>key(...c)));
  function clump(x,z,kind,y=groundHeight(x/C,z/C)){
-  const m=mesh(x,z,'near').mat(LEAF,0,0,rnd()*255),plume=kind==='susuki',n=plume?11:6;
+  // Tall grass keeps out of the cells where something waits; it is drawn all the same, on a sheet that is thrown away, so
+  // that everything after it falls where it always fell.
+  const plume=kind==='susuki',m=(plume&&bare.has(key(round(x/C),round(z/C)))?new Mesh(64):mesh(x,z,'near')).mat(LEAF,0,0,rnd()*255),n=plume?11:6;
   for(let k=0;k<n;k++){
    const a=rnd()*PI*2,h=(plume?1.5:.45)*(.6+.7*rnd()),s=(plume?.5:.32)*(.4+rnd()),[ox,oz]=plume?parted(x+cos(a)*s*1.7,z+sin(a)*s*1.7):[0,0],bx=x+cos(a)*s*.4+ox,bz=z+sin(a)*s*.4+oz,tx=x+cos(a)*s*1.7+ox,tz=z+sin(a)*s*1.7+oz,w=plume?.045:.055,c=plume?blend(P.straw,P.leaf2,rnd()*.5):blend(P.leaf2,P.straw,rnd());
    m.col(c).tri([bx-w*sin(a),y-.05,bz+w*cos(a)],[bx+w*sin(a),y-.05,bz-w*cos(a)],[tx,y+h,tz],[.6,.6,1.08],[0,0,plume?1:.5]);
@@ -245,7 +252,10 @@ export function buildBayScenery(){
    }
   }
  }
- buildBayLandmarks({...kit,LEAVES,spread,roofThings,frame,map});
+ // The trees and wrecks that make room for something, and the grass that would stand before it.
+ kit.cleared=new Set(baySecrets.filter(s=>s.clear).map(s=>key(s.i+HEADS[s.heading][0],s.j+HEADS[s.heading][1])));
+ kit.move=(m,x,y,z,r,range,place,mirror=false)=>movers.push({...m.done(),x,y,z,r,range,mirror,place});kit.answers=createAnswers({cell:C});
+ Object.assign(kit,{LEAVES,spread,roofThings,frame,map});buildBayLandmarks(kit);buildBaySecrets(kit);buildBayRoadside(kit);
  for(const m of buckets.values()){if(!m.n)continue;const L=LAYERS[m.layer],b=m.done();chunks.push({...b,layer:m.layer,range:m.range||L.range,mirror:m.mirrored??(m.layer==='ground'?!!m.steep:L.mirror)});}
- return {chunks,glows:new Float32Array(glows),sheer:sheer.done(),signs,movers,people,map,lightDirection:BAY_LIGHT};
+ return {chunks,glows:new Float32Array(glows),sheer:sheer.done(),signs,movers,people,answers:kit.answers,embers:kit.answers.embers,map,lightDirection:BAY_LIGHT};
 }
