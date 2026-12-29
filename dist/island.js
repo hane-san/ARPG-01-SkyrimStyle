@@ -2,6 +2,7 @@ const {FEEL,readFeel}=await import('./feel.js'+new URL(import.meta.url).search);
 const {ISLANDS}=await import('./islands.js'+new URL(import.meta.url).search);
 const {createSight}=await import('./sight.js'+new URL(import.meta.url).search);
 const {createPace}=await import('./pace.js'+new URL(import.meta.url).search);
+const {createVoices}=await import('./voices.js'+new URL(import.meta.url).search);
 const {useGridTerrain,START_LANDFORMS,terrainHeight,terrainStep,northGround,landBefore,onFloor,height,walkable,clamp,smooth,routes,landmarks,distanceToRoute,WORLD_BOUNDS,monuments,expeditionRoute,valleyRoute,easternRoute,saltRoute,MOON_DIRECTION}=await import('./terrain.js'+new URL(import.meta.url).search);
 const {CRUISE_SPEED,footStride,nearPlaneMargin,CollisionWorld,circleCollider,boxCollider,GestureInput,createMotionState,resetMotion,stepMotion,readMovementInput}=await import('./movement.js'+new URL(import.meta.url).search);
 const {journeyScenes,landscapeColor,readingSeconds,JourneyNotices}=await import('./journey.js'+new URL(import.meta.url).search);
@@ -1375,7 +1376,7 @@ function update(dt){
   stepMotion(player,input,dt,collisionWorld);
   updateFootsteps(player.travelled,dt);
  }
- updateRegion(dt);updateNearSounds(dt);
+ updateRegion(dt);updateNearSounds(dt);if(stage?.answers)hearAnswers(stage.answers,dt);
  if(walker)watchBerths(dt);
  for(const npc of stage?stage.npcs:npcs){
   const dist=Math.hypot(player.x-npc.x,player.z-npc.z);
@@ -1668,6 +1669,15 @@ function knock(){
  const [x,z]=RUNNING_WATER[1],d=Math.hypot(x-player.x,z-player.z),step=Math.floor(time*WHEEL_RATE/(Math.PI/8));if(step===paddle)return;paddle=step;
  if(reduced||d>16)return;knocks++;const t=audioCtx.currentTime+.01,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='triangle';o.frequency.setValueAtTime(210+(step%3)*14,t);o.frequency.exponentialRampToValueAtTime(120,t+.09);
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.11*(1-d/16)**1.5,t+.006);g.gain.exponentialRampToValueAtTime(.00005,t+.16);o.connect(g);g.connect(nearBus);o.start(t);o.stop(t+.18);o.onended=()=>{o.disconnect();g.disconnect();};
+}
+// Things that answer the walker (D046) move on every step; what they call out is heard for about thirty metres, from its side.
+let voices=null;
+function hearAnswers(answers,dt){
+ answers.update(dt,player.x,player.y,player.z,player.yaw);
+ for(const {voice,note,level,x,z} of answers.take()){
+  if(!audioCtx||audioCtx.state!=='running')continue;const dx=x-player.x,dz=z-player.z,d=Math.hypot(dx,dz);
+  (voices||=createVoices(audioCtx,nearBus)).sing(voice,note,level,Math.max(0,1-d/34)**1.5,(dx*Math.cos(player.yaw)-dz*Math.sin(player.yaw))/Math.max(d,2)*.6);
+ }
 }
 function updateNearSounds(dt){
  if(!HUT||!audioCtx||audioCtx.state!=='running')return;

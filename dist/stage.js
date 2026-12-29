@@ -15,6 +15,8 @@ export function createStage(plan,{GridWalker,visible}){
  const npcs=residents.map(r=>{const m=meshes.get(r.id);return {x:r.i*cell,z:r.j*cell,y:m.offset[1],name:r.name,lines:r.lines,last:-100,index:0,get angle(){return m.angle;},set angle(v){m.angle=v;}};});
  const scenes=plan.scenes.map(s=>({...s,x:s.i*cell,z:s.j*cell,radius:s.radius}));
  const pace=createPace();
+ // What answers the walker (D046). An island without any has none, and pays nothing.
+ const answers=scenery.answers||null;if(answers)answers.who.reduced=!!plan.reduced;
  // The mirror is only drawn when there is water to see it in: a few rays across the view look for some.
  let wateryAt=-1,watery=true;
  function seesWater(view,time){
@@ -25,10 +27,10 @@ export function createStage(plan,{GridWalker,visible}){
  const order=[...renderer.chunks];let sortedAt=-1;
  const chart=plan.paintChart(document.createElement('canvas')),wide=plan.size.i1+1,high=plan.size.j1+1,sheet={paper:document.createElement('canvas'),of:null,marked:new Set()};
  const stage={
-  id,name,tracks:plan.tracks,npcs,npcCells:residents.map(r=>[r.i,r.j]),scenes,places:plan.places,pace,renderer,scenery,mood,
+  id,name,tracks:plan.tracks,npcs,npcCells:residents.map(r=>[r.i,r.j]),scenes,places:plan.places,pace,renderer,scenery,mood,answers,
   get walker(){return walker;},get region(){return region;},
   // Back where the ferry or the bus stops, with every cell walked before still on the chart.
-  arrive(to){const old=walker;walker=newWalker(arrivals[to]||first);walker.edges=old.edges;for(const k of old.visited)walker.visited.add(k);region=regionAt(walker.x,walker.z);Object.assign(mood,copyMood(region.mood));candidate=null;return walker;},
+  arrive(to){answers?.forget();const old=walker;walker=newWalker(arrivals[to]||first);walker.edges=old.edges;for(const k of old.visited)walker.visited.add(k);region=regionAt(walker.x,walker.z);Object.assign(mood,copyMood(region.mood));candidate=null;return walker;},
   // Which way the boat or bus in a cell goes, or null.
   berthAt(i,j){return berths.get(i+','+j)||null;},
   surfaceAt:plan.surfaceAt,open:plan.open,road:plan.road,

@@ -6,6 +6,7 @@ const {createLanes}=await import('./grid.js'+new URL(import.meta.url).search);
 const {bakeDawnMap,buildDawnLand,STONE,TILE,ROCK,CLOTH,CLOUD,noise,hillAt}=await import('./dawn-land.js'+new URL(import.meta.url).search);
 const {buildDawnMyth}=await import('./dawn-myth.js'+new URL(import.meta.url).search);
 const {buildDawnFolk}=await import('./dawn-folk.js'+new URL(import.meta.url).search);
+const {createAnswers}=await import('./answers.js'+new URL(import.meta.url).search),{buildDawnWonders,dawnCleared}=await import('./dawn-wonders.js'+new URL(import.meta.url).search);
 const {sin,cos,abs,min,max,hypot,round,floor,ceil,PI,sqrt,atan2}=Math,TAU=PI*2,key=(i,j)=>i+','+j;
 export const DAWN_PAL=Object.freeze(Object.fromEntries(Object.entries({
  coral:'e9ddc1',white:'f8f3e4',plaster:'f4ecd9',tile:'cf6a45',tile2:'bd5638',vermilion:'dc4632',vermilion2:'b83428',gold:'eebd4f',gold2:'f6d57c',indigo:'2f4c8c',indigo2:'5a7cc0',ink:'2e2f42',
@@ -19,13 +20,16 @@ const P=DAWN_PAL;
 export function buildDawnScenery(state){
  const rnd=dawnRandom(1713),chunks=[],buckets=new Map(),glows=[],signs=[],movers=[],people=[],casts=[],sheer=new Mesh(2048),SPAN=8*C;
  const LAYERS={solid:{range:900,mirror:130},wood:{range:900,mirror:48},stem:{range:180,mirror:false},detail:{range:125,mirror:false},trim:{range:128,mirror:false},near:{range:78,mirror:false},far:{range:4000,mirror:true},ground:{range:900,mirror:false},deep:{range:330,mirror:false},heaven:{range:4000,mirror:false}};
- const mesh=(x,z,layer='solid')=>{const k=layer+':'+floor(x/SPAN)+','+floor(z/SPAN);let m=buckets.get(k);if(!m){m=new Mesh();m.sprays=true;m.layer=layer;buckets.set(k,m);}m.sway=0;return m;};
+ // Where something waits (D046) the wood steps back: what would have grown there is drawn on a sheet nobody keeps, so that every
+ // random number is still drawn and nothing else on the island moves.
+ const spare=new Mesh(4096),cleared=dawnCleared();spare.sprays=true;let clearing=false;
+ const mesh=(x,z,layer='solid')=>{if(clearing){spare.n=0;spare.sway=0;return spare;}const k=layer+':'+floor(x/SPAN)+','+floor(z/SPAN);let m=buckets.get(k);if(!m){m=new Mesh();m.sprays=true;m.layer=layer;buckets.set(k,m);}m.sway=0;return m;};
  const single=(layer='solid')=>{const m=new Mesh();m.sprays=true;m.layer=layer;buckets.set(layer+':own'+buckets.size,m);return m;};
- const glow=(x,y,z,size,colour,kind=0)=>glows.push(x,y,z,size,colour[0],colour[1],colour[2],kind/4);
+ const glow=(x,y,z,size,colour,kind=0)=>clearing||glows.push(x,y,z,size,colour[0],colour[1],colour[2],kind/4);
  const sign=(text,x,y,z,w,h,yaw=0,style='plate')=>signs.push({text,x,y,z,w,h,yaw,style});
- const cast=(x,z,rx,rz,height,soft=0)=>casts.push([x,z,rx,rz,height,soft]);
+ const cast=(x,z,rx,rz,height,soft=0)=>clearing||casts.push([x,z,rx,rz,height,soft]);
  const WARM=hex('ffc27a'),COOL=hex('9fe6d8'),ROSE=hex('ff9fb4'),STAR=hex('dfe6ff'),ground=dawnGround;
- const kit={found:t=>dawnGoals.reduce((n,g)=>n+state.amount(g.id,t,2,6),0),rnd,mesh,single,glow,sign,cast,movers,people,signs,sheer,P,C,ground,WARM,COOL,ROSE,STAR,state,lanes:createLanes({cell:C,open:dawnEver,step:dawnEverStep})};const {off}=kit.lanes;
+ const kit={found:t=>dawnGoals.reduce((n,g)=>n+state.amount(g.id,t,2,6),0),rnd,mesh,single,glow,sign,cast,movers,people,signs,sheer,P,C,ground,WARM,COOL,ROSE,STAR,state,answers:createAnswers({cell:C}),lanes:createLanes({cell:C,open:dawnEver,step:dawnEverStep})};const {off}=kit.lanes;
  const land=buildDawnLand(kit);
  const near=(i,j,r)=>{for(let b=-r;b<=r;b++)for(let a=-r;a<=r;a++)if(dawnEver(i+a,j+b))return true;return false;};
  const pick=l=>l[floor(rnd()*l.length)];
@@ -129,7 +133,7 @@ export function buildDawnScenery(state){
  // ---- Green country, cell by cell ----
  const spot=(i,j,r=.72)=>[(i+(rnd()-.5)*r)*C,(j+(rnd()-.5)*r)*C];
  for(let j=0;j<72;j++)for(let i=0;i<84;i++){
-  const c=planAt(i,j),zone=dawnZone(i,j),x=i*C,z=j*C;if(c===' ')continue;
+  const c=planAt(i,j),zone=dawnZone(i,j),x=i*C,z=j*C;clearing=cleared.has(key(i,j));if(c===' ')continue;
   if(c==='T'){
    const edge=near(i,j,1),close=edge||near(i,j,2),[a,b]=spot(i,j,.4);
    if(!edge&&!(close&&rnd()<.22)){const h={banyan:8,village:5.4,castle:4.2,stars:2.6,basho:4,cape:4.6,grove:6.4,mangrove:4.4}[zone]||5,y=ground(a,b);if(rnd()<.8||close)mesh(a,b,'wood').mat(LEAF,0,0,rnd()*255).leaves(rnd,a,y+h*.72,b,4.4,h*.42,4.4,close?34:22,1.25,zone==='banyan'?L.deep:L.broad);else if(zone==='banyan')gajumaru(a,b,1.15);else palm(a,b,h*1.5);continue;}
@@ -155,6 +159,7 @@ export function buildDawnScenery(state){
   else if(c==='~'&&levelAt(i,j)>-2.6&&dawnZone(i,j)==='lagoon'&&j>55&&rnd()<.62)reef(...spot(i,j,.8));
   if(c==='s'&&rnd()<.24){const [a,b]=spot(i,j,.95);if(hypot(a-x,b-z)>2.2)rnd()<.5?tuft(a,b,8,[P.adan,P.straw],.4,.4):shells(a,b);}
  }
+ clearing=false;
  function edgeOf(i,j){for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]])if(planAt(i+a,j+b)==='w')return true;return false;}
  function shells(x,z){const m=mesh(x,z,'near'),y=ground(x,z);for(let k=0;k<3;k++){const a=x+(rnd()-.5)*.8,b=z+(rnd()-.5)*.8,s=.07+.06*rnd();m.mat(PANEL,0,130,k).col(pick([P.shell,P.pink,P.gold2])).lathe(a,y,b,[[s,0],[s*.8,s*.5],[s*.3,s*1.1],[0,s*1.6]],8);}}
  function rockAt(x,z,r,y=ground(x,z)){const m=mesh(x,z).mat(ROCK,0,0,rnd()*99).col(hex('d2c7ac')),n=9,ring=(h,q)=>{const o=[];for(let k=0;k<n;k++){const a=k/n*TAU,w=r*q*(.72+.5*noise(cos(a)*1.4+x,sin(a)*1.4+z,h*2));o.push([x+cos(a)*w,y+h*r,z+sin(a)*w]);}return o;};const R=[ring(-.3,.92),ring(.25,.86),ring(.6,1.05),ring(1.0,.7),ring(1.25,.25)];for(let q=1;q<R.length;q++)for(let k=0;k<n;k++)m.quad(R[q-1][(k+1)%n],R[q-1][k],R[q][k],R[q][(k+1)%n]);m.fan(R[4].slice().reverse());}
@@ -286,8 +291,8 @@ export function buildDawnScenery(state){
   const w=dawnWays.find(v=>v.id==='spiral');for(let k=1;k<w.cells.length;k++){const [ai,aj]=w.cells[k-1],[bi,bj]=w.cells[k];for(let q=0;q<9;q++){const f=(q+.5)/9;if(k===1&&f<.5)continue;const x=(ai+(bi-ai)*f)*C,z=(aj+(bj-aj)*f)*C,y=dawnHeight(x,z),dx=bi-ai,dz=bj-aj;m.at(x,y,z,dx?0:PI/2);m.mat(PAINT,50,70,k*9+q).col(tone(P.wood2,.82+.2*rnd())).box(0,-.36,0,.80,.34,4.4,.8);m.end();if(q%3===1)for(const e of [-1,1]){const u=x+dz*2.15*e,v=z+dx*2.15*e;m.mat(PAINT,0,80,1).col(P.bark).strut([u,y-.4,v],[u,y+1.05,v],.07);if(q===1&&k<w.cells.length){const f2=(q+3.5)/9,x2=(ai+(bi-ai)*f2)*C+dz*2.15*e,z2=(aj+(bj-aj)*f2)*C+dx*2.15*e;m.strut([u,y+1.0,v],[x2,dawnHeight(x2-dz*2.15*e,z2-dx*2.15*e)+1.0,z2],.05);}}}m.mat(PAINT,0,90,k).col(tone(P.bark,.9));for(const e of [-1,1]){const p=f=>{const x=(ai+(bi-ai)*f)*C,z=(aj+(bj-aj)*f)*C;return [x+(bj-aj)*1.7*e,dawnHeight(x,z)-.62,z+(bi-ai)*1.7*e];};m.strut(p(k===1?.5:0),p(1),.30);if(k%2===0){const [x,y,z]=p(.5),g=ground(x,z);if(y-g>1.4)m.strut([x,g-.3,z],[x,y,z],.34,.2);}}}
   {const x=cx+2.4,z=cz+2.3;m.mat(PAINT,0,40,1).col(P.wood).strut([x,CROWN,z],[x+.1,CROWN+2.2,z],.05,.03);m.mat(LEAF,0,0,1);for(let k=0;k<7;k++){const a=k*2.4;m.col(tone(P.banana2,1.05)).quad([x+.1,CROWN+1+k*.18,z],[x+.1+cos(a)*.3-sin(a)*.1,CROWN+1.16+k*.18,z+sin(a)*.3+cos(a)*.1],[x+.1+cos(a)*.62,CROWN+1.1+k*.18,z+sin(a)*.62],[x+.1+cos(a)*.3+sin(a)*.1,CROWN+1.16+k*.18,z+sin(a)*.3-cos(a)*.1]);}m.mat(SHINE,60,0,2).col(hex('c8ff8a'),1).ball(x+.1,CROWN+2.35,z,.10,.17,.10,7,5);glow(x,CROWN+2.35,z,24,hex('b8ff8a'),1);}
  }
- buildDawnFolk(kit);buildDawnMyth(kit);
+ buildDawnFolk(kit);buildDawnMyth(kit);buildDawnWonders(kit);
  for(const m of buckets.values()){if(!m.n)continue;const K=LAYERS[m.layer],b=m.done();chunks.push({...b,layer:m.layer,range:K.range,mirror:K.mirror});}
  const map=bakeDawnMap(casts);
- return {chunks,glows:new Float32Array(glows),sheer:sheer.done(),waters:land.water,signs,movers,people,map,lightDirection:new Float32Array([-.81,.57,.15])};
+ return {chunks,glows:new Float32Array(glows),sheer:sheer.done(),waters:land.water,signs,movers,people,answers:kit.answers,embers:kit.answers.embers,map,lightDirection:new Float32Array([-.81,.57,.15])};
 }

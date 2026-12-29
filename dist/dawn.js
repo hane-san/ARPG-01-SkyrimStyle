@@ -13,7 +13,7 @@ export function createDawnStage({gl,reduced,GridWalker,visible}){
  const weave=t=>(state.amount('tide',t),state.amount('born',t),[...dawnThreads.map(id=>state.amount(id,t,2.5,5)),state.amount('woven',t,.5,5)]);
  const renderer=createBayRenderer(gl,scenery,{reduced,look:createDawnLook(scenery.waters,weave)}),SCALE=8,{round}=Math;
  return createStage({
-  id:'dawn',name:DAWN_NAME,cell:DAWN_CELL,size:DAWN_SIZE,world:dawnWorld,arrivals:{first:DAWN_ARRIVAL},renderer,scenery,tracks:DAWN_TRACKS,
+  id:'dawn',reduced,name:DAWN_NAME,cell:DAWN_CELL,size:DAWN_SIZE,world:dawnWorld,arrivals:{first:DAWN_ARRIVAL},renderer,scenery,tracks:DAWN_TRACKS,
   moodNumbers:['west','east','banks','towers','cover','rain','petals','motes','bubbles','milky','deep','flower','arc','isle'],
   regionAt:dawnRegionAt,residents:dawnResidents,scenes:dawnScenes,places:dawnPlaces,berths:new Map([['32,62','island']]),
   surfaceAt:dawnSurface,open:(i,j)=>dawnOpen(i,j)?1:0,road:dawnRoad,waterReach:60,water:isSea,tall:isTall,
