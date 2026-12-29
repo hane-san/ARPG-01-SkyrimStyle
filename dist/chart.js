@@ -97,7 +97,9 @@ export function createChart({sheet,canvas,subject,near=22}){
   here(){view.look(now.walker.i+.5,now.walker.j+.5,Math.max(view.u,view.w/near));paint();},
   drag(dx,dy){view.drag(dx,dy);paint();}
  };
- if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>{if(sheet.open)paint();}).observe(canvas);
+ // A sheet of another size is drawn at once, before it is shown: a frame later it would be seen stretched, and still measured
+ // by the old window.
+ if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>{if(sheet.open)draw();}).observe(canvas);
  return {view,...act,paint,
   // Unfolded where one stands, a good step's walk to either side.
   unfold(){now=subject();fingers.clear();span=null;const [w,h]=measure();view.frame(w,h,now.area).look(now.walker.i+.5,now.walker.j+.5,w/near);draw();},

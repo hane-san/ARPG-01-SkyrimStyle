@@ -6,7 +6,11 @@ with sync_playwright() as pw:
  def open_page(query='',size=(390,844),mobile=True):
   context=browser.new_context(viewport={'width':size[0],'height':size[1]},is_mobile=mobile,has_touch=mobile);page=context.new_page();page._errors=[];page.on('pageerror',lambda e:page._errors.append(str(e)))
   add_code(page,ONCE);page.goto(base+query);page.wait_for_function('!document.querySelector("#begin").disabled',timeout=60000);return page
- def turn(page,width,height):page.set_viewport_size({'width':width,'height':height});page.wait_for_function('([w,h])=>innerWidth===w&&innerHeight===h',arg=[width,height])
+ # The window has its new size before anything is laid out in it. What counts is the first picture painted after that: turn()
+ # waits for it, and gives back where the unfolded map stood in it.
+ def turn(page,width,height):
+  page.evaluate("""([w,h])=>{window._first=null;const look=()=>{if(innerWidth!==w||innerHeight!==h)return;removeEventListener('resize',look);requestAnimationFrame(()=>setTimeout(()=>{window._first=[nagi.grid.unfolded];}));};addEventListener('resize',look);look();}""",[width,height])
+  page.set_viewport_size({'width':width,'height':height});page.wait_for_function('!!window._first');return page.evaluate('_first[0]')
  # The page that asks for the phone to stand is one still picture; whatever lies behind it, not a pixel may show through.
  cover=lambda page:page.screenshot(animations='disabled')
  def started(page):page.locator('#begin').click();page.wait_for_function("nagi.audioState==='running'&&getComputedStyle(document.querySelector('#arrival')).visibility==='hidden'")
@@ -32,7 +36,7 @@ with sync_playwright() as pw:
  turn(page,390,844);page.wait_for_function("nagi.audioState==='running'");assert not page.locator('#travel-book').is_visible()
  # The unfolded map waits in the same way, and shows the same spot when the phone stands again (D049).
  page.locator('#automap').tap();page.wait_for_function('!!nagi.grid.unfolded');seen=page.evaluate('nagi.grid.unfolded');turn(page,844,390);assert cover(page)==asks and not page.locator('#chart-sheet').is_visible()
- turn(page,390,844);assert page.locator('#chart-sheet').is_visible() and page.evaluate('nagi.grid.unfolded')==seen and page.evaluate("nagi.audioState")=='suspended'
+ first=turn(page,390,844);assert first==seen,(first,seen);assert page.locator('#chart-sheet').is_visible() and page.evaluate('nagi.grid.unfolded')==seen and page.evaluate("nagi.audioState")=='suspended'
  page.locator('#fold-chart').tap();page.wait_for_function("nagi.audioState==='running'")
  # 4. On the water: the crossing arrives, and the far shore waits for the phone to stand.
  page.locator('#open-book').tap();page.locator('#take-ferry').tap();page.wait_for_function('nagi.crossing');turn(page,844,390)
