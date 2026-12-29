@@ -1552,8 +1552,12 @@ function swipeDirection(dx,dy){
  return Math.abs(dy)>=Math.abs(dx)?(dy<0?'up':'down'):(dx<0?'left':'right');
 }
 function swipeCommand(dx,dy,held=false){const d=swipeDirection(dx,dy);return d?(held?HELD:FLICK)[d]:null;}
+// A press-in also needs the finger seen at rest in this many pictures (D051). While one picture takes longer than the hold
+// itself, a finger that has long moved on or lifted still looks at rest; and Chromium paints three pictures after such a hang
+// before it hands over what the finger did meanwhile. From twenty-two pictures a second on, the hold alone decides.
+const REST_PICTURES=6;
 class GridGesture {
- constructor(){this.contacts=new Set();this.rest={x:0,y:0,since:0};this.patience=0;this.pressed=false;this.walked=false;this.grip=false;this.near=false;this.id=null;this.origin=null;this.lookOrigin=0;this.x=0;this.started=0;this.command=null;this.careful=false;this.blocked=false;this.moved=false;this.segment=null;this.armed=false;this.taken=null;this.acted=false;this.looking=false;this.aim=0;}
+ constructor(){this.contacts=new Set();this.rest={x:0,y:0,since:0,pictures:0};this.patience=0;this.pressed=false;this.walked=false;this.grip=false;this.near=false;this.id=null;this.origin=null;this.lookOrigin=0;this.x=0;this.started=0;this.command=null;this.careful=false;this.blocked=false;this.moved=false;this.segment=null;this.armed=false;this.taken=null;this.acted=false;this.looking=false;this.aim=0;}
  get held(){return this.id!==null;}
  clearOwner(){const id=this.id;this.id=null;this.origin=null;this.command=null;this.careful=false;this.moved=false;this.segment=null;this.armed=false;this.aim=0;this.taken=null;this.acted=false;this.looking=false;this.lookOnly=false;this.pressed=false;this.walked=false;this.grip=false;this.near=false;this.patience=0;return id;}
  // The command to act on now: a one-shot (a turn, the step back) is offered once per slide. Looking is not a command.
@@ -1585,13 +1589,16 @@ class GridGesture {
   // turns from there, so a touch near the map or the travel book never moves you.
   const upper=e.clientY-bounds.top<bounds.height*.5;
   this.clearOwner();this.id=e.pointerId;this.origin={x:e.clientX,y:e.clientY};this.x=e.clientX;this.lookOrigin=e.clientX;this.started=now;this.lookOnly=upper;this.patience=patience;
-  this.rest={x:e.clientX,y:e.clientY,since:now};this.near=near;const {edge}=FEEL.touch;
+  this.rest={x:e.clientX,y:e.clientY,since:now,pictures:0};this.near=near;const {edge}=FEEL.touch;
   this.grip=near||e.pointerType==='touch'&&(e.clientX-bounds.left<edge||bounds.right-e.clientX<edge||bounds.top+bounds.height-e.clientY<edge);return true;
  }
+ // The page says so once for every picture it paints.
+ painted(){this.rest.pictures++;}
  // A finger that has rested for HOLD_SECONDS arms the held mode. Returns true once, when it arms (time to click).
  // aim: where the finger rests, as a look in quarters (the page measures it), so the glance leans toward that spot.
- arm(now,aim=0){
-  if(!this.held||this.armed||!(this.pressed?this.command===null||this.command==='look':!this.moved&&!this.command&&this.restedAt(now)))return false;
+ // pictures: in how many pictures the finger has been seen at rest.
+ arm(now,aim=0,pictures=Infinity){
+  if(!this.held||this.armed||pictures<REST_PICTURES||!(this.pressed?this.command===null||this.command==='look':!this.moved&&!this.command&&this.restedAt(now)))return false;
   this.armed=true;this.aim=aim;this.lookOrigin=this.x;return true;
  }
  move(e,now){
@@ -1599,7 +1606,7 @@ class GridGesture {
   if(e.pointerType==='mouse'&&(e.buttons&1)===0){this.end(e,now);return false;}
   // Judged on the events' own times, before this movement counts: a press-in is what came before the slide.
   if(!this.pressed&&!this.moved&&!this.command&&this.restedAt(now))this.pressed=true;
-  if(Math.hypot(e.clientX-this.rest.x,e.clientY-this.rest.y)>FEEL.touch.calm)this.rest={x:e.clientX,y:e.clientY,since:now};
+  if(Math.hypot(e.clientX-this.rest.x,e.clientY-this.rest.y)>FEEL.touch.calm)this.rest={x:e.clientX,y:e.clientY,since:now,pictures:0};
   const dx=e.clientX-this.origin.x,dy=e.clientY-this.origin.y;
   if(Math.hypot(dx,dy)>FEEL.touch.still)this.moved=true;
   let direction=swipeDirection(dx,dy);const across=()=>direction==='left'||direction==='right';
@@ -4715,7 +4722,7 @@ function gridUpdate(dt){
  if(walker.action)busyAt=time;
  // A finger that rests arms the held mode (a tap of vibration says so where supported) and sets the zoom's centre on the spot
  // under it (D024): the scene magnifies around it.
- if(gridGesture.held&&!gridGesture.armed&&gridGesture.arm(performance.now()/1000,0)){const r=canvas.getBoundingClientRect();zoomAnchor[0]=clamp((gridGesture.x-r.left)/Math.max(1,r.width)*2-1,-1,1);zoomAnchor[1]=clamp(1-(gridGesture.origin.y-r.top)/Math.max(1,r.height)*2,-1,1);holdClick();}
+ if(gridGesture.held&&!gridGesture.armed&&gridGesture.arm(performance.now()/1000,0,gridGesture.rest.pictures)){const r=canvas.getBoundingClientRect();zoomAnchor[0]=clamp((gridGesture.x-r.left)/Math.max(1,r.width)*2-1,-1,1);zoomAnchor[1]=clamp(1-(gridGesture.origin.y-r.top)/Math.max(1,r.height)*2,-1,1);holdClick();}
  // Looking around (D016/D017/D021): from the press-in the view zooms in a little on the pressed spot; sliding sideways moves
  // the eyes from there, easing into 45 degrees either way, and only the eyes: the heading never
  // changes by looking; a flick turns. Letting go settles the view gently back on the heading.
@@ -11803,7 +11810,7 @@ function update(dt){
 function frame(now){
  // Nothing can be drawn after a lost context, so the simulation stops with it.
  if(contextLost)return;
- const dt=clamp((now-last)/1000,0,1/15);last=now;
+ const dt=clamp((now-last)/1000,0,1/15);last=now;if(GRID_MODE)gridGesture.painted();
  if(started&&!paused){accumulator+=dt;const step=1/60;while(accumulator>=step){previous.x=player.x;previous.y=player.y;previous.z=player.z;previous.yaw=player.yaw;time+=step;update(step);accumulator-=step;}
   // A yaw that moved by more than half a turn in one step is a reset, never a motion to interpolate through.
   if(Math.abs(player.yaw-previous.yaw)>Math.PI)previous.yaw=player.yaw;

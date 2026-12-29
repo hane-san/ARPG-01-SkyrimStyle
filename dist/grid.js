@@ -257,8 +257,12 @@ export function swipeDirection(dx,dy){
  return Math.abs(dy)>=Math.abs(dx)?(dy<0?'up':'down'):(dx<0?'left':'right');
 }
 export function swipeCommand(dx,dy,held=false){const d=swipeDirection(dx,dy);return d?(held?HELD:FLICK)[d]:null;}
+// A press-in also needs the finger seen at rest in this many pictures (D051). While one picture takes longer than the hold
+// itself, a finger that has long moved on or lifted still looks at rest; and Chromium paints three pictures after such a hang
+// before it hands over what the finger did meanwhile. From twenty-two pictures a second on, the hold alone decides.
+export const REST_PICTURES=6;
 export class GridGesture {
- constructor(){this.contacts=new Set();this.rest={x:0,y:0,since:0};this.patience=0;this.pressed=false;this.walked=false;this.grip=false;this.near=false;this.id=null;this.origin=null;this.lookOrigin=0;this.x=0;this.started=0;this.command=null;this.careful=false;this.blocked=false;this.moved=false;this.segment=null;this.armed=false;this.taken=null;this.acted=false;this.looking=false;this.aim=0;}
+ constructor(){this.contacts=new Set();this.rest={x:0,y:0,since:0,pictures:0};this.patience=0;this.pressed=false;this.walked=false;this.grip=false;this.near=false;this.id=null;this.origin=null;this.lookOrigin=0;this.x=0;this.started=0;this.command=null;this.careful=false;this.blocked=false;this.moved=false;this.segment=null;this.armed=false;this.taken=null;this.acted=false;this.looking=false;this.aim=0;}
  get held(){return this.id!==null;}
  clearOwner(){const id=this.id;this.id=null;this.origin=null;this.command=null;this.careful=false;this.moved=false;this.segment=null;this.armed=false;this.aim=0;this.taken=null;this.acted=false;this.looking=false;this.lookOnly=false;this.pressed=false;this.walked=false;this.grip=false;this.near=false;this.patience=0;return id;}
  // The command to act on now: a one-shot (a turn, the step back) is offered once per slide. Looking is not a command.
@@ -290,13 +294,16 @@ export class GridGesture {
   // turns from there, so a touch near the map or the travel book never moves you.
   const upper=e.clientY-bounds.top<bounds.height*.5;
   this.clearOwner();this.id=e.pointerId;this.origin={x:e.clientX,y:e.clientY};this.x=e.clientX;this.lookOrigin=e.clientX;this.started=now;this.lookOnly=upper;this.patience=patience;
-  this.rest={x:e.clientX,y:e.clientY,since:now};this.near=near;const {edge}=FEEL.touch;
+  this.rest={x:e.clientX,y:e.clientY,since:now,pictures:0};this.near=near;const {edge}=FEEL.touch;
   this.grip=near||e.pointerType==='touch'&&(e.clientX-bounds.left<edge||bounds.right-e.clientX<edge||bounds.top+bounds.height-e.clientY<edge);return true;
  }
+ // The page says so once for every picture it paints.
+ painted(){this.rest.pictures++;}
  // A finger that has rested for HOLD_SECONDS arms the held mode. Returns true once, when it arms (time to click).
  // aim: where the finger rests, as a look in quarters (the page measures it), so the glance leans toward that spot.
- arm(now,aim=0){
-  if(!this.held||this.armed||!(this.pressed?this.command===null||this.command==='look':!this.moved&&!this.command&&this.restedAt(now)))return false;
+ // pictures: in how many pictures the finger has been seen at rest.
+ arm(now,aim=0,pictures=Infinity){
+  if(!this.held||this.armed||pictures<REST_PICTURES||!(this.pressed?this.command===null||this.command==='look':!this.moved&&!this.command&&this.restedAt(now)))return false;
   this.armed=true;this.aim=aim;this.lookOrigin=this.x;return true;
  }
  move(e,now){
@@ -304,7 +311,7 @@ export class GridGesture {
   if(e.pointerType==='mouse'&&(e.buttons&1)===0){this.end(e,now);return false;}
   // Judged on the events' own times, before this movement counts: a press-in is what came before the slide.
   if(!this.pressed&&!this.moved&&!this.command&&this.restedAt(now))this.pressed=true;
-  if(Math.hypot(e.clientX-this.rest.x,e.clientY-this.rest.y)>FEEL.touch.calm)this.rest={x:e.clientX,y:e.clientY,since:now};
+  if(Math.hypot(e.clientX-this.rest.x,e.clientY-this.rest.y)>FEEL.touch.calm)this.rest={x:e.clientX,y:e.clientY,since:now,pictures:0};
   const dx=e.clientX-this.origin.x,dy=e.clientY-this.origin.y;
   if(Math.hypot(dx,dy)>FEEL.touch.still)this.moved=true;
   let direction=swipeDirection(dx,dy);const across=()=>direction==='left'||direction==='right';
