@@ -1,48 +1,27 @@
-# 共通の開発手順
+# 開発の手引き
 
-対象は `hane-san/ARPG-01-SkyrimStyle`（旧 `hane-san/ARPG` / `hane-san/Koitototsukuru`）。全AIの契約は [AGENTS.md](../AGENTS.md)、
-Claude Codeの読込入口は [CLAUDE.md](../CLAUDE.md)。GitHub Docs/Issue/PRとGit履歴で引き継ぐ。
-ゲーム固有の構造は維持し、未共有のチャット・AIの記憶を推測しない。
+対象は `hane-san/ARPG-01-SkyrimStyle`（旧 `hane-san/ARPG` / `hane-san/Koitototsukuru`）。進め方・マージの条件・守ることの正本は [AGENTS.md](../AGENTS.md) の2節。この文書は、そのための手順とコマンド、ファイルの受け持ちをまとめる。
 
-## 現在の運用：自動操縦（2026-11-14〜、人間の指示）
+## 一つの仕事の流れ
 
-Issueを起票すれば、振り分け→実装→検品→マージまで止まらずに進む段階。D013（マージまでの常設の委任）を全ての採用済みIssue・PRへ広げた運用。安定化へ切り替えると人間が決めるまで、この節が下の「人間がマージする」手順より優先する。規程の正本は `AGENTS.md` の「Autopilot phase」、仕組みは [AUTOPILOT](AUTOPILOT.md)。
+1. **現在地**：`git status --short`、`git fetch origin`、開いている PR を見る。ほかの担当の変更は捨てない。同じファイルを触る PR が開いていれば、先に取り込むか、範囲を分ける。
+2. **ブランチ**：最新の `origin/main` から切る（`git switch -c <名前> origin/main`。クラウドのセッションに決まったブランチがあれば、それを最新の main に合わせて使う）。
+3. **作る**：直したい症状があれば、まず再現する。不具合の修正には、直す前に落ちる検査を足す。
+4. **確かめる**：下の「実行と検証」と `/verify`。
+5. **PR**：[テンプレート](../.github/pull_request_template.md)の見出しで書く。`git push -u origin <ブランチ>`。本文に「未採用」「マージ保留」の語があると `gate` が落ちるので、説明のためにも使わない。
+6. **マージ**：条件（AGENTS の2節）を満たしたら merge commit で入れる。main が進んでいたら、取り込んで検査し直す。
+7. **見届ける**：main の `Nagi checks` と Pages の成功を確かめる。
+8. **書き残す**：決めたことは [DECISIONS](DECISIONS.md)（続きの D 番号）、残りと試してほしいことは [ROADMAP](ROADMAP.md)、結果は「自動操縦の日報」Issue に一件。
 
-- **流れ**：持ち主のアカウントのIssue（GPT・Claudeのチャットや他のAIから）→ 毎日明け方（4時台）の Claude Code の定期タスク「自動操縦の見回り」が振り分け、`lane/auto`（low・medium）を1回3件まで順に実装してPR → 必須チェック（`rules`・`browser`・`gate`）が緑になったら GitHub の auto-merge が merge commit でマージ。`lane/claude`（high）は、はねさんが Claude Code に直接頼む。
-- **採用済みの扱い**：持ち主のアカウント（GPT・Codex・Claudeの代理を含む）のIssue・PRは採用済み。タイトルが「提案」で始まるもの、本文でこの変更を「未採用」「保留」「マージ保留」と明言しているもの、`hold` / `proposal` ラベル付きは実装・マージしない。
-- **安全装置**：mainのCIが失敗したら、非常停止係が「main is red」Issue（`autopilot-stop` ラベル）を立てる。このラベルのIssueが開いている間、見回りは新しい実装をせず revert PR を出す。閉じれば再開。止めたいPRには `hold`。
-- **人間の確認は夕方の試遊にまとめる**：独立監査・iPhone実機・実耳は未実施として記録し、済んだとは書かない。
-- **引き続き禁止**：mainへ直接push、force-push・履歴の書換え、PRのApprove、AIによるSettings・Secrets・Variables・Rulesetの変更、テストの削除・弱体化、repo名・表示名・保存キーの変更、他のリポジトリの操作、配線の修正以外での `.github/workflows` の変更。
-- **毎日の報告**：見回りが何かしたときに「自動操縦の日報」Issueへコメントする。
-- シナリオ・世界観の方向性は `docs/DIRECTION.md`（最初に必要になったPRで作る）にまとめ、はねさんが採用した部分だけを実装する。
+## 危険度の見分け方
 
-## 作業の始め方
-
-1. `git status --short` と `git log -5 --oneline` で現在地と未コミット変更を確認。
-2. `git fetch origin` 後、[DESIGN.md](DESIGN.md)、[DECISIONS.md](DECISIONS.md)、[ROADMAP.md](ROADMAP.md)、対応Issueを読む。
-3. 開いているIssue/PRと他の担当者の編集範囲を確認する。未コミット変更を捨てず、同じファイルの並行作業は範囲を調整する。
-4. クリーンな状態で最新 `origin/main` から `git switch -c <type>/<issue>-<topic> origin/main`。`npm run build` / `npm run check` で基準を確認してから編集。
-
-## 採用判断からmainまで
-
-1. **Chatで採用判断**：はねさんが採用した内容だけを依頼にする。採用済み・提案・保留・変更/旧仕様・未検証を分け、採用元と理由をIssueや [DECISIONS.md](DECISIONS.md) に記録。
-2. **Issue**：目的、採用済み仕様、肯否を判定できる受入条件、対象外、不変条件、影響、リスクと理由、検証・試遊、未決事項を書く。実装に必要な仕様が矛盾・不足していれば、その箇所を切り出して決裁を求め、創作で埋めない。
-3. **実装ラインとブランチ**：CodexとClaude Code/Sonnetは対等な候補。利用枠・接続・端末・既存文脈で選び、モデルの利用可否は実環境で確認する。
-4. **PR**：対応Issue、実際の担当・環境、差分、受入条件ごとの結果、検証したSHA、入力・保存・公開への影響、未実行理由、試遊項目を記載。`git push -u origin <work-branch>` で専用ブランチだけを送る。
-5. **CIと監査**：Actionsとリスクに応じた独立監査を確認。修正は作業ブランチへ戻し、関連検証を再実行する。自己確認は独立監査として数えない。
-6. **人間の試遊・承認**：はねさんが面白さと仕様の採否、main統合を判断。文書だけならゲーム試遊を省く理由と文書の確認結果を残せる。
-7. **mainへ統合・公開**：必須チェックの合格で auto-merge がマージ（上の「自動操縦」）。main直接push、force-pushを行わない。mainが進んだら差分を確認して統合・再検証し、他者の変更を上書きしない。公開後のPagesと主要操作を確認する。
-
-| リスク | 例 | 監査の扱い |
+| 危険度 | 例 | すること |
 |---|---|---|
-| low | 文言、独立資料、影響が限定された小修正 | 関連CIと人間確認。独立監査を省く場合は理由をPRへ記録 |
-| medium | 個別UIフロー、景観・地域追加、単一機能 | 実装者と別担当・別セッションで変更周辺と境界条件を独立レビュー |
-| high | 地形基盤、横断的な入力・衝突・描画、将来の保存・世界状態 | 実装前の技術設計と深い独立監査。必要ならClaude Code/Opusの重点監査 |
+| low | 文言、文書、影響の限られた小修正 | 関係する検査 |
+| medium | 個別の画面の流れ、景観・地域の追加、一つの機能、曲の割り当て | 関係する検査と `/verify`。周りの振る舞いも見る |
+| high | 地形の基盤、入力・衝突・描画をまたぐ変更、移動の数値、将来の保存・世界状態 | PR 本文に短い技術設計を書いてから作る。全部の検査と `/verify`。できれば実装を見ていない目（別のセッション、`/code-review`）で差分を見る |
 
-監査は役割で指定し、特定モデルの版に固定しない。担当が使えない場合は未実施と理由をPRへ残し、必要な監査を完了扱いにせず、人間に経路を判断してもらう。
-監査結果は **PASS/WARN/BLOCK、対象SHA、再現条件・期待/実際、実行済み・未検証、修正方針、Opus上申要否、翌朝の試遊項目** としてPRへ残す。
-BLOCK相当の問題は実装へ差し戻し、WARNは人間へ残リスクを伝える。PASS/WARN/BLOCKは報告語であり、GitHubの必須CI・人間承認とは別。
-監査後に差分が増えたら、対象SHAを更新して影響範囲を再検証する。
+独立監査は、実装に関わっていないセッションか人が差分を見たときだけそう呼ぶ。自分の差分を見直したものは「自己確認」。どちらもマージの条件ではない。
 
 ## 実行と検証
 
@@ -76,7 +55,7 @@ Linuxの共有ライブラリが不足する環境では、Playwrightの `instal
 検査スクリプトはrootを配信するサーバーを、空いているポートで自ら起動する。共通の道具は `tests/kit.py`。
 詳しい範囲と、実機との違いは [QA.md](QA.md)。
 
-## 実装の境界と引継ぎ
+## ファイルの受け持ち
 
 - 遊び心地の数字は `dist/feel.js` の1つの表、遠い島の登録は `dist/islands.js` の台帳。どこを触るかは [作り込みの手引き](BUILDING.md)。
 - `dist/pace.js`：端末が追いつかないとき、絵の細かさを1段ずつ下げ、余裕が戻れば上げる（全島共通、D042）。
@@ -92,21 +71,4 @@ Linuxの共有ライブラリが不足する環境では、Playwrightの `instal
 - root `index.html` / manifest / assets：Pagesとホーム画面への入口。rootからdistへの相対経路を保つ。
 - `tests/` の検査アクセスはローカル応答へだけ追加し、本番アセットに入れない。新しいゲーム仕様を独断で追加しない。
 
-残課題をROADMAP、採用理由をDECISIONS、観測をQAまたは対応PRへ残す。トークン・個人チャットは保存しない。
 過去の研究値・実機未計測の性能値を現行の保証にしない。
-
-## 導入後に人間が行う管理画面設定
-
-- **Settings → Actions**：`Nagi checks` を有効にし、PRで `rules` / `browser` が実際に成功することを確認。権限は `contents: read`。
-- **Settings → Rules → Rulesets**：（自動操縦期の最新手順は [AUTOPILOT](AUTOPILOT.md) の7節。必須チェックは `rules` / `browser` / `gate`、Require branches to be up to date はオフ）main対象でActive、PR必須、force push禁止、削除制限、必須チェックを設定。成功したPRに表示される正確な `rules` / `browser` のチェック名を選ぶ。個人開発で取得できない他者承認数を必須にしない。利用プランと適用状態を確認し、失敗CIのPRがマージを制限されることを確認する。
-- **Settings → Pages**：現行main / rootと `https://hane-san.github.io/ARPG-01-SkyrimStyle/` を維持し、マージ後の公開を確認。旧 `/ARPG/` と `/Koitototsukuru/` は404。追加の改名・表示名の移行は別工程。
-- **Codex / Claude Code**：実repo、Node/Python/ブラウザ、実モデルと権限を確認。初回は手動でIssue→PRの受渡しを試す。
-- **夜間Routineを導入する場合**：最初は1repoの未処理PR。権限・モデル・対象SHA・スケジュールを確認し、結果をPRへ残す。main直接pushを許可しない。マージは「自動操縦」の規程どおり。
-
-文書・PRの作成だけで、保護設定やRoutineが有効になったとは扱わない。
-
-## Claude Codeによる監督・夜間巡回
-
-Codex/GPT等が作ったPRをClaude Codeが受け取るときの手順（競合→CI→差分監査→1件の記録コメント→人間待ち）と、夜間巡回の範囲は `.claude/skills/steward/SKILL.md`。クラウドのセッションでは `.claude/hooks/session-start.sh` がブラウザ検査の依存を用意する。承認・Settings変更はしない。マージは「自動操縦」の規程どおり。
-
-明け方の巡回：毎日4:12（日本時間）の専用セッション「明け方の監督巡回」（2026-10-20 採用）は、2026-11-14の自動操縦への移行で「自動操縦の見回り」（4時台）に統合する。事後監査とstuckの救出は、頼まれたときにスキルの「自動操縦期の監督」で行う。

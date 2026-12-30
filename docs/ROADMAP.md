@@ -1,22 +1,14 @@
 # 優先順位と未完了タスク
 
 現行仕様は [DESIGN.md](DESIGN.md)、判断の根拠は [DECISIONS.md](DECISIONS.md)、検証は [QA.md](QA.md)。
-以下の要検証・保留を、新しいゲーム機能の採用決定として扱わない。
-
-## 開発運用の導入・残作業
-
-1. [Issue #3](https://github.com/hane-san/Koitototsukuru/issues/3) / PR #4で契約・文書索引・テンプレート・PR CIをmainへ導入済み。統合後CI・Pagesも成功。
-2. 人間がmainのRulesetへ必須チェックを設定し、APIで適用を確認済み。検証専用PR #9でrules=failure / browser=success時のGitHub blockedを実地確認後に閉じ、mainは不変。[現在地・根拠](rename-preparation.md#実際の改名後の現在地2026-10-18追記)。
-3. Codex/SonnetのIssue受渡し、リスク別の独立監査と試遊記録を手動で試す。2026-10-20から、明け方4:12（日本時間）の監督巡回が専用セッションで動いている（[DECISIONS](DECISIONS.md)）。マージ・承認は人間のまま。
-4. 改名準備PR #6は人間が統合済み。GitHub上で独立レビュー記録を確認できないため、[統合後レビュー](rename-review-handoff.md) と実機確認を残す。
-5. 人間が参照修正PR #8を承認・統合し、repoを `ARPG-01-SkyrimStyle` へ改名済み。[現在地](rename-preparation.md#確定した現在地2026-10-19)へ参照と検査を合わせる。旧 `/ARPG/` と `/Koitototsukuru/` は404。現在URLのホーム画面登録と外部AIの対象repoを確認する。
+以下の要検証・保留を、新しいゲーム機能の採用決定として扱わない。進め方は [AGENTS.md](../AGENTS.md) の2節。
 
 ## 優先する追加検証
 
 - **iPhone実機**：小さい保持入力、全速・継続加速、旋回、指を離す/中断/二本指/背景復帰の停止と復帰、縦持ちの安全領域。
 - **探索の快適さ**：既存の北・東の周回と近道、島民へ近づく速度、障害物・海岸で意図した方向へ進めるか。
 - **実機の負荷**：広域地形・WebGL・描画省略・音のCPU/GPU負荷、長時間の体感。既存の単体計測とChromium模擬は実機性能の証明にしない。
-- **配信**：人間によるmain統合後、Pagesの対象コミット、root→dist、release、manifest・アイコン・ホーム画面起動を確認する。
+- **配信**：iPhoneのホーム画面へ現在のURLで登録し直し、起動・アイコンを確認する（旧 `/ARPG/` と `/Koitototsukuru/` は404）。
 
 ## 別工程・未採用の拡張
 
