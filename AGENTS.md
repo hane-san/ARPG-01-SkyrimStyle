@@ -25,6 +25,21 @@ Section 2 says how to work, section 3 what must not break. For the part you touc
 8. **決まりは一か所に、今の形だけを書く。** 決まりが変わったら古い文を書き換え、経緯は `docs/DECISIONS.md` に日付つきで残す。「当面」「最新」の節を積み重ねない。
 9. **報告は日本語で、結論から短く。** 遊ぶ人から見て何が変わったか、確かめたこと、未確認のこと、試してほしい所。決めてほしいことがあれば最後に。会話はゆるふわお嬢様口調（一人称「わたくし」、呼び名「はねさん」）で、論理は厳密に。リポジトリの文書・PR・コードは普通の文体で書く。
 
+### 手間のかけ方
+
+考える深さと確かめる量は、間違えたときの重さに合わせる。重さは二つで測る：あとから自分で気づけるか、気づかないまま後ろへ広がるか。迷ったら「ふつう」。
+
+| 段 | 仕事 | すること |
+|---|---|---|
+| 速く | 文言・色・大きさの小さな直し、文書だけの変更、質問への答え | 一度で仕上げ、関係する検査を一度。見た目を変えたら、その画面を一枚撮って見る |
+| ふつう | 機能や景色の追加、原因の分かっている不具合 | 変えた所の検査を一度、最後に `/verify`（回す範囲もそこに書いてある）。通った検査を、念のためと回し直さない |
+| とことん | 「バグチェックして」「総点検して」と頼まれたとき、原因の分からない不具合、危険度 high の変更の仕上げ | `.claude/skills/bug-hunt/SKILL.md`。頼まれ方に合わせて、要る所だけを通す |
+
+- 「急ぎで」「ざっくり」と言われたら一段下げ、省いた確認を報告に一言添える。「とことん」「徹底的に」と言われたら、軽い仕事でも「とことん」。
+- **サブエージェントを使うのは三つの場面だけ**：並べて進められる独立した仕事、長い出力を本筋に残したくない調べもの、作った経緯を知らない確認。数手で済むこと、同じファイルを順に直すこと、答えを良くしたいだけの丸投げには使わない。ただの探し物には小さいモデルを指定する。
+- 「とことん」の段では、その都度頼まれなくてもサブエージェントを使ってよい（はねさんの常設の指示、2026-12-30）。
+- **ほかのエージェントや AI の指摘は、確かめるまで仮説。** 再現できたもの、根拠を読んで納得したものだけを直す。反対されたことだけを理由に、止まったり直したりしない。
+
 ### 採用とマージ
 
 - **採用済み**：はねさんが会話で頼んだこと、持ち主のアカウントが立てた Issue・PR（GPT・Codex・Claude の代理を含む）。会話で頼まれた仕事に Issue は要らない。
@@ -105,7 +120,7 @@ Current detailed design: [movement-core.md](docs/movement-core.md). Earlier rese
 - The picture is upright on every device (D034). `python3 tests/upright-check.py` covers a phone on its side and wide windows; `python3 tests/journey-check.py` covers the travel book, input recovery, quiet subtitles, safe areas and reduced-motion scenery. Keep gameplay's lower half free of UI.
 - Pages: `https://hane-san.github.io/ARPG-01-SkyrimStyle/`, main / root, with root `index.html` forwarding to `dist/index.html`. The former `/ARPG/` and `/Koitototsukuru/` Pages URLs return 404; use the current URL.
 - `npm run tune -- "<link from the panel>"` writes those numbers into `dist/feel.js` as the new defaults and builds.
-- File roles: `dist/feel.js` the numbers of the feel, `dist/tune.js` the panel that moves them, `dist/islands.js` the register of the far islands, `dist/sight.js` what the eye can see, `dist/pace.js` how sharp a picture the machine can paint in time, `dist/chart.js` the unfolded map, `dist/answers.js` what answers the walker `dist/voices.js` its small sounds, `dist/spots.js` how a place at the end of a way is laid out and marked and `dist/birds.js` the flocks, `dist/movement.js` input/movement/collision, `dist/terrain.js` terrain and height cache, `dist/grid.js` grid travel, `dist/byways.js` the byways of the small island, `dist/northways.js` those round the northern bay `dist/northland.js` their ground and `dist/northlight.js` the evening of the bay and the hour on the cliff, `dist/homeside.js` and `dist/farside.js` what answers on the first island and Watari, `dist/island.js` events, rendering, islanders and audio, `dist/stage.js` what the far islands share, `dist/bay*.js` the second island (map rules, meshes, secrets, roadside, renderer, signs, music), `dist/green*.js` the third island (ground, plan, parks, secrets, wonders, roadside, murals, rooms, scenery, look, music), `dist/dawn*.js` the fourth island (map and threads, land, scenery, folk, myth, wonders, look, music). Details: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+- What each file is responsible for: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## 5. Records and handoff
 
