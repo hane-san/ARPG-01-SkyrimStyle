@@ -76,7 +76,7 @@ npm run check
 
 `dist/` がゲームの正本です。変更後に `npm run build` で単体HTML・アプリアイコン・manifestを生成し、`npm run check` で確認します。リポジトリ直下の `index.html` は `dist/index.html` へ移動する入口です。
 
-変更はIssue→作業ブランチ→PR→CI→リスク別の独立監査→人間の試遊・承認→mainの順に進めます。mainへの直接push・force-push・自動マージは行いません。手順と人間が設定するmain保護は [開発手順](docs/DEVELOPMENT.md) を参照してください。
+変更は、作業ブランチ→PR→必須チェック（`rules`・`browser`・`gate`）→mainの順に入ります。チェックが通れば、作業したAIがマージと公開の確認まで行います。mainへの直接push・force-pushは行いません。進め方は [AGENTS.md](AGENTS.md) の2節、手順は [開発の手引き](docs/DEVELOPMENT.md) を参照してください。
 
 GitHub Pagesは **main / (root)** から自動公開されています。作業ブランチだけを更新してもテストプレイURLには届きません。mainへの統合後、GitHubのPagesデプロイがそのコミットで成功し、公開画面の `nagi.release` が更新されたことを確認してください。共有先: https://hane-san.github.io/ARPG-01-SkyrimStyle/
 
